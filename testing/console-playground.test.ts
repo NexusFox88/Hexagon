@@ -13,3 +13,12 @@ it('does not blindly retry unknown Session creation',async()=>{
  await expect(submitPlayground(api,{definition:{},input:'hi'},state)).rejects.toThrow('lost');
  await expect(submitPlayground(api,{definition:{},input:'hi'},state)).rejects.toThrow('session_creation_unconfirmed');expect(api).toHaveBeenCalledTimes(2);
 });
+
+// @ts-expect-error Browser module exposes a pure assessment projection.
+import {contractFacts} from '../apps/console/execution-assessment.js';
+it('keeps structural support separate from exact-config evidence and online tools',()=>{
+ const supported={compatibility:{status:'supported'},verification:{status:'unverified'},execution:{control_plane_required_for_tools:true}};
+ expect(contractFacts(supported)).toContainEqual(['ui.assessment_evidence','ui.assessment_unverified']);
+ expect(contractFacts(supported)).toContainEqual(['ui.assessment_tools','ui.contract_online']);
+ expect(contractFacts({...supported,verification:{status:'observed'}})).toContainEqual(['ui.assessment_evidence','ui.assessment_observed']);
+});

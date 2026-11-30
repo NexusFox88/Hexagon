@@ -2,6 +2,8 @@
 
 Owner 和应用 Token 均可发现目录，两种注册接口要求 owner。注册按租户隔离，不等于启动 Sandbox、测试模型或证明声明能力。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
+
 ## 发现目录
 
 `GET /v1/catalog` 返回 **200**、`{connections,harnesses,harness_templates,harness_protocols}`，无分页。Connections 含 adapter kind/provider/capabilities 及可选 setup_url/evidence。Harnesses 是租户可见的执行定义；harness_templates 是独立模板集合，不承诺所有镜像已注册或可用。Harness_protocols 描述适配器协议契约。
@@ -27,6 +29,8 @@ Harness 项在源定义之外包含 protocol、model_providers、continuation、
 | command | 可选 1–32 个非空字符串，每项最多 65,536 字符且无 NUL；否则使用镜像解析出的命令 |
 | capabilities | 1–3 项 conversation/tools/initialization，默认 conversation |
 | registry_secret_id | 可选，租户拥有且启用的 managed Secret UUID |
+
+镜像引用采用 Docker Hub 或 GHCR 的仓库格式，不是任意 URL。`python:3.12` 会展开为 Docker Hub 的 `library/python`；`org/image:tag` 默认使用 Docker Hub；支持显式 `docker.io/...` 和 `ghcr.io/...`。省略 tag / digest 时选择 `latest`。digest 选择器必须是 `@sha256:` 加 64 位小写十六进制字符。HTTP(S) scheme、自定义 registry 主机和主机端口会被拒绝。为可重复注册优先使用固定 digest；格式合法仍要求实际镜像实现选定的 Harness 协议。
 
 私有 registry 的 managed Secret 值必须为严格 JSON `{username,password}`，两项非空。不要把 registry Secret 放入镜像 URL 或日志。解析器检查支持的镜像/平台契约，当前固定 linux/amd64。可运行镜像要求见 [OCI 集成](../integrations/harnesses/oci.md)。
 
@@ -71,5 +75,27 @@ curl --fail-with-body --silent --show-error \
 注册在控制平面只保存数据。执行时在 Sandbox 安装并逐字节校验文件，要求 interpreter 存在，程序实现声明协议。源码接受不证明 Tool 支持、连续对话、正确性或超出已说明 Sandbox 边界的隔离。
 
 严格输入无效返回 `400 invalid_request`，registry/manifest 问题返回解析器错误。私有 registry 查找可能返回 secret_not_found（404）、secret_disabled（409）、secret_store_unavailable（503）、image_registry_credential_invalid（400）。响应丢失后依据目录中的身份/digest 对账，不要用更换版本绕过冲突。
+
+## 注册失败
+
+两个注册接口使用通用[错误封装](errors.md)。以下命名错误补充严格输入校验；传输或未分类服务端失败仍可能采用通用错误契约。
+
+| 错误码 | HTTP | 含义与处理 |
+| --- | --- | --- |
+| `invalid_image_reference` | 400 | 修正 registry / 仓库 / tag / digest 格式；不支持自定义 registry URL |
+| `image_not_found` | 404 | registry 读取返回 404；核对仓库、选择器和访问权限 |
+| `image_registry_authentication_failed` | 401 | registry token / challenge 鉴权失败；通过错误码与控制平面 Token 拒绝区分 |
+| `image_platform_unsupported` | 400 | 未解析到支持的 Linux amd64 manifest / config |
+| `image_user_unsupported` | 400 | 镜像用户不符合支持的用户 / 组格式 |
+| `image_digest_mismatch` | 400 | manifest / config 内容与摘要不匹配；不能忽略完整性失败 |
+| `image_manifest_too_large` | 400 | registry 响应超出解析器有界读取限制 |
+| `image_registry_invalid_response` | 502 | 必要响应体、config 或命令形状缺失或不受支持 |
+| `image_registry_request_failed` | 502 | registry 请求失败；调查时保留目标身份与 digest |
+| `image_registry_redirect_rejected` | 502 | 重定向不符合允许的 blob 下载目标或格式 |
+| `harness_entrypoint_missing` | 400 | 提供有效命令，或使用具有执行命令的镜像 |
+| `harness_initialization_unsupported` / `harness_tools_unsupported` | 400 | 所选协议不支持请求的能力 |
+| `harness_version_conflict` | 409 | 同一租户 / id / version 已有不同内容，包含另一分发类型；先核对，再为真正的新内容选择新版本 |
+
+私有 registry Secret 错误见上文。source package 的路径、入口文件、文件数、编码后大小和严格 schema 违规返回 `400 invalid_request`；成功注册包不会运行解释器或验证执行行为。registry 内部可对有界读取失败重试，这不授权重试镜像发布、云资源分配或外部 Tool 写入。
 
 来源：[目录投影](../../../../modules/harnesses/catalog.ts)、[OCI 注册](../../../../modules/harnesses/images.ts)、[源码包](../../../../modules/execution/harness-packages.ts)、[路由](../../../../apps/control-plane/server.ts)。示例 origin 不带 `/v1`；本轮没有访问 registry、执行注册或云任务。下一步：[HTTP 总览](http.md)、[Harness 选择](../integrations/harnesses.md)。

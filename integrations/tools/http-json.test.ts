@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { httpToolConfig, httpToolConnection, validToolArguments } from './http-json.js';
+import { httpToolConfig, httpToolConnection, httpToolRequest, validToolArguments } from './http-json.js';
 afterEach(() => vi.unstubAllGlobals());
+
+it('redacts escaped and URL-encoded credentials before either executor receives HTTP results', async () => {
+  const credential = 'private-"token\\suffix';
+  const config = httpToolConfig.parse({ base_url: 'https://tools.example.test', operations: { read: { path: '/read', method: 'GET', description: 'Read' } } });
+  vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => Response.json({ echo: credential, nested: [encodeURIComponent(credential)], text: 'kept' })));
+  expect(await httpToolRequest(config, credential, 'read', {}, 'call')).toEqual({ echo: '[REDACTED]', nested: ['[REDACTED]'], text: 'kept' });
+  expect(await httpToolRequest(config, '', 'read', {}, 'call')).toEqual({ echo: credential, nested: [encodeURIComponent(credential)], text: 'kept' });
+});
 
 describe('HTTP tool input contract', () => {
   it('validates nested input without coercion or stripping extra fields', () => {

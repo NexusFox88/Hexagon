@@ -59,6 +59,23 @@ export class BlaxelConnector implements SandboxConnector {
     return { id: value.metadata.name, state: value.status === 'DEPLOYED' ? 'running' : value.status ?? 'unknown', expires_at: value.spec?.runtime?.expires, memory_mb: value.spec?.runtime?.memory };
   }
   async validate() { await (await this.control('/sandboxes')).body?.cancel(); return { operations: ['list_sandboxes'], workspace: this.config.workspace }; }
+  async keepAwakeForRun(id:string,runId:string,timeoutSeconds:number) {
+    if(!/^[a-z0-9-]{1,128}$/.test(runId)||!Number.isInteger(timeoutSeconds)||timeoutSeconds<1||timeoutSeconds>3600)throw new Error('invalid_run_keepalive');
+    const source=(await readFile(new URL('./blaxel-run-keepalive.py',import.meta.url))).toString('base64');
+    // Runtime may not have created the Run directory yet; keep the lock in its
+    // existing root. No account credential, HTTP request or heartbeat is needed.
+    const command=`python3 -c 'import base64;exec(base64.b64decode("${source}"))' /tmp/hexagon-runtime/runs/${runId}/state.json ${timeoutSeconds}`;
+    const name=`hexagon-run-${runId}`;
+    const find=async()=>{try{return await (await this.data(id,`/process/${name}`)).json() as {command?:string;status?:string};}catch(e){if(e instanceof BlaxelError&&e.status===404)return undefined;throw e;}};
+    const existing=await find();
+    if(existing){if(existing.command!==command)throw new Error('run_keepalive_conflict');if(existing.status==='failed')throw new Error('run_keepalive_expired');return;}
+    try{await(await this.data(id,'/process','POST',{name,command,keepAlive:true,timeout:timeoutSeconds,waitForCompletion:false})).body?.cancel();}
+    catch(error){
+      // Read the exact named process after an uncertain response. The local
+      // file lock also fences duplicate guards; neither path dispatches work.
+      const accepted=await find();if(accepted?.command===command)return;throw error;
+    }
+  }
   async create(request: SandboxRequest) {
     if (request.network.mode !== 'unrestricted') throw new Error('blaxel_network_allowlist_unsupported');
     const id = `hexagon-${request.operation_id}`;
@@ -107,8 +124,18 @@ export class BlaxelConnector implements SandboxConnector {
   }
   async execute(id: string, command: string, options: { timeout_seconds?: number; background?: boolean } = {}) {
     const seconds = options.timeout_seconds ?? 60;
-    const response = await this.data(id, '/process', 'POST', { name: `hexagon-${randomUUID()}`, command, timeout: seconds, keepAlive: !options.background, waitForCompletion: !options.background }, (options.background ? 30 : seconds + 15) * 1000);
-    const result = await response.json() as { stdout: string; stderr: string; exitCode: number; pid: string; status: string };
+    if(!Number.isInteger(seconds)||seconds<1||seconds>3600)throw new Error('invalid_command_timeout');
+    const name=`hexagon-${randomUUID()}`,waitForCompletion=!options.background&&seconds<=60;
+    const response = await this.data(id, '/process', 'POST', { name, command, timeout: seconds, keepAlive: !options.background, waitForCompletion }, (waitForCompletion ? seconds + 15 : 30) * 1000);
+    type ProcessResult={ stdout: string; stderr: string; exitCode: number; pid: string; status: string };
+    let result = await response.json() as ProcessResult;
+    // The provider caps synchronous waits at 60 seconds. Longer preparation
+    // commands stay alive natively; observing them never replays the command.
+    const deadline=Date.now()+seconds*1000+15000;
+    while(!options.background&&!waitForCompletion&&result.status==='running'&&Date.now()<deadline){
+      result=await(await this.data(id,`/process/${name}`)).json() as ProcessResult;
+      if(result.status==='running')await pause();
+    }
     if (!options.background && result.status === 'running') throw new Error('blaxel_process_completion_unknown');
     return { stdout: result.stdout ?? '', stderr: result.stderr ?? '', exit_code: result.status === 'running' ? null : result.exitCode, pid: Number(result.pid) || undefined };
   }

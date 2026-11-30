@@ -1,6 +1,6 @@
 # Remote MCP connections
 
-Console → Tool connections → Add Tool → Remote MCP server. Enter a public HTTPS endpoint and select Streamable HTTP (recommended) or legacy SSE. Choose public/no authentication, Bearer token or an API-key header. Save and discover tools, select the tools allowed to the Agent, review per-tool approval, save, verify and enable. Tools default to requiring approval, including those claiming a read-only annotation. Credentials stay encrypted in the control plane.
+Console → Tool connections → Add Tool → Remote MCP server. Enter a public HTTPS endpoint and select Streamable HTTP (recommended) or legacy SSE. Choose public/no authentication, Bearer token or an API-key header. Save and discover tools, select the tools allowed to the Agent, review per-tool approval, save, verify and enable. Tools default to requiring approval, including those claiming a read-only annotation. Credentials are encrypted at rest. Sandbox-local execution requires explicit guest delivery for authenticated servers and no approval-required operations. Keep approval-required tools in explicit control-plane execution; it requires an online broker.
 
 The transport uses the official `@modelcontextprotocol/sdk` client, including initialization, paginated `tools/list`, and `tools/call`. It is not an HTTP-JSON facade requiring hand-written schemas. OAuth browser registration/refresh for arbitrary MCP servers, stdio servers, resources/prompts subscriptions, sampling and elicitation are not exposed in this version. A server requiring OAuth-only login needs an appropriate externally obtained Bearer token and manual token renewal.
 
@@ -58,7 +58,7 @@ For authenticated servers, set `authentication:'bearer'` and provide `credential
 
 ## Network and execution boundaries
 
-Endpoint schemes, literal addresses and socket-time DNS answers are checked. Redirects and cross-origin SSE POST destinations are rejected; credentials are bound to the selected origin. In deployments with a trusted outbound proxy, the existing operator-controlled `HEXAGON_ACCESS_EGRESS_PROXY_URL` plus exact `HEXAGON_ACCESS_EGRESS_HOSTS` allowlist can delegate DNS enforcement to that proxy. Hosts outside the list use direct public-DNS enforcement. A system fake-IP DNS proxy is not treated as a public address by default.
+Endpoint schemes, literal addresses and socket-time DNS answers are checked. Redirects and cross-origin SSE POST destinations are rejected; credentials are bound to the selected origin. In deployments with a trusted outbound proxy, the existing operator-controlled `HEXAGON_MCP_PROXY_URL` plus exact `HEXAGON_MCP_PROXY_HOSTS` allowlist can delegate DNS enforcement to that proxy. Hosts outside the list use direct public-DNS enforcement. A system fake-IP DNS proxy is not treated as a public address by default.
 
 Discovery has a 100-tool / 20-page bound and a 2 MiB response limit. Object input schemas must compile locally; unsupported schemas fail rather than widening argument validation. A tool's description, input schema and name are rechecked before invocation. Configuration changes cannot silently broaden an existing Session's grants. Re-discover and review changed tools, then create a new Session.
 

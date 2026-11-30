@@ -12,7 +12,7 @@ describe('Runtime transport recovery', () => {
     await client.prepare();
     expect(execute).toHaveBeenCalledTimes(2);
     expect(execute.mock.calls.every(call => call[2] === undefined)).toBe(true);
-    expect(write).toHaveBeenCalledTimes(5);
+    expect(write).toHaveBeenCalledTimes(6);
   });
   it('reconciles a lost upload response using exact bytes without resending or launching', async()=>{
     const files=new Map<string,Uint8Array>();
@@ -20,7 +20,7 @@ describe('Runtime transport recovery', () => {
     const write=vi.fn(async(_id:string,path:string,bytes:Uint8Array)=>{files.set(path,bytes);if(path.endsWith('server.py'))throw new TypeError('response lost');});
     const read=vi.fn(async(_id:string,path:string)=>files.get(path)!);
     await new RuntimeClient({execute,write,read} as unknown as SandboxConnector,'sandbox','token').prepare();
-    expect(write).toHaveBeenCalledTimes(4);expect(read).toHaveBeenCalledTimes(1);
+    expect(write).toHaveBeenCalledTimes(5);expect(read).toHaveBeenCalledTimes(1);
     expect(execute).toHaveBeenCalledTimes(1);expect(execute.mock.calls[0]![2]).toBeUndefined();
   });
   it('does not upload or launch after a rejected directory preparation', async () => {

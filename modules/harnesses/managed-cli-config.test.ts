@@ -2,10 +2,10 @@ import {execFileSync} from 'node:child_process';
 import {it,expect} from 'vitest';
 import {fileURLToPath} from 'node:url';
 const runner=fileURLToPath(new URL('./managed-cli-runner.py',import.meta.url));
-it.each(['codex-v1','hermes-v1','openclaw-v1'])('%s preserves the scoped proxy prefix and uses the authorized v1 route',protocol=>{
+it.each(['codex-v1','hermes-v1','openclaw-v1'])('%s configures the direct model endpoint without persisting credentials',protocol=>{
  const script=`import importlib.util,json,sys,tempfile,os\nfrom pathlib import Path\ns=importlib.util.spec_from_file_location('runner',sys.argv[1]);m=importlib.util.module_from_spec(s);s.loader.exec_module(m)\nwith tempfile.TemporaryDirectory() as tmp:\n roots=[]\n m.Path=lambda root:(roots.append(root) or Path(tmp))\n os.environ['HEXAGON_MODEL_KEY']='fixture-grant'\n args,env=m.configure(json.load(sys.stdin))\n files={p.name:p.read_text() for p in Path(tmp).rglob('*') if p.is_file()}\n print(json.dumps({'args':args,'files':files,'lazy':env.get('HERMES_DISABLE_LAZY_INSTALLS'),'roots':roots}))\n`;
- const output=JSON.parse(execFileSync('python3',['-c',script,runner],{input:JSON.stringify({adapter:protocol,command:['agent'],run_id:'run',input:'hello',model:{provider:protocol==='hermes-v1'?'openai-compatible':'openai-responses',base_url:'https://proxy.example/access/grant',model:'example'},tools:[{name:'wiki',description:'Read wiki',input_schema:{type:'object'}}]}),encoding:'utf8'}));
- expect(JSON.stringify(output.files)).toContain('https://proxy.example/access/grant/v1');
+ const output=JSON.parse(execFileSync('python3',['-c',script,runner],{input:JSON.stringify({adapter:protocol,command:['agent'],run_id:'run',input:'hello',model:{provider:protocol==='hermes-v1'?'openai-compatible':'openai-responses',base_url:'https://model.example',model:'example'},tools:[{name:'wiki',description:'Read wiki',input_schema:{type:'object'}}]}),encoding:'utf8'}));
+ expect(JSON.stringify(output.files)).toContain('https://model.example/v1');
  expect(JSON.stringify(output.files)).not.toContain('fixture-grant');
  if(protocol==='openclaw-v1'){expect(output.roots[0]).not.toMatch(/^\/tmp(?:\/|$)/);expect(JSON.parse(output.files['openclaw.json']).mcp.servers.hexagon.requestTimeoutMs).toBe(300000);}
  if(protocol==='hermes-v1'){expect(output.lazy).toBe('1');expect(output.args).not.toContain('--base-url');}
@@ -19,7 +19,7 @@ it('prepares restored SQLite state without changing database, WAL, or linked ext
 
 it.each([0,1])('reconciles restored OpenClaw credentials through upstream doctor (exit %s)',exitCode=>{
  const script=`import importlib.util,json,sys,tempfile,os,types\nfrom pathlib import Path\ns=importlib.util.spec_from_file_location('runner',sys.argv[1]);m=importlib.util.module_from_spec(s);s.loader.exec_module(m)\nwith tempfile.TemporaryDirectory() as tmp:\n m.Path=lambda root:Path(tmp)\n m.prepare_sqlite_files=lambda state:False\n calls=[]\n def repair(command,**kwargs):\n  calls.append({'command':command,'timeout':kwargs['timeout'],'scoped_state':kwargs['env']['OPENCLAW_STATE_DIR'].startswith(tmp),'quiet':kwargs['stdout']==m.subprocess.DEVNULL and kwargs['stderr']==m.subprocess.DEVNULL})\n  return types.SimpleNamespace(returncode=int(sys.argv[2]))\n m.subprocess.run=repair\n try:\n  args,env=m.configure(json.load(sys.stdin));error=None\n except RuntimeError as e:\n  args=None;error=str(e)\n print(json.dumps({'calls':calls,'args':args,'error':error}))\n`;
- const result=JSON.parse(execFileSync('python3',['-c',script,runner,String(exitCode)],{input:JSON.stringify({adapter:'openclaw-v1',command:['node','/app/openclaw.mjs'],run_id:'next',native_session:'original',input:'continue',model:{provider:'openai-compatible',base_url:'https://proxy.example/access/grant',model:'example'},tools:[]}),encoding:'utf8'}));
+ const result=JSON.parse(execFileSync('python3',['-c',script,runner,String(exitCode)],{input:JSON.stringify({adapter:'openclaw-v1',command:['node','/app/openclaw.mjs'],run_id:'next',native_session:'original',input:'continue',model:{provider:'openai-compatible',base_url:'https://model.example',model:'example'},tools:[]}),encoding:'utf8'}));
  expect(result.calls).toEqual([{command:['node','/app/openclaw.mjs','doctor','--client-credentials','--repair','--non-interactive'],timeout:120,scoped_state:true,quiet:true}]);
  if(exitCode){expect(result.args).toBeNull();expect(result.error).toBe('openclaw_restored_credentials_repair_failed');}
  else{expect(result.error).toBeNull();expect(result.args).toContain('original');}
@@ -44,7 +44,8 @@ with tempfile.TemporaryDirectory() as tmp:
  files={str(p.relative_to(tmp)):p.read_text() for p in Path(tmp).rglob('*') if p.is_file()}
  print(json.dumps({'first':first,'second':second,'files':files}))
 `;
- const result=JSON.parse(execFileSync('python3',['-c',script,runner],{input:JSON.stringify({adapter:protocol,command:['agent'],run_id:'initial',input:'task',initialization:{system:'Act as Atlas. Cite sources.',context:'BACKGROUND-ORBIT',digest:'fixture',schema_version:1},model:{provider:protocol==='codex-v1'?'openai-responses':'openai-compatible',base_url:'https://proxy.example/access/grant',model:'example'}}),encoding:'utf8'}));
+ const result=JSON.parse(execFileSync('python3',['-c',script,runner],{input:JSON.stringify({adapter:protocol,command:['agent'],run_id:'initial',input:'task',initialization:{system:'Act as Atlas. Cite sources.',context:'BACKGROUND-ORBIT',output_schema:{type:'object'},digest:'fixture',schema_version:1},model:{provider:protocol==='codex-v1'?'openai-responses':'openai-compatible',base_url:'https://model.example',model:'example'}}),encoding:'utf8'}));
+ expect(JSON.stringify(result.first)).toContain('ONLY one JSON value');expect(JSON.stringify(result.second)).toContain('ONLY one JSON value');
  expect(JSON.stringify(result.first)).toContain('BACKGROUND-ORBIT');expect(JSON.stringify(result.second)).not.toContain('BACKGROUND-ORBIT');expect(JSON.stringify(result.second)).toContain('next task');
  expect(JSON.stringify(result.files)).toContain('Act as Atlas. Cite sources.');expect(JSON.stringify(result.files)).not.toContain('private-test-grant');
  if(protocol==='openclaw-v1')expect(result.files['workspace/SOUL.md']).toBe('Act as Atlas. Cite sources.');

@@ -1,11 +1,8 @@
-# 连接受保护的 HTTP API
+# HTTP Tool
 
-Hexagon 有两个不同入口：让 Harness 发现并调用命名操作的 HTTP Tool，以及让 Sandbox 代码通过委托访问地址请求 API 的受保护 HTTP 连接。先按调用方式选择，不能把两者的审批和调用记录混为一谈。
+HTTP API 使用 `kind=tool`、`provider=http-json` 和 Session 的 `tools` 绑定。普通操作在 Sandbox 内直连上游。带鉴权的 Sandbox 执行必须显式选择 `execution: {location: "sandbox", credential_mode: "sandbox"}`，表示接受 guest 可读取凭据。没有委托 HTTP 代理。
 
-| 入口 | Connection | Session 绑定 | 调用与控制 |
-| --- | --- | --- | --- |
-| Agent HTTP Tool | kind=tool，provider=http-json | tools | 固定命名操作，经 ToolBroker、授权和可选审批 |
-| 受保护 HTTP | kind=http，provider=http | connections | guest 使用委托地址；精确路径/方法策略，不自动经过 Tool 审批 |
+下面的读写例子因为需要交互审批，明确采用**控制面执行例外**，运行时要求控制面在线。需要自主运行的只读连接时，移除要求审批的写操作，并显式选择 Sandbox 执行。Sandbox Tool 的观察记录在重连后导入，不是防篡改的安全审计证明。
 
 ## 定义固定的读写操作
 
@@ -36,6 +33,14 @@ Hexagon 有两个不同入口：让 Harness 发现并调用命名操作的 HTTP 
 
 adapter 注入 `Authorization: Bearer` 和稳定调用 idempotency-key，不提供自定义 header 映射。服务收到该 header 不代表它真的实现了去重，示例因此保留 replay=never；只有上游确实以该键去重并验证契约后才考虑 idempotency_key 策略。即便 GET 也不应仅凭方法名认定没有副作用。
 
+## 审查参数映射与重放契约
+
+`read_report` 的 `{"id":"report-1"}` 会成为固定 `/reports/read` 路径的查询参数。数字或对象参数被 JSON 编码为查询值，不展开为路径片段。`save_report` 的 `{"reference":"request-1","text":"Reviewed"}` 会成为 JSON 请求体。映射步骤不会将任意参数插入上游 host 或认证头。
+
+当前 broker 中，结果未知的已派发 **GET 即使配置 `replay: never` 仍可能重试**。GET 的可重放判定独立于非 GET 的 replay 策略。因此只用 GET 暴露确实可安全重复的读取，不要将改变状态的接口映射为 GET 后期待 `replay: never` 阻止重复。POST 只有在上游确实支持稳定调用键、重试保持相同结果时才使用 `idempotency_key`；没有该契约的写入保留 `never`。
+
+连接验证可能从小型 JSON 响应提取经过过滤的账户/scope 展示元数据。缺失时保持未知；显示 scope 不替代选定操作策略，也不批准写入。验证端点成功同样不证明每个操作路径都获准访问。
+
 ## 创建、验证、启用与绑定
 
 以下示例使用本地管理客户端，凭据由私有环境提供；hosted 初始化见[自托管](../operate/self-host.md)。保存返回 ID 后复用。
@@ -50,6 +55,7 @@ config = json.loads(Path("http-tool.json").read_text(encoding="utf-8"))
 connection = client.create_connection(
     kind="tool", provider="http-json", name="Test reports",
     credential=os.environ["REPORT_SERVICE_KEY"], config=config,
+    execution={"location": "control_plane", "credential_mode": "provider_native"},
 )
 checked = client.validate_connection(connection["id"])
 if checked["status"] != "ready":
@@ -66,6 +72,7 @@ if (!credential) throw new Error('Set REPORT_SERVICE_KEY');
 const config = JSON.parse(await readFile('http-tool.json', 'utf8'));
 const connection = await client.createConnection({
   kind: 'tool', provider: 'http-json', name: 'Test reports', credential, config,
+  execution: { location: 'control_plane', credential_mode: 'provider_native' },
 });
 const checked = await client.validateConnection(connection.id);
 if (checked.status !== 'ready') throw new Error('Inspect Tool connection diagnostics');
@@ -84,18 +91,21 @@ await client.updateConnection(connection.id, { enabled: true });
 
 用 tool_calls / toolCalls 查看原调用，在远端按 reference 核对后用 resolve_tool_call / resolveToolCall 记录 completed 或 failed 和证据。解析结论不会再发送远端请求；仍未知时保留等待或取消 Run，不能编造成功。连接后续修改不能改变原调用的重放资格。完整流程见[对账](../operate/reconciliation.md)。
 
-## 如果需要 guest 直接调用 API
+## 按业务 reference 验证写入
 
-使用 kind=http/provider=http，config 包含 endpoint、authentication 和 access.rules。例如：
+使用专用报告标识，例如 `hexagon-acceptance-001`。reference 标识业务记录，Tool call ID 标识一次平台调用，两者都应保留。以下是供受控服务执行的验收步骤，不是本次文档更新的执行结果。
 
-```json
-{"endpoint":"https://YOUR-TEST-SERVICE","authentication":{"type":"header","name":"X-Service-Key"},"access":{"rules":[{"methods":["GET"],"path":"/reports/read"}]}}
-```
+| 步骤 | 必须观察到的结果 |
+| --- | --- |
+| 读取已知报告 | Tool 结果与服务中保存的报告一致，不只看最终回答是否合理 |
+| 请求写入，保持待审批 | 服务端该 reference 的写入次数仍为零 |
+| 拒绝该审批 | 仍然零写入；被拒绝调用不能视为已批准 |
+| 单独提交一次明确授权的写入并批准 | 恰好一条匹配记录、文本正确、实际写入一次 |
+| 在专用故障测试中，让 `replay: never` 的 POST 在服务保存后丢失响应 | 原调用保持未决，重复观察不产生第二次写入 |
+| 独立查询原 reference，再解决该调用 | 记录的结论与外部证据一致，对账操作本身不发送写请求 |
 
-这个入口支持 bearer 或指定 header，可信后端注入原始凭据；要求公共 HTTPS 上游，规则是精确路径与方法。Session 通过 connections 绑定，guest 从 HEXAGON_CONNECTIONS 读取 base_url 与委托 headers。通用 HTTP 验证只检查结构和 header 安全，不远程认证。该通道没有 ToolBroker 的自动审批或逐 Tool 对账状态，需要写审批的操作应使用前面的 Agent Tool 入口。
+如果服务无法按 reference 查询或区分重复写入，就还不能完成这项对账证明。请求失败不能证明“没有写入”，也不要对生产数据执行这项故障测试。GET 另有前文说明的可重复安全要求。直接受保护 HTTP 绑定不经过 ToolBroker 审批，不能替代这里的批准写入测试。
 
-原始 key 不进入新 Harness 调用；委托 token 仍然有权限，不能打印、放入模型上下文或产物。不要把委托保护理解成可任意调用上游全部 API。见[凭据边界](../concepts/security-boundaries.md)和[Secret 契约](../../../secret-management.md)。
+## 已移除的通用 HTTP 绑定
 
-本页核对了两类 adapter 和执行契约，没有新执行测试服务。完整验收应分别证明读结果、批准前零写入、批准后一次写入、丢失响应不重复写入、guest 不含原始 key、双 SDK 与资源清理，不能由文档示例推断这些测试已通过。
-
-依据：[HTTP Tool](../../../../integrations/tools/http-json.ts)、[受保护 HTTP 策略](../../../../modules/access/policy.ts)、[Tool 对账契约](../../../tool-reconciliation.md)。
+`kind=http` 的 Session `connections` 绑定及 access-grant API 已移除。使用上述命名 Tool 操作。Sandbox 本地调用的未知结果不会自动重放；应先核对上游原业务 reference，再决定是否可以重新写入。此页的 broker 审批与对账示例只适用于显式选择的控制面执行模式。

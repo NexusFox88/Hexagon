@@ -2,16 +2,18 @@
 
 Follow one Run to locate its implementation. Before changing behavior, read [architecture](../../../architecture.md) and the [acceptance journey](../../../../testing/acceptance.md). User journeys define acceptance; missing implementation is not permission to remove a requirement.
 
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
+
 ## Directory responsibilities
 
 | Location | Responsibility |
 | --- | --- |
-| `apps/control-plane` | HTTP composition, management API, credential ingress, preview ingress |
+| `apps/control-plane` | HTTP composition, management API and authorized previews |
 | `apps/console` | Management UI consuming the same API; bilingual catalogs and application-owned interaction components |
 | `modules/execution` | Sessions/Runs, inputs, initialization, scheduling, result interpretation |
 | `modules/sandboxes` | Resource lifecycle, operation records, checkpoints, pause, cleanup |
 | `modules/harnesses` | Harness registration, protocols, images, execution adapters |
-| `modules/connections / credentials / access` | Account configuration, Secrets, protected access policy |
+| `modules/connections / credentials / access` | Account configuration, encrypted Secrets and destination validation |
 | `modules/tools / apps` | ToolBroker, call reconciliation, applications and OAuth management |
 | `modules/artifacts / storage` | Artifacts and PostgreSQL transactions/migrations |
 | `integrations` | External protocol adapters for cloud providers, models, applications, HTTP Tools, MCP |
@@ -27,14 +29,56 @@ Follow one Run to locate its implementation. Before changing behavior, read [arc
 4. **Worker:** [worker.ts](../../../../modules/execution/worker.ts) uses leases for preparation, recovery, event ingestion, and completion. Stale workers cannot update newer state. Client disconnect does not cancel execution.
 5. **Cloud resources:** the [connector contract](../../../../modules/sandboxes/connector.ts) and [registry](../../../../integrations/sandboxes/registry.ts) provide allocation, inspection, files, commands, and private access. Provider branches belong in adapters, not scattered through generic Run orchestration.
 6. **Guest processes:** [Runtime](../../../../runtime/server.py) supervises Harness processes; the [Harness contract](../../../../modules/execution/harness.ts) defines installation, invocation, and output. The control plane never executes uploaded source; Runtime does not own cloud resource management.
-7. **External Tools:** [tool_bridge.py](../../../../runtime/tool_bridge.py) connects calls to [broker.ts](../../../../modules/tools/broker.ts) for authorization, approval, dispatch, and durable results. Original credentials stay in the control plane. Uncertain effects enter [reconciliation.ts](../../../../modules/tools/reconciliation.ts).
+7. **External Tools:** [tool_bridge.py](../../../../runtime/tool_bridge.py) connects calls to Sandbox-local Runtime execution by default. Explicit control-plane Tools use [broker.ts](../../../../modules/tools/broker.ts) and require the control plane online. Guest credential delivery is explicit; Sandbox management credentials stay in the control plane. Uncertain effects enter [reconciliation.ts](../../../../modules/tools/reconciliation.ts).
 8. **Delivery:** [Artifacts](../../../../modules/artifacts/artifacts.ts) persists deliverables. The worker checks actual results/artifacts before terminal completion. Model text is not execution evidence. Clients query durable results and separately close Sessions for cleanup.
+
+## Runtime call relationships
+
+```mermaid
+flowchart TD
+  C[Console or Python / TypeScript SDK] --> A[Management HTTP API]
+  A --> D[Session / Run domain services]
+  D --> DB[(PostgreSQL)]
+  W[Worker] -->|Claim lease and persist invocation intent| DB
+  W --> L[Sandbox lifecycle]
+  L --> P[Provider connector]
+  W --> H[Harness adapter]
+  W -->|Private HTTP| R[Sandbox Runtime]
+  R --> HP[Harness process]
+  HP --> TB[Tool bridge / mailbox]
+  W -->|Poll Tool calls| R
+  W --> B[Tool broker]
+  B --> X[External Tool adapter]
+  B --> DB
+  W -->|Ingest events capture artifacts finalize state| DB
+  A -->|Read durable events and output| DB
+```
+
+This shows runtime responsibilities, not every static import. Diagram labels are shortened for readability: Worker maps to `ExecutionWorker`, Sandbox lifecycle to `SandboxLifecycle`, Provider connector to `SandboxConnector` and its adapter, and Tool broker to `ToolBroker`. Provider adapters operate cloud resources; Harness adapters define program installation and invocation; Runtime supervises guest processes. The Tool bridge hands calls to a mailbox, then the control-plane broker manages authorization, approval and external dispatch. It does not give the Harness account-administration authority to call arbitrary services.
+
+The Console's [api helper](../../../../apps/console/app.js) calls `/v1`. Its local identity bootstrap is client authentication, not a second Run-state store. A display change cannot replace a domain-state transition.
+
+## Find functions and tests from a behavior
+
+| Behavior | Reading entry | Related test entry |
+| --- | --- | --- |
+| Duplicate submission returns the original Run | Idempotency lookup, Session lock and active-Run checks in `Runs.submit` | [runs.test.ts](../../../../modules/execution/runs.test.ts) |
+| Which preparation steps can repeat after interruption | `ExecutionWorker.execute` and Runtime binding preparation / launch branches | [worker-prepare.test.ts](../../../../modules/execution/worker-prepare.test.ts) |
+| Original invocation stays fixed instead of being regenerated | Persisted invocation reads/writes in `ExecutionWorker.invocation` | [worker.test.ts](../../../../modules/execution/worker.test.ts) |
+| Text, exit state and artifacts become a result | Worker `drain` / `finish` and `Artifacts.capture` | [worker-results.test.ts](../../../../modules/execution/worker-results.test.ts) |
+| Authorization waits and approval affect dispatch | `ToolBroker.process` and durable Tool call state | [broker.test.ts](../../../../modules/tools/broker.test.ts), [cancellation.test.ts](../../../../modules/tools/cancellation.test.ts) |
+| Unknown deletion does not directly become closed | Original-operation and resource confirmation in `SandboxLifecycle` | [lifecycle.test.ts](../../../../modules/sandboxes/lifecycle.test.ts) |
+| Runtime restart protects active invocations | Startup quarantine and invocation identity in `runtime/server.py` | [supervisor lock](../../../../testing/runtime-supervisor-lock.test.ts), [workspace](../../../../testing/runtime-workspace-persistence.test.ts) |
+
+These are reading and validation entry points, not proof that running only these files covers every change. Prepare database/process prerequisites using the [testing guide](testing.md) and record actual results. Real Provider/model journeys remain separate from deterministic tests.
+
+For a boundary example, a Provider-specific private HTTP tunnel should not become a `provider === ...` networking implementation inside the worker. Start with the connector's private-access contract, target-release responsibility and adapter. Express the difference there, then verify that Runtime and preview callers release resources correctly. The same fix can then serve execution and previews without duplicating vendor logic.
 
 ## Locate recovery behavior
 
 - Run/invocation recovery: execution/worker and runs. Do not replay dispatched operations with unknown outcomes.
 - Pause/checkpoints/deletion: [lifecycle.ts](../../../../modules/sandboxes/lifecycle.ts), [checkpoints.ts](../../../../modules/sandboxes/checkpoints.ts). Idle, paused, closed, and provider deletion are different states.
-- Protected access: [access-server.ts](../../../../apps/control-plane/access-server.ts) and modules/access. Raw keys in environment are not an acceptable compatibility fallback.
+- Credential delivery: [worker.ts](../../../../modules/execution/worker.ts) supplies direct model access and Sandbox-local Tool execution. Provider-native isolation is capability-gated; guest credential delivery requires explicit consent. No online credential proxy exists.
 - Storage upgrades: [migrate.ts](../../../../modules/storage/migrate.ts) and numbered SQL. Do not modify applied migrations to disguise a new schema.
 
 ## Choose the implementation boundary
@@ -52,4 +96,4 @@ As a no-cloud reading exercise, locate submission, idempotency checking, persist
 
 This map follows current files/implementation and claims no newly passed tests. Record deterministic and real-provider/model evidence separately, retaining sensitive resource IDs privately.
 
-Next: [execution architecture](../concepts/execution-architecture.md), [capabilities/evidence](../concepts/capabilities-and-evidence.md), [reconciliation](../operate/reconciliation.md).
+Next: [Sandbox connectors](sandbox-connectors.md), [Harness adapters](harness-adapters.md), [Tool and application connectors](tool-connectors.md).

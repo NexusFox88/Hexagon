@@ -32,10 +32,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Cancellation during an approved
       await pool.query('INSERT INTO tenants(id,name) VALUES($1,$1)', [tenant]);
       const ids: Record<string, string> = {};
       for (const kind of ['sandbox', 'model', 'tool'] as const) {
-        const connection = await connections.create(tenant, { kind, name: kind, provider: kind === 'tool' ? 'http-json' : 'fixture', credential: 'controlled-fixture', config: kind === 'tool' ? { base_url: base, operations: { write: { path: '/write', method: 'POST', description: 'Controlled write', approval: true } } } : {} });
+        const connection = await connections.create(tenant, { kind, execution:{location:'control_plane'}, name: kind, provider: kind === 'tool' ? 'http-json' : 'fixture', credential: 'controlled-fixture', config: kind === 'tool' ? { base_url: base, operations: { write: { path: '/write', method: 'POST', description: 'Controlled write', approval: true } } } : {} });
         await connections.validate(tenant, connection.id); await connections.patch(tenant, connection.id, { enabled: true }); ids[kind] = connection.id;
       }
-      const agent = await sessions.createAgent(tenant, { name: 'cancel', harness: { id: 'fixture', version: '1' }, tools: [{ name: 'reports' }] });
+      const agent = await sessions.createAgent(tenant, { credential_mode:'sandbox', name: 'cancel', harness: { id: 'fixture', version: '1' }, tools: [{ name: 'reports' }] });
       const session = await sessions.create(tenant, { agent_id: agent.id, sandbox_connection_id: ids.sandbox!, model_connection_id: ids.model!, tools: { reports: ids.tool! } });
       const run = await runs.submit(tenant, session.id, 'first', 'Write report');
       const lease = await runs.claim('cancel-worker');

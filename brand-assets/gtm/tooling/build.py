@@ -146,7 +146,7 @@ DEFAULTS={
  'code':{'headline':['An API for','agent execution.'],'description':'Create a Session. Submit a Run. Observe the result.','concept':'delivery','kicker':'DEVELOPER WORKFLOW'},
  'explainer':{'headline':['Control here.','Execute there.'],'description':'The control plane owns lifecycle. The Sandbox runs the Harness.','concept':'control','kicker':'ARCHITECTURE NOTES'},
  'carousel':{'headline':['From request','to result.'],'description':'A five-part tour of headless agent infrastructure.','concept':'delivery','kicker':'FIELD GUIDE / 01'},
- 'release':{'headline':['Inside the','developer preview.'],'description':'Session initialization, tool access and execution observability.','concept':'continuity','kicker':'PRODUCT NOTES'}
+ 'release':{'headline':['Inside the','agent runtime.'],'description':'Session initialization, tool access and execution observability.','concept':'continuity','kicker':'PRODUCT NOTES'}
 }
 def template(name,data,theme,fmt):
  w,h=FORMATS[fmt];bg,c,m,q=THEMES[theme];wide=w/h>1.6

@@ -2,6 +2,8 @@
 
 Instabox 提供文件、命令、私有访问和原生 suspend/resume。当前不声明 OCI、网络 allowlist 或原生 Org Secret 集成。账户验证、真实创建、任务执行和最终清理是独立检查，不能由其中一项成功推断其他项。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../../changelog.md#文档快照2026-年-11-月-20-日)。
+
 ## 主机与账户前提
 
 控制平面需要可运行的 OpenSSH `ssh` 和 `ssh-keygen`，支持 ed25519 密钥生成；连接验证会检查这些条件。管理端 HTTPS 与 SSH 入口必须可达。某个平台能启动 Hexagon，不代表其 SSH 工具与私有传输已验证。
@@ -62,6 +64,19 @@ suspend/resume/create/delete 均有 Provider operation。只有目标机器、�
 
 仓库记录过 Instabox 管理连接间歇失败和未确认创建；历史成功旅程不能覆盖这些问题。当前账户状态应以实际查询和原始私有记录为准，不能从文档推断已无遗留资源。
 
+## 分阶段记录验收
+
+| 阶段 | 私有记录应保存 | 不能据此推断 |
+| --- | --- | --- |
+| 账户验证 | Connection ID、验证结果和时间 | 创建配额、模型可用或 SSH 服务健康 |
+| 真实创建 | Session、平台 operation、返回的 machine 与 Provider operation ID | 请求超时就等于没有分配 |
+| Agent 任务 | Run ID、实际测试输出、产物哈希与所需预览结果 | machine running 就等于任务成功 |
+| 删除 | 原 machine、删除 operation、终态与缺失检查 | 计算暂停或删除请求已受理就等于清理完成 |
+
+[11 月 16 日恢复记录](../../../../../testing/evidence/2026-11-16-instabox-p0.md)区分了三个真实云场景：创建响应丢失后找回原带标签的 machine；保存删除回执后中断，恢复时继续轮询原回执；保存回执之前丢失删除响应，恢复时复用相同的稳定删除幂等键。这些是平台实现的 Provider 专属恢复路径，不是让应用通用重发远程副作用的指令。当前源码在没有删除回执时使用 `hexagon-delete-<machine-id>`，已有回执时查询该回执。
+
+同一记录还包含 Python / TypeScript 各自的 Pi 1.5.2 + SiliconFlow international 任务、串行分配，以及等待授权时实际终止 worker 的恢复验证。历史账户的一台机器配额和当时的资源缺失审计结论都有时间范围，不代表当前账户保证。账户验证、故障恢复和完整任务应分别记录。
+
 ## 排查与验收
 
 | 症状 | 检查 |
@@ -76,4 +91,4 @@ suspend/resume/create/delete 均有 Provider operation。只有目标机器、�
 
 额度较小时串行验证两套 SDK，不删减任何 SDK 的旅程。完成条件包括实际任务、文件完整性、私有访问、两轮恢复、删除确认与产物留存。本页核对实现，没有新运行云任务；参阅[执行矩阵](../../../../../testing/execution-matrix.md)与[serverless 证据](../../../../../testing/evidence/2026-11-19-harness-serverless-matrix.json)。
 
-依据：[连接器](../../../../../integrations/sandboxes/instabox.ts)、[SSH 传输](../../../../../integrations/sandboxes/instabox-transport.ts)。下一步：[对账](../../operate/reconciliation.md)、[故障排查](../../operate/troubleshooting.md)。
+依据：[Instabox 工程指南](../../../../instabox.md)、[连接器](../../../../../integrations/sandboxes/instabox.ts)、[SSH 传输](../../../../../integrations/sandboxes/instabox-transport.ts)。下一步：[对账](../../operate/reconciliation.md)、[故障排查](../../operate/troubleshooting.md)、[已验证组合](../verified-combinations.md)。

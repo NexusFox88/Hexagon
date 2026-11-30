@@ -1,7 +1,27 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { Agent37Connector } from './agent37.js';
+import {execFileSync} from 'node:child_process';
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 afterEach(() => vi.unstubAllGlobals());
 const connector = () => new Agent37Connector({}, 'account-secret');
+
+it('transfers binary files without exceeding the remote shell argument limit',async()=>{
+ const directory=mkdtempSync(join(tmpdir(),'agent37-transfer-'));
+ const subject=connector();const commands:string[]=[];
+ vi.spyOn(subject,'execute').mockImplementation(async(_id,command)=>{
+  commands.push(command);expect(Buffer.byteLength(command)).toBeLessThan(64*1024);
+  return {stdout:execFileSync('bash',['-lc',command],{encoding:'utf8',maxBuffer:256*1024}),stderr:'',exit_code:0};
+ });
+ try{
+  const bytes=Buffer.from(Array.from({length:300001},(_,index)=>index%256));
+  const path=join(directory,'binary');await subject.write('owned',path,bytes);
+  expect(readFileSync(path)).toEqual(bytes);
+  expect(Buffer.from(await subject.read('owned',path))).toEqual(bytes);
+  expect(commands.length).toBeGreaterThan(10);
+ }finally{rmSync(directory,{recursive:true,force:true});}
+});
 
 it('preserves inspection uncertainty and does not wake stopped compute', async () => {
   const fetch = vi.fn().mockResolvedValueOnce(new Response('', { status: 404 }))

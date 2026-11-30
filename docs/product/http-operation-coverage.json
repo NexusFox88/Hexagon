@@ -1,7 +1,7 @@
 {
   "scope": "Current literal management routes and editorial page assignments. A draft assignment does not certify exhaustive schemas, executable examples or runtime acceptance.",
-  "total": 79,
-  "assigned": 79,
+  "total": 74,
+  "assigned": 74,
   "pending": 0,
   "operations": [
     {
@@ -49,20 +49,6 @@
     {
       "method": "PUT",
       "path": "/v1/deployment",
-      "application": false,
-      "page": "deployment.md",
-      "status": "source-reviewed-draft"
-    },
-    {
-      "method": "POST",
-      "path": "/v1/deployment/ingress/retry",
-      "application": false,
-      "page": "deployment.md",
-      "status": "source-reviewed-draft"
-    },
-    {
-      "method": "POST",
-      "path": "/v1/deployment/ingress/stop",
       "application": false,
       "page": "deployment.md",
       "status": "source-reviewed-draft"
@@ -338,27 +324,6 @@
       "path": "/v1/sessions",
       "application": true,
       "page": "sessions.md",
-      "status": "source-reviewed-draft"
-    },
-    {
-      "method": "GET",
-      "path": "/v1/sessions/:id/access",
-      "application": true,
-      "page": "session-access.md",
-      "status": "source-reviewed-draft"
-    },
-    {
-      "method": "POST",
-      "path": "/v1/sessions/:id/access",
-      "application": true,
-      "page": "session-access.md",
-      "status": "source-reviewed-draft"
-    },
-    {
-      "method": "DELETE",
-      "path": "/v1/access/:id",
-      "application": true,
-      "page": "session-access.md",
       "status": "source-reviewed-draft"
     },
     {

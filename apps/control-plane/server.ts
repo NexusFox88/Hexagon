@@ -7,7 +7,6 @@ import {ApplicationTokens,applicationRoute} from '../../modules/credentials/appl
 import {ExecutionQueries} from '../../modules/execution/queries.js';
 import {ResourceOperations} from '../../modules/sandboxes/operations.js';
 import type {DeploymentSettings} from '../../modules/deployment/settings.js';
-import type {DevelopmentIngress} from '../../modules/deployment/ingress.js';
 import { applicationCatalog } from '../../integrations/apps/registry.js';
 import { ToolReconciliation } from '../../modules/tools/reconciliation.js';
 import { HarnessPackages } from '../../modules/execution/harness-packages.js';
@@ -29,8 +28,8 @@ import { SessionInputs, uploadInput } from '../../modules/execution/inputs.js';
 
 declare module 'fastify' { interface FastifyRequest { tenant: string } }
 
-export function createServer(pool: pg.Pool, services?: { harnessImages?:HarnessImages; consoleRelease?:{root:string;version:string};localAccess?:LocalAccess; connections: Connections; sessions: Sessions; lifecycle?: SandboxLifecycle; workerHealth?: () => unknown; accessHealth?: () => Promise<unknown>; credentialHealth?: (tenant: string) => Promise<{ state: string; check?: string }>; previews?: Previews; deployment?:DeploymentSettings; deploymentRevision?:string; ingress?:DevelopmentIngress }) {
-  const app = Fastify({ logger: false, bodyLimit: 12 * 1024 * 1024 });
+export function createServer(pool: pg.Pool, services?: { harnessImages?:HarnessImages; consoleRelease?:{root:string;version:string};localAccess?:LocalAccess; connections: Connections; sessions: Sessions; lifecycle?: SandboxLifecycle; workerHealth?: () => unknown; credentialHealth?: (tenant: string) => Promise<{ state: string; check?: string }>; previews?: Previews; deployment?:DeploymentSettings; deploymentRevision?:string; }) {
+  const app = Fastify({ logger: false, bodyLimit: 12 * 1024 * 1024, forceCloseConnections: true });
   const runs = new Runs(pool);
   const inputs = new SessionInputs(pool);
   const artifacts = new Artifacts(pool);
@@ -67,16 +66,14 @@ export function createServer(pool: pg.Pool, services?: { harnessImages?:HarnessI
       const activeRuns=(await pool.query("SELECT EXISTS(SELECT 1 FROM runs WHERE tenant_id=$1 AND state NOT IN ('completed','failed','cancelled')) AS active",[request.tenant])).rows[0].active;
       const credentials = await services?.credentialHealth?.(request.tenant) ?? { state: 'not_configured' };
       if (credentials.state === 'unavailable') reply.code(503);
-      return { process_id:process.pid, active_runs:activeRuns, api: 'ready', database: 'ready', credentials, credential_access:await services?.accessHealth?.()??services?.connections.access().configuration()??{state:'not_configured'}, execution: services?.workerHealth?.() ?? 'not_configured' };
+      return { process_id:process.pid, active_runs:activeRuns, api: 'ready', database: 'ready', credentials, execution: services?.workerHealth?.() ?? 'not_configured' };
     });
     if (services) {
       const { connections, sessions } = services;
       if(services.deployment) {
         const localOwner = (tenant:string) => {if(tenant!=='local-workspace')throw new ExecutionError('deployment_management_forbidden',403);};
-        api.get('/deployment',async req=>{localOwner(req.tenant);const saved=await services.deployment!.read();return {...saved,restart_required:saved.revision!==services.deploymentRevision,ingress:services.ingress?.status(),environment_overrides:{proxy:Boolean(process.env.HTTPS_PROXY||process.env.https_proxy),ingress:Boolean(process.env.HEXAGON_ACCESS_URL&&!process.env.HEXAGON_ACCESS_TUNNEL)}};});
+        api.get('/deployment',async req=>{localOwner(req.tenant);const saved=await services.deployment!.read();return {...saved,restart_required:saved.revision!==services.deploymentRevision,environment_overrides:{proxy:Boolean(process.env.HTTPS_PROXY||process.env.https_proxy)}};});
         api.put('/deployment',async req=>{localOwner(req.tenant);return services.deployment!.update(req.body);});
-        api.post('/deployment/ingress/retry',async req=>{localOwner(req.tenant);if(process.env.HEXAGON_ACCESS_TUNNEL!=='cloudflare')throw new ExecutionError('development_ingress_disabled',409);if((await pool.query("SELECT 1 FROM runs WHERE state NOT IN ('completed','failed','cancelled') LIMIT 1")).rowCount)throw new ExecutionError('active_run',409);void services.ingress?.retry();return services.ingress?.status();});
-        api.post('/deployment/ingress/stop',async req=>{localOwner(req.tenant);if((await pool.query("SELECT 1 FROM runs WHERE state NOT IN ('completed','failed','cancelled') LIMIT 1")).rowCount)throw new ExecutionError('active_run',409);await services.ingress?.stop();return services.ingress?.status();});
       }
 
       const idOf = (params: unknown) => z.object({ id: z.string().uuid() }).parse(params).id;
@@ -122,14 +119,7 @@ export function createServer(pool: pg.Pool, services?: { harnessImages?:HarnessI
       api.get('/fleet', async req => ({ sessions: await sessions.fleet(req.tenant) }));
       api.post('/sessions/preflight',async req=>sessions.create(req.tenant,sessionInput.parse(req.body),true));
       api.post('/sessions', async (req, reply) => reply.code(201).send(await sessions.create(req.tenant, sessionInput.parse(req.body))));
-      const access=connections.access();
-      api.get('/sessions/:id/access',async req=>({grants:await access.list(req.tenant,idOf(req.params))}));
-      api.post('/sessions/:id/access',async(req,reply)=>{
-        const body=z.object({connection_id:z.string().uuid()}).strict().parse(req.body);
-        reply.header('cache-control','no-store');
-        return reply.code(201).send(await access.issue(req.tenant,idOf(req.params),body.connection_id));
-      });
-      api.delete('/access/:id',async(req,reply)=>{await access.revoke(req.tenant,idOf(req.params));return reply.code(204).send();});
+
       api.get('/sessions/:id/environment',async(req,reply)=>reply.header('cache-control','no-store').send(await sessions.environment(req.tenant,idOf(req.params))));
       api.get('/sessions/:id/authorization',async req=>sessions.authorization(req.tenant,idOf(req.params)));
       api.delete('/sessions/:id/connections/:connection',async req=>{const p=z.object({id:z.string(),connection:z.string()}).parse(req.params);return sessions.revokeConnection(req.tenant,p.id,p.connection);});

@@ -8,7 +8,7 @@ export interface HarnessDefinition {
   image?: {reference:string;digest:string;platform:string;user?:string;registry_secret_id?:string};
   id: string; version: string; capabilities: string[]; model_providers: string[];
 }
-export type RuntimeTools = { token: string; definitions: Array<{ name: string; binding: string; operation: string; description: string; inputSchema: Record<string, unknown> }> };
+export type RuntimeTools = { executors?:Record<string,unknown>; token: string; definitions: Array<{ name: string; binding: string; operation: string; description: string; inputSchema: Record<string, unknown> }> };
 export interface HarnessInvocation {
   id: string;
   command: string[];

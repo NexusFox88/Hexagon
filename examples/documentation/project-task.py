@@ -77,6 +77,8 @@ try:
             downloaded = []
             for index, artifact in enumerate(artifacts):
                 data = client.download_artifact(artifact['id'])
+                if len(data) != artifact['size'] or hashlib.sha256(data).hexdigest() != artifact['sha256']:
+                    raise RuntimeError('Artifact integrity mismatch')
                 # Never execute downloaded model code or use its path as a local destination.
                 filename = record['current'] + '-artifact-' + str(index) + '.bin'
                 (folder / filename).write_bytes(data)

@@ -31,8 +31,8 @@ export interface SandboxDeletion {
   provider_operation_id?: string;
   record(providerOperationId: string): Promise<void>;
 }
-/** Only delegated proxy grants, never original upstream keys. Persist intent before applying. */
-export interface NativeCredentialAccess { base_url: string; token: string }
+/** Provider egress policy only. Never serialize these credentials into the guest invocation. */
+export interface NativeCredentialAccess { base_url: string; credential: string; provider: string }
 export interface SandboxCheckpoint {
   operation_id: string;
   record(imageId:string):Promise<void>;
@@ -53,6 +53,8 @@ export interface SandboxConnector {
   /** Durable guest directory when /tmp is cleared on cold boot. */
   readonly persistentWorkspaceRoot?: string;
   pause?(id:string):Promise<void>;
+  /** Provider-specific idempotent convergence after inspecting an uncertain pause. */
+  reconcilePause?(id:string):Promise<void>;
   resume?(id:string,timeoutSeconds?:number):Promise<void>;
   /** Provider-specific fenced convergence of an uncertain wake; never creates replacement compute. */
   reconcileResume?(id:string,timeoutSeconds?:number):Promise<void>;
@@ -61,6 +63,8 @@ export interface SandboxConnector {
   deleteSnapshot?(checkpoint:string):Promise<void>;
   preflight?(): Promise<void>;
   configureCredentialAccess?(id:string, network:SandboxRequest['network'], bindings:NativeCredentialAccess[]):Promise<void>;
+  /** Native process-scoped standby inhibition; releases in the guest at Run completion or timeout. */
+  keepAwakeForRun?(id:string,runId:string,timeoutSeconds:number):Promise<void>;
   reconcileDeletion?(id: string, context: SandboxDeletion): Promise<void>;
   /** Persistent providers require the control plane to enforce and reconcile expiry. */
   readonly expiry?: 'control_plane';

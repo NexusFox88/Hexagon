@@ -2,6 +2,8 @@
 
 Catalog discovery is available to owner/application tokens; both registration routes require an owner. Registrations are tenant-scoped. Registration is not a Sandbox launch, model test or certification of a declared capability.
 
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
+
 ## Discover catalogs
 
 `GET /v1/catalog` returns **200**, `{connections,harnesses,harness_templates,harness_protocols}`, with no pagination. Connections contains adapter kind/provider/capabilities and optional setup_url/evidence. Harnesses contains tenant-visible executable definitions; harness_templates is a separate template collection, not a promise that every image is registered or available. Harness_protocols describes adapter protocol contracts.
@@ -27,6 +29,8 @@ Harness entries include their source definition plus protocol, model_providers, 
 | command | Optional array of 1–32 nonempty strings, each ≤65,536 without NUL; otherwise resolved image command |
 | capabilities | 1–3 entries from conversation/tools/initialization, default conversation |
 | registry_secret_id | Optional tenant-owned enabled managed Secret UUID |
+
+Accepted references use Docker Hub or GHCR repository syntax, not arbitrary URLs. `python:3.12` expands to Docker Hub’s `library/python`; `org/image:tag` defaults to Docker Hub; explicit `docker.io/...` and `ghcr.io/...` are supported. An omitted tag/digest selects `latest`. A digest selector must be `@sha256:` followed by 64 lowercase hexadecimal characters. HTTP(S) schemes, custom registry hosts and host ports are rejected. Prefer an immutable digest for a repeatable registration; a syntactically valid reference still needs a real image implementing the selected Harness protocol.
 
 For private registry authentication, the managed Secret value must be strict JSON `{username,password}` with nonempty strings. Do not put registry secrets into image URLs or request logs. The resolver checks the supported image/platform contract; current registrations pin linux/amd64. See [OCI integration](../integrations/harnesses/oci.md) for runnable image requirements.
 
@@ -71,5 +75,27 @@ Success **201** returns id/version/capabilities/model_providers, digest and crea
 Registration stores inert data in the control plane. During execution, files are installed and byte-checked in the Sandbox, the interpreter must exist, and the program must implement the declared protocol. Source acceptance alone does not establish tool support, continuation, correctness or isolation beyond the documented Sandbox boundary.
 
 Malformed strict inputs return `400 invalid_request`; image-specific registry/manifest failures use resolver errors. Private registry lookup may return secret_not_found (404), secret_disabled (409), secret_store_unavailable (503) or image_registry_credential_invalid (400). A lost registration response should be reconciled against catalog identity/digest rather than changing version to bypass a conflict.
+
+## Registration failures
+
+Both registration operations use the common [error envelope](errors.md). The following named failures supplement strict input validation; a transport or unclassified server failure can still use the general error contract.
+
+| Error code | HTTP | Interpretation / action |
+| --- | --- | --- |
+| `invalid_image_reference` | 400 | Correct registry/repository/tag/digest syntax; custom registry URLs are not supported |
+| `image_not_found` | 404 | The registry read returned 404; verify repository, selector and access |
+| `image_registry_authentication_failed` | 401 | Registry token/challenge authentication failed; distinguish this code from control-plane token rejection |
+| `image_platform_unsupported` | 400 | A supported Linux amd64 manifest/config was not resolved |
+| `image_user_unsupported` | 400 | Image user does not match the supported user/group format |
+| `image_digest_mismatch` | 400 | Retrieved manifest/config bytes do not match their digest; do not ignore integrity failure |
+| `image_manifest_too_large` | 400 | A registry response exceeded the resolver’s bounded read |
+| `image_registry_invalid_response` | 502 | Required response/body/config/command shape is unsupported or missing |
+| `image_registry_request_failed` | 502 | Registry request failed; retain the intended identity/digest when investigating |
+| `image_registry_redirect_rejected` | 502 | Redirect is outside the permitted blob-download destinations or form |
+| `harness_entrypoint_missing` | 400 | Supply a valid command or an image with an executable command |
+| `harness_initialization_unsupported` / `harness_tools_unsupported` | 400 | Requested capabilities are not supported by the selected protocol |
+| `harness_version_conflict` | 409 | Same tenant/id/version already has different content, including the other distribution type; reconcile before choosing a genuinely new version |
+
+Private registry Secret failures are listed above. Source-package path, entrypoint, file count, encoding-size and strict-schema violations return `400 invalid_request`; a successful package registration does not run the interpreter or validate behavior. Registry reads may retry bounded read failures internally; this does not authorize retrying image publication, cloud allocation or external Tool writes.
 
 Sources: [catalog projection](../../../../modules/harnesses/catalog.ts), [OCI registration](../../../../modules/harnesses/images.ts), [source packages](../../../../modules/execution/harness-packages.ts), [routes](../../../../apps/control-plane/server.ts). Examples assume an origin without `/v1`; no registry request, registration or cloud execution was performed in this documentation pass. Next: [HTTP overview](http.md), [Harness selection](../integrations/harnesses.md).

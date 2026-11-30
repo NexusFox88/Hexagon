@@ -1,6 +1,10 @@
 # Choose and configure a Harness
 
+> **Current evidence (2026-11-29):** Ordinary Agent model and Tool execution runs inside the Sandbox without a control-plane callback. Earlier proxy-era records below are historical and do not certify this replacement. Use the [autonomous acceptance matrix](../../../../testing/autonomous-execution-matrix.md) and [current per-SDK/per-protocol results](../../../../testing/expanded-autonomous-results.json). Only explicitly passed rows establish disconnected execution and pause/wake retention; all other rows remain unverified, failed or unsupported as recorded.
+
 A Harness executes Agent logic, model interaction, conversation, and Tools. Runtime supervises its process; the control plane manages tasks, authorization, and cloud resources.
+
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
 
 | Distribution | Selection | Boundary |
 | --- | --- | --- |
@@ -10,9 +14,52 @@ A Harness executes Agent logic, model interaction, conversation, and Tools. Runt
 
 Built-in Pi 1.5.2 and OpenCode 1.2.27 currently declare conversation, Tools, initialization, and all three model protocols. Query catalog() for the actual deployment.
 
+## Minimal built-in selection
+
+These preflight excerpts reuse an initialized client and enabled connection IDs from the [first Session](../start/first-session.md). They do not register an image or allocate a Sandbox. Choose one exact selector; replacing Pi with OpenCode changes the Harness, not the model protocol.
+
+```python
+selector = {"id": "pi", "version": "1.5.2"}
+# Alternative: {"id": "opencode", "version": "1.2.27"}
+definition = dict(harness=selector,
+                  sandbox_connection_id=sandbox_connection_id,
+                  model_connection_id=model_connection_id)
+check = client.preflight_session(**definition)
+if not check['ready']:
+    raise RuntimeError('Review the preflight diagnostics')
+```
+
+```typescript
+const selector = { id: 'pi', version: '1.5.2' };
+// Alternative: { id: 'opencode', version: '1.2.27' }
+const definition = { harness: selector,
+  sandbox_connection_id: sandboxConnectionId,
+  model_connection_id: modelConnectionId };
+const check = await client.preflightSession(definition);
+if (!check.ready) throw new Error('Review the preflight diagnostics');
+```
+
+Continue with the tutorial's durable create/submit/observe/close flow. A ready preflight checks configuration compatibility; it does not install the CLI, call the model or prove that a task succeeds. Keep the Harness selector fixed for an existing Session. To compare engines, create separate Sessions and compare actual task results, Tools, artifacts and cleanup.
+
 ## Template index
 
 See the [image catalog](../../../harness-images.md) for source/version and published-image versus recipe status. Names here do not establish complete cloud acceptance.
+
+The following repository snapshot is dated November 20, 2026. “Adapter contract” means local invocation/result tests, not a container execution pass. “Scoped cloud records” means exact image + command + protocol entries in the [verification registry](../../../../modules/harnesses/verification.ts); consult their model, SDK and scenario fields before selecting a combination. An empty entry means no matching catalog evidence, not that the program cannot run.
+
+| Template | Distribution in catalog | Contract evidence | Cloud evidence attached to template |
+| --- | --- | --- | --- |
+| [Codex](#codex) 0.169.0 | Pinned community image + recipe | Managed CLI adapter | Scoped Modal / Fly records |
+| [Hermes](#hermes) 2026.9.24 | Pinned upstream image + recipe | Managed CLI adapter | Scoped Modal / Fly records |
+| [OpenClaw](#openclaw) 2026.11.5 | Pinned upstream image + recipe | Managed CLI adapter | Scoped Modal / Fly records |
+| [DeepSeek](#deepseek-harness) 0.2.2-rc.1 | Recipe; no registry image in template | DeepSeek adapter | No matching catalog evidence |
+| [OpenCode](#opencode) 1.2.27 | Pinned upstream image + recipe | Runtime adapter | Scoped Modal / Fly records |
+| [Aider](#aider) 0.86.2 | Pinned upstream image + recipe | Runtime adapter; conversation only | Scoped Modal / Fly records; no connected Tools |
+| [Pi](#pi) 1.5.2 | Recipe; no registry image in template | Runtime adapter | No matching OCI template evidence; built-in evidence is separate |
+| [Claude Code](#claude-code) 2.1.327 | Recipe; no registry image in template | Runtime adapter | No matching catalog evidence |
+| [Python Agent](#python-agent) 1.0.0 | Recipe; no registry image in template | JSON result contract | No matching OCI template evidence; source-package evidence is separate |
+
+Contract sources: [Runtime adapter tests](../../../../modules/harnesses/runtime-adapter.test.ts), [managed CLI tests](../../../../modules/harnesses/managed-cli.test.ts), [package result tests](../../../../modules/execution/harness-packages.test.ts). These checks are narrower than image build, cloud startup or a complete user journey. Lifecycle behavior also depends on the [Sandbox](sandboxes.md): native conversation IDs do not guarantee that arbitrary processes or memory survive idle.
 
 ### Codex
 
@@ -56,4 +103,4 @@ Match [model protocols](model-protocols.md), Tools/initialization needs, and San
 
 Capabilities cannot create missing adapter behavior. Registering Tools for Aider cannot implement them, and changing a version label cannot change image behavior.
 
-Next: [OCI](harnesses/oci.md), [source packages](harnesses/source-package.md). Sources: [protocols](../../../../modules/harnesses/protocols.ts), [registration](../../../../modules/harnesses/images.ts).
+Next: [OCI](harnesses/oci.md), [source packages](harnesses/source-package.md), [model protocols](model-protocols.md). Sources: [protocols](../../../../modules/harnesses/protocols.ts), [registration](../../../../modules/harnesses/images.ts).

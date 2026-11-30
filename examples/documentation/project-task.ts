@@ -77,6 +77,8 @@ try {
       const downloaded: SavedArtifact[] = [];
       for (const [index, artifact] of artifacts.entries()) {
         const data = await client.downloadArtifact(artifact.id);
+        if (data.length !== artifact.size || hash(data) !== artifact.sha256)
+          throw new Error('Artifact integrity mismatch');
         // Never execute downloaded model code or use its path as a local destination.
         const filename = `${record.current}-artifact-${index}.bin`;
         await writeFile(`${folder}/${filename}`, data, { mode: 0o600 });

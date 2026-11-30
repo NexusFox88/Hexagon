@@ -26,11 +26,14 @@ export class VercelConnector implements SandboxConnector {
     const allow:Record<string,NetworkPolicyRule[]>={};
     for(const binding of bindings){
       const endpoint=new URL(binding.base_url);
-      if(endpoint.protocol!=='https:'||endpoint.port||endpoint.username||endpoint.password||endpoint.search||endpoint.hash||!/^\/access\/[a-f0-9-]{36}$/.test(endpoint.pathname)||!/^([a-f0-9]{64})$/.test(binding.token))throw new Error('invalid_native_access_binding');
-      (allow[endpoint.hostname]??=[]).push({match:{path:{startsWith:`${endpoint.pathname}/`}},transform:[{headers:{authorization:`Bearer ${binding.token}`,'x-api-key':binding.token}}]});
+      if(endpoint.protocol!=='https:'||endpoint.port||endpoint.username||endpoint.password||endpoint.search||endpoint.hash||/[\r\n\0]/.test(binding.credential))throw new Error('invalid_native_access_binding');
+      const suffix=binding.provider==='openai-responses'?'responses':binding.provider==='openai-compatible'?'chat/completions':'messages';
+      const base=endpoint.pathname.replace(/\/$/,'');
+      const path=`${base.endsWith('/v1')?base:base+'/v1'}/${suffix}`;
+      const headers:Record<string,string>=binding.provider==='anthropic-compatible'?{'x-api-key':binding.credential}:{authorization:`Bearer ${binding.credential}`};
+      (allow[endpoint.hostname]??=[]).push({match:{path:{exact:path},method:['POST']},transform:[{headers}]});
     }
-    // Retain the Session's network contract. The credential proxy still enforces
-    // exact path/method, current Run state, version and revocation on every request.
+    // Provider-owned egress injects the upstream key outside the guest.
     if(network.mode==='unrestricted')allow['*']=[];
     else for(const host of network.allowed_hosts)allow[host]??=[];
     await (await this.running(id)).updateNetworkPolicy({allow},{signal:AbortSignal.timeout(15000)});

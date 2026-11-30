@@ -1,17 +1,26 @@
+export interface ToolExecutionPolicy {location:'sandbox'|'control_plane';credential_mode?:'sandbox'|'provider_native'}
 export interface SessionPreflight {
   ready: boolean;
   readiness: {status: 'ready'; checked_at: string};
   combination: {
     schema_version: 1;
+    fingerprint: string;
+    execution: {
+      version:string;control_plane_required_for_tools:boolean;model_execution:string;
+      credential_isolation:string;capability_owners:Record<string,string>;
+      pause:{supported:boolean;task_boundary_only:boolean;in_flight_resume:boolean;preservation:string;conversation:string};
+      result_delivery:{mode:string;offline_retention:string;after_import:string};
+    };
     requirements: {sandbox_capabilities: string[]; tool_capabilities: string[][]};
     compatibility: {status: 'supported' | 'unsupported'; reasons: string[]};
     capabilities: string[];
-    verification: {status: 'unverified'; evidence: string[]};
+    verification: {status: 'unverified'|'observed'; evidence: string[]; observations:Array<{fingerprint:string;checked_at:string;clients:Array<'python'|'typescript'>;scenarios:string[];reference:string}>};
   };
-  lifecycle: {mode: string; preservation: string; automatic_wake: boolean; idle_timeout_seconds: number};
+  lifecycle: {mode: string; preservation: string; automatic_wake: boolean; idle_timeout_seconds: number; task_boundary_only?:boolean; in_flight_suspend?:boolean};
+  tool_execution?:Record<string,ToolExecutionPolicy & {control_plane_required:boolean;raw_secret_in_sandbox:boolean}>;
   connections: Record<string, {implementation: string; raw_secret_in_sandbox: boolean; delegated_token_in_sandbox: boolean}>;
 }
-export interface AgentBehavior {identity?:{name:string;role?:string;description?:string};instructions?:string;context?:{text?:string;files?:Array<{path:string;sha256:string}>;documents?:Array<{name:string;text:string}>}}
+export interface AgentBehavior {output_schema?:Record<string,unknown>;identity?:{name:string;role?:string;description?:string};instructions?:string;context?:{text?:string;files?:Array<{path:string;sha256:string}>;documents?:Array<{name:string;text:string}>}}
 /** An immutable OCI registration; tags resolve to a verified manifest digest. */
 export interface HarnessImageInput {
  image:string; id?:string; name?:string; version?:string;
@@ -21,25 +30,29 @@ export interface HarnessImageInput {
 /** Ordinary configuration, readable by Sandbox code. Never use for managed secrets. */
 export type AgentEnvironment = Record<string, string>;
 export interface AgentInput extends AgentBehavior {
+  credential_mode?: 'provider_native' | 'sandbox';
   bindings?:Pick<SessionInput,'sandbox_connection_id'|'model_connection_id'|'tools'|'connections'>;
   name: string; harness: { id: string; version: string }; env?: AgentEnvironment; variables?: AgentEnvironment;
   required_capabilities?: string[]; tools?: { name: string; required_at_start?: boolean }[];
   resources?: { timeout_seconds?: number; idle_timeout_seconds?:number }; network?: { mode?: 'unrestricted' | 'allowlist'; allowed_hosts?: string[] };
 }
 export interface SessionInput extends AgentBehavior {
+  credential_mode?: 'provider_native' | 'sandbox';
   agent_revision?:number;
   agent_id?: string; harness?: {id:string;version:string}; name?:string;
   resources?:{timeout_seconds?:number;idle_timeout_seconds?:number}; network?:{mode?:'unrestricted'|'allowlist';allowed_hosts?:string[]};
   required_capabilities?:string[]; optional_tools?:string[];
   sandbox_connection_id: string; model_connection_id: string;
-  connections?: Record<string,string>; tools?: Record<string, string>; env?: AgentEnvironment; variables?: AgentEnvironment;
+  /** @deprecated Protected HTTP bindings are retired. Nonempty values reject; use named tools. */
+  connections?: Record<string,string>;
+  tools?: Record<string, string>; env?: AgentEnvironment; variables?: AgentEnvironment;
 }
 export interface Artifact { id: string; session_id: string; run_id: string; name: string; sha256: string; size: number; created_at: string }
 export interface RunOrigin {message_id?:string;request_id?:string;channel?:string}
 export interface Run {
   origin?:RunOrigin;execution_identity?:{tenant_id:string;session_id:string;agent_id:string|null;agent_revision:number|null;principal?:{key_id?:string;role?:string}};
   id: string; session_id: string; state: string;
-  output: { role: 'assistant'; text: string; artifacts?: Artifact[] } | null;
+  output: { schema_version?:1; role: 'assistant'; text: string; artifacts?: Artifact[]; structured?:unknown; usage?:null; validation?:{status:'not_requested'|'valid'|'invalid';source?:'whole_response'|'json_suffix'|'json_fence';code?:'output_not_json'|'output_schema_mismatch'} } | null;
   error: { code: string } | null;
 }
 export interface RunEvent { id?: string; type: string; data: unknown }
@@ -47,7 +60,7 @@ export interface RunEvent { id?: string; type: string; data: unknown }
 export interface SessionInitialization {
   schema_version:1; session_id:string; created_at:string;
   source:{kind:'agent'|'direct';agent_id:string|null;agent_revision:number|null};
-  definition:{name:string;harness:{id:string;version:string};harness_image?:Record<string,unknown>;
+  definition:AgentBehavior & {name:string;harness:{id:string;version:string};harness_image?:Record<string,unknown>;
     connections:Array<{id:string;name?:string;kind:string;provider:string;version:number;account?:string;config:Record<string,unknown>}>;
     tool_bindings:Record<string,string>;protected_api_bindings:Record<string,string>;
     resources:Record<string,unknown>;network:Record<string,unknown>;[key:string]:unknown};
@@ -92,7 +105,6 @@ export class Hexagon {
   revokeToken(id:string) { return this.request('DELETE',`/tokens/${encodeURIComponent(id)}`); }
   deployment() { return this.request('GET','/deployment'); }
   updateDeployment(config:unknown,expectedRevision:string) { return this.request('PUT','/deployment',{config,expected_revision:expectedRevision}); }
-  retryIngress() { return this.request('POST','/deployment/ingress/retry'); }
   resourceOperations(limit=50,offset=0) { return this.request('GET',`/resource-operations?limit=${limit}&offset=${offset}`); }
   resourceOperation(id:string) { return this.request('GET',`/resource-operations/${encodeURIComponent(id)}`); }
   reviewResourceOperation(id:string,action:'acknowledge'|'reopen'|'reconcile',note='') { return this.request('POST',`/resource-operations/${encodeURIComponent(id)}/review`,{action,note}); }
@@ -106,9 +118,6 @@ export class Hexagon {
   updateSecret(id:string,input:{name?:string;value?:string;enabled?:boolean}) { return this.request('PATCH',`/secrets/${encodeURIComponent(id)}`,input); }
   deleteSecret(id:string) { return this.request('DELETE',`/secrets/${encodeURIComponent(id)}`); }
   preflightSession(input:SessionInput) { return this.request<SessionPreflight>('POST','/sessions/preflight',input); }
-  createAccess(session:string,connectionId:string) { return this.request('POST',`/sessions/${encodeURIComponent(session)}/access`,{connection_id:connectionId}); }
-  listAccess(session:string) { return this.request('GET',`/sessions/${encodeURIComponent(session)}/access`); }
-  revokeAccess(id:string) { return this.request('DELETE',`/access/${encodeURIComponent(id)}`); }
   listConnections() {return this.request('GET','/connections');}
   connection(id:string) {return this.request('GET',`/connections/${encodeURIComponent(id)}`);}
   createConnection(input: unknown) { return this.request('POST', '/connections', input); }
@@ -129,7 +138,7 @@ export class Hexagon {
   sessionInitialization(id:string) {return this.request<SessionInitialization>('GET',`/sessions/${encodeURIComponent(id)}/initialization`);}
   session(id: string) { return this.request('GET', `/sessions/${encodeURIComponent(id)}`); }
   upload(session: string, files: { path: string; content_base64: string }[]) { return this.request('POST', `/sessions/${encodeURIComponent(session)}/files`, { files }); }
-  submit(session: string, input: string, idempotencyKey: string, origin?:RunOrigin) { return this.request<Run>('POST', `/sessions/${encodeURIComponent(session)}/runs`, { input,...(origin?{origin}:{}) }, { 'idempotency-key': idempotencyKey }); }
+  submit(session: string, input: string, idempotencyKey: string, origin?:RunOrigin) { if(typeof idempotencyKey!=='string'||!idempotencyKey.trim()||idempotencyKey.length>256)return Promise.reject(new HexagonError(400,'invalid_idempotency_key')); return this.request<Run>('POST', `/sessions/${encodeURIComponent(session)}/runs`, { input,...(origin?{origin}:{}) }, { 'idempotency-key': idempotencyKey }); }
   run(id: string) { return this.request<Run>('GET', `/runs/${encodeURIComponent(id)}`); }
   toolCalls(run: string) { return this.request('GET', `/runs/${encodeURIComponent(run)}/tool-calls`); }
   denyToolAuthorization(run: string, call: string, requestHash: string) { return this.request('POST', `/runs/${encodeURIComponent(run)}/tool-calls/${encodeURIComponent(call)}/deny-authorization`, { request_hash: requestHash }); }

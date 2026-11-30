@@ -7,7 +7,7 @@ await mkdir(target,{recursive:false,mode:0o700});
 const compiler=spawn(process.execPath,['node_modules/typescript/bin/tsc','-p','tsconfig.build.json','--outDir',target],{stdio:'inherit'});
 await new Promise<void>((done,reject)=>{compiler.on('error',reject);compiler.on('exit',code=>code===0?done():reject(Error('local_build_failed')));});
 for(const root of ['apps','modules','runtime','integrations','examples']){
- async function assets(dir:string){for(const ent of await readdir(dir,{withFileTypes:true})){if(['__pycache__','node_modules','.venv','.local','.git'].includes(ent.name))continue;const file=join(dir,ent.name);if(ent.isDirectory())await assets(file);else if(!file.endsWith('.ts')&&!file.endsWith('.pyc')&&!file.includes('.test.')&&!ent.name.startsWith('.')&&!/^(owner\.json|master\.key|deployment\.json)$/.test(ent.name)){await mkdir(join(target,dir),{recursive:true});await cp(file,join(target,file));}}}await assets(root);
+ async function assets(dir:string){for(const ent of await readdir(dir,{withFileTypes:true})){if(['__pycache__','node_modules','.venv','.local','.git'].includes(ent.name))continue;const file=join(dir,ent.name);if(ent.isDirectory())await assets(file);else if(!file.endsWith('.ts')&&!file.endsWith('.pyc')&&!file.includes('.test.')&&!/^test_.*\.py$/.test(ent.name)&&!ent.name.startsWith('.')&&!/^(owner\.json|master\.key|deployment\.json)$/.test(ent.name)){await mkdir(join(target,dir),{recursive:true});await cp(file,join(target,file));}}}await assets(root);
 }
 // Console's download instructions must work from the installed distribution too.
 const sdkBuild=spawn(process.execPath,['node_modules/typescript/bin/tsc','-p','sdk/typescript/tsconfig.json'],{stdio:'inherit'});

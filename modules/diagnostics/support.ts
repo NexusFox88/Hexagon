@@ -6,6 +6,5 @@ export function supportDiagnostics(health:any,host:{platform:string;arch:string;
   api:state(health?.api,['ready','unavailable']),database:state(health?.database,['ready','unavailable']),
   credentials:state(health?.credentials?.state,['ready','unavailable']),
   execution:{state:state(health?.execution?.state,['running','stopped','unavailable']),busy:health?.execution?.busy===true},
-  credential_access:state(health?.credential_access?.state,['reachable','unreachable','disabled','starting','unavailable']),
   active_runs:health?.active_runs===true};
 }

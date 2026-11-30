@@ -1,8 +1,22 @@
+# Credential delivery change
+
+See [the current contract](../docs/secret-management.md). New Sessions default to `credential_mode: "provider_native"`; unsupported adapters reject it. Explicitly choose `"sandbox"` to allow the model key inside guest code. There is no reverse credential proxy or grant API. Non-empty protected HTTP `connections` bindings are retired; use tools. Examples below explicitly opt into guest model credential delivery; use `provider_native` only with a supporting Sandbox connector.
+
 # Hexagon clients
+
+For the complete user journey, start with [your first Session](../docs/product/en/start/first-session.md). The canonical method references are [Python](../docs/product/en/reference/python.md) and [TypeScript](../docs/product/en/reference/typescript.md); this file retains SDK packaging and local identity notes.
 
 Both clients use the same authenticated HTTP API. A Session created in either language can be queried and continued in the other. The server owns execution; disconnecting a client does not cancel a Run.
 
-Create sessions directly after configuring Sandbox and model connections in Console. `tools` optionally maps binding names to authorized Tool connection IDs; `env` / `variables` provide ordinary Sandbox environment values. No Agent resource is required. In the default local deployment, Session creation and execution automatically prepare the credential channel; no network-settings step is required. Python uses a 90-second default request timeout to cover cold startup. For reusable versioned definitions, `agent_id` remains an alternative to `harness`; do not pass both.
+Create sessions directly after configuring Sandbox and model connections in Console. `tools` optionally maps binding names to authorized Tool connection IDs; `env` / `variables` provide ordinary Sandbox environment values. No Agent resource is required. Ordinary model and Tool requests run inside Sandbox and do not require an inbound route to the control plane. Python uses a 90-second default request timeout to cover cold startup. For reusable versioned definitions, `agent_id` remains an alternative to `harness`; do not pass both.
+
+## Execution and result contracts
+
+Optional `output_schema` is shared by direct Sessions and saved Agent definitions.
+Check both Run state and `output.validation.status`; a completed task can have an
+invalid answer format. Preserve the same idempotency key after a lost response.
+See [execution contracts](../docs/execution-result-contract.md) for bounded schemas,
+identity separation, extraction provenance, scoped preflight evidence and recovery.
 
 ## Local identity
 
@@ -24,6 +38,7 @@ const session = await client.createSession({
   harness: { id: 'pi', version: '1.5.2' },
   sandbox_connection_id: sandboxConnectionId,
   model_connection_id: modelConnectionId,
+  credential_mode: 'sandbox',
 });
 await client.upload(session.id, [
   { path: 'hello.py', content_base64: Buffer.from('print("hello")\n').toString('base64') },
@@ -52,6 +67,7 @@ session = client.create_session(
     harness={'id': 'pi', 'version': '1.5.2'},
     sandbox_connection_id=sandbox_connection_id,
     model_connection_id=model_connection_id,
+    credential_mode='sandbox',
 )
 client.upload(session['id'], {'hello.py': b'print("hello")\n'})
 run = client.submit(session['id'], 'Inspect hello.py and explain it.', 'request-001')
@@ -64,7 +80,7 @@ print(client.run(run['id'])['output'])
 
 The clients also expose connection configuration/validation, Agent creation, paginated events, approval decisions, cancellation and Session close. No automatic replay of non-idempotent HTTP operations is performed. Reuse the original idempotency key and input when retrying a Run submission.
 
-Both clients have passed real cloud Web tasks, Console credential authorization and preview checks on E2B. SDK protocol tests additionally verify interoperability; installed-package tests verify the distributed files. The remaining provider combinations are listed in the [execution matrix](../testing/execution-matrix.md); method availability alone is not proof of complete workflow acceptance.
+The [autonomous execution matrix](../testing/autonomous-execution-matrix.md) records current real cloud results by Sandbox, Harness and SDK. Historical Web and proxy journeys are not certification of the current execution topology. SDK protocol tests verify interoperability; installed-package tests verify distributed files. Method availability alone is not proof of a complete workflow.
 
 ## Downloading Run artifacts
 
@@ -116,6 +132,8 @@ TypeScript: `await client.registerHarness(package)`; Python: `client.register_ha
 
 ## Uncertain Tool outcomes
 
+The following broker reconciliation and per-call authorization methods apply only to Tools explicitly configured with `execution.location: "control_plane"`. Sandbox-local Tools do not wait for this broker or support interactive per-call authorization. Their events and durable results are imported on reconnect; an interrupted external write still requires investigation before retry.
+
 Use `toolCalls(run)` / `tool_calls(run)` to inspect a remote operation whose outcome is unknown. After externally verifying it, use `resolveToolCall(run, call, resolution)` / `resolve_tool_call(run, call, **resolution)` to deliver the verified result to the original task without repeating the remote request. See [reconciliation protocol](../docs/tool-reconciliation.md) for request hashes, audit evidence, errors and limits.
 
 When a Tool call is waiting for credentials, callers may refuse that invocation using `denyToolAuthorization(run, call, requestHash)` / `deny_tool_authorization(run, call, request_hash)`. Obtain its ID and request hash from `toolCalls` / `tool_calls`. The API is `POST /runs/:id/tool-calls/:call/deny-authorization` with `{ "request_hash": "..." }`. Console exposes the same operation in the waiting Run's Fleet details.
@@ -130,31 +148,56 @@ Pass `env` to `createAgent` / `create_agent` for reusable defaults, and to `crea
 const agent = await client.createAgent({
   name: 'Research agent',
   harness: { id: 'pi', version: '1.5.2' },
-  env: { APP_MODE: 'research', EXA_API_KEY: process.env.EXA_API_KEY! },
+  env: { APP_MODE: 'research' },
 });
 const session = await client.createSession({
   agent_id: agent.id,
   sandbox_connection_id: sandboxConnectionId,
   model_connection_id: modelConnectionId,
+  credential_mode: 'sandbox',
   env: { APP_MODE: 'evaluation' },
 });
-// session.env_names contains APP_MODE and EXA_API_KEY; values are not returned.
+// session.env_names contains APP_MODE; values are not returned.
 ```
 
 ```python
 agent = client.create_agent(
     name='Research agent',
     harness={'id': 'pi', 'version': '1.5.2'},
-    env={'APP_MODE': 'research', 'EXA_API_KEY': os.environ['EXA_API_KEY']},
+    env={'APP_MODE': 'research'},
 )
 session = client.create_session(
     agent_id=agent['id'],
     sandbox_connection_id=sandbox_connection_id,
     model_connection_id=model_connection_id,
+    credential_mode='sandbox',
     env={'APP_MODE': 'evaluation'},
 )
 ```
 
-The merged map is frozen at Session creation and used for Harness installation, every Run in that Session, and child processes launched by the agent. It is independent of the Sandbox vendor. Model and Sandbox connections still use their dedicated configuration; their credentials are not automatically copied into this map. Provider image builds, VM boot services and unrelated processes are outside its scope. GUI env editing is not included in this API/SDK feature.
+The merged map is frozen at Session creation and used for Harness installation, every Run in that Session, and child processes launched by the agent. It is independent of the Sandbox vendor. Model and Sandbox connections still use their dedicated configuration; their credentials are not automatically copied into this map. Provider image builds, VM boot services and unrelated processes are outside its scope. Console exposes ordinary variables in Session initialization and API Playground; secret references use the separate credential configuration.
 
 Values are encrypted in control-plane storage and omitted from create/get/list responses; `env_names` lists names only. No host environment is forwarded implicitly. Use string values, including empty strings; no shell expansion occurs. Maximum: 64 variables, 128-character identifier names, 16,384 string code units per value, 64 KiB UTF-8 JSON total. NUL is rejected. Platform prefixes `HEXAGON_`, `OPENCODE_`, `PI_` and names `PORT`, `NODE_OPTIONS`, `PYTHONPATH`, `PYTHONHOME`, `LD_PRELOAD`, `LD_LIBRARY_PATH` are reserved. An invalid map produces `invalid_request` before provisioning. To change the map, create a new Session. Injected secrets are readable by the agent; do not ask it to print them or export them as artifacts.
+
+
+### Sandbox-local tools
+
+Tool execution belongs to the Connection and is pinned by new Sessions. Select it explicitly when onboarding an authenticated tool:
+
+```python
+tool = client.create_connection(
+    kind="tool", provider="exa", name="Search",
+    credential=os.environ["EXA_API_KEY"], config={"operations": ["search"]},
+    execution={"location": "sandbox", "credential_mode": "sandbox"},
+)
+```
+
+```typescript
+const tool = await client.createConnection({
+  kind: "tool", provider: "exa", name: "Search",
+  credential: process.env.EXA_API_KEY, config: {operations: ["search"]},
+  execution: {location: "sandbox", credential_mode: "sandbox"},
+});
+```
+
+Verify and enable the connection, then bind its ID in `createSession({tools: {search: tool.id}, ...})` / `create_session(tools={"search": tool["id"]}, ...)`. Guest credential delivery means guest code can read the credential. Native tool isolation is not currently integrated. Select `execution.location: "control_plane"` explicitly for enterprise-private tools and per-call approval; these require the control plane online. Existing connections retain that legacy execution location until explicitly migrated. See `docs/sandbox-execution.md`.

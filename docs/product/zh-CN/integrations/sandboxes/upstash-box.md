@@ -2,6 +2,8 @@
 
 当前 Hexagon 使用持久 Box：保留磁盘，通过 pause/resume 管理空闲计算。任务由 Hexagon Runtime 与选定 Harness 执行，不调用供应商内置 Agent runner。旧工程记录中的 Ephemeral Box、原生 TTL 探测和早期传输实验不是当前接入步骤。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../../changelog.md#文档快照2026-年-11-月-20-日)。
+
 ## 配置连接
 
 准备有 Box 访问、创建和删除权限的 API key。config 只有 `size`，接受 `small`、`medium`、`large`，默认 `small`；不要添加其他 Provider 的 CPU、内存或镜像字段。具体规格、额度和账户可用性另行核对，本页不推断固定价格。
@@ -78,3 +80,13 @@ await client.updateConnection(connection.id, { enabled: true });
 成功条件包含实际任务、二进制文件完整性、私有访问、两轮文件与对话连续性、关闭后资源不存在和产物仍可读。历史[扩展矩阵](../../../../../testing/evidence/2026-11-15-expanded-harness-matrix.md)可能包含早期路线，当前恢复策略应结合[serverless 矩阵](../../../../../testing/evidence/2026-11-19-harness-serverless-matrix.json)逐项看范围。本页是源码核对，没有新执行实云任务。
 
 依据：[Box 连接器](../../../../../integrations/sandboxes/upstash.ts)、[传输实现](../../../../../integrations/sandboxes/upstash-transport.ts)。下一步：[Sandbox 总览](../sandboxes.md)、[产物](../../build/artifacts.md)。
+
+## 区分慢消费者与过大的请求
+
+消费者尚未读走 7 MiB 排队输出，又收到 2 MiB 时，可能因缓冲压力失败。这不表示每个 9 MiB 响应都被禁止。相反，一条 relay 中累计 17 MiB 的请求，即使按小块发送，也超过 16 MiB 输入预算。这些限制都不会覆盖 Hexagon 其他层更小的初始上传、产物或代理限制。
+
+遇到 `upstash_tunnel_buffer_limit` 或异常退出，不能将已收到的前缀当作完整文件。保留操作身份，重试前核对底层请求是否有副作用。纯下载应按预期大小和 hash 拒绝不完整内容。[Relay 测试](../../../../../integrations/sandboxes/upstash-transport.test.ts)使用模拟 exec session 检查精确字节与 EOF、慢读取时的过大输出及异常远端退出，不是大型文件的真实 Box 传输验收。
+
+历史 [Box 记录](../../../../../testing/evidence/2026-11-15-upstash.md)包含早期 EphemeralBox 调查。当前接入以连接器为准，persistent Box 下一轮证据见 [serverless 记录](../../../../../testing/evidence/2026-11-19-harness-serverless-ui.md)。不要将早期原生 TTL 或不支持 pause 的描述复制到当前配置步骤。
+
+依据：[当前生命周期契约](../../../../serverless-sessions.md)。下一步：[私有预览](../../build/private-preview.md)、[空闲唤醒](../../build/idle-and-wake.md)、[限制](../../reference/limits.md)。

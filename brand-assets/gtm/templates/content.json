@@ -47,7 +47,7 @@
   "release": {
     "headline": [
       "Inside the",
-      "developer preview."
+      "agent runtime."
     ],
     "description": "Session initialization, tool access and execution observability.",
     "concept": "continuity",

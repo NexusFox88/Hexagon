@@ -2,6 +2,8 @@
 
 Present a pending external write and let an authorized person explicitly approve or deny it. Hexagon records the decision against the original Run; the worker delivers the Tool result. Your frontend must not also issue the external operation itself.
 
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
+
 You need a Tool approval policy, a Run waiting for a decision, and a management identity permitted to decide. Ordinary application Tokens can read approvals but cannot submit decisions. This is not general organizational RBAC; your backend must authorize the business approver.
 
 ## Present the actual operation
@@ -9,6 +11,14 @@ You need a Tool approval policy, a Run waiting for a decision, and a management 
 Python `client.approvals(run_id)` and TypeScript `await client.approvals(runId)` return `approvals` containing id, run_id, action, state, decision, and created_at. Correlate Tool calls through approval_id to inspect the invocation, arguments, and request hash.
 
 Show the target account/service, operation, material arguments, task, and current state. Model-generated descriptions must not replace the actual parameters. Do not preselect approval or treat an account-authorization action as consent to a write.
+
+## Build the approval card from persisted records
+
+Fetch both the Run's approvals and Tool calls. Join a call's `approval_id` to an approval's `id`; do not select whichever approval happens to appear first. Use the approval's `action` snapshot for the binding, operation, arguments, connection ID and connection version being decided. Use Tool call details to show the request hash and execution state. Look up a display name through authorized connection metadata, without substituting its current configuration for the approval snapshot.
+
+Show an actionable approval card only for a currently pending approval. `waiting_approval` on the Run alone is insufficient: a call with `state: unknown` requires an investigation view, and may have no new pending approval. A recorded approval means permission was granted, not that the external write succeeded. Continue observing the call and its `is_error` result.
+
+If the bound connection version changes, the broker expires the prior approval and creates a new one when it reprocesses that operation. Refresh the card from the server and require a new explicit decision. Never copy an old decision onto a new approval ID automatically. Repeated clicks on the same decision may return its stored result; that does not bypass this new-version review.
 
 ## Submit an explicit decision
 
@@ -50,3 +60,23 @@ With an authorized disposable test object, prove zero writes before approval, ex
 Audit the business actor, request, and returned decision without logging credentials. Separate simulated broker checks, actual third-party operations, and cloud Harness journeys; contract checks do not prove the entire production path.
 
 Sources: [decision transaction](../../../../modules/execution/runs.ts), [Token route permissions](../../../../modules/credentials/application-tokens.ts). Next: [Tool authorization](tool-authorization.md), [durable events](stream-events.md).
+
+## Recover a lost decision response
+
+Keep the approval ID and the person's original choice in your application request record. After a timeout, query that Run's approvals again before presenting another action:
+
+| Stored result | Interpretation and action |
+| --- | --- |
+| Same ID is `approved` and original choice was approve | Decision was recorded. Observe the Tool call; do not send the external write yourself. |
+| Same ID is `denied` and original choice was deny | Refusal was recorded. Observe delivery to the Harness. |
+| Same ID remains `pending` | The original choice can be submitted again after confirming current business authority; state may still race. |
+| Opposite decision, `expired`, or no matching ID | Refresh and investigate. Do not reverse a recorded choice or copy it to another approval. |
+| Run is cancelling or terminal | Do not revive execution. A repeated stored decision response is a receipt, not a new permission to dispatch. |
+
+The server can return an identical historical decision even after the Run changes state. That idempotent response does not imply the operation just ran. Inspect the current call and any external outcome. A changed connection can invalidate the original approval while this recovery is in progress.
+
+## Evidence for side-effect and cancellation boundaries
+
+The [broker regression](../../../../modules/tools/broker.test.ts) counts writes to a controlled HTTP service: zero while unauthorized, zero while waiting for approval, one after valid approval, unchanged on cached replay and unchanged after denying a separate invocation. It also covers credential invalidation and replacement approval after connection changes. The [cancellation-race record](../../../../testing/evidence/2026-11-15-cancellation-races.md) documents the separate race checks; the [dated dual-SDK cloud journey](../../../../testing/evidence/2026-11-16-current-dual-sdk-journey.md) records approval during actual cloud execution with a controlled report service. These scopes do not constitute live acceptance for arbitrary third-party accounts or a fresh run of this page's snippets.
+
+Next: [uncertain outcomes and recovery](recovery.md), [credential and trust boundaries](../concepts/security-boundaries.md), [HTTP API](../reference/http.md).

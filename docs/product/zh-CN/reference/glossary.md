@@ -2,6 +2,8 @@
 
 本文统一产品文档中的概念用法。API 标识、错误码和代码字段保持英文；中文解释不改变协议名称。状态值必须按对象区分，不能将 Session、Run、Runtime 和云资源的状态混用。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
+
 | 英文术语 | 中文用法 | 含义与边界 |
 | --- | --- | --- |
 | [Session](../concepts/sessions-runs-agents.md) | 会话工作上下文 | 持久的工作上下文标识，关联配置、工作区、对话与云资源。不是某台机器；恢复时资源可变化。 |
@@ -16,13 +18,11 @@
 | [Binding](../build/tools.md) | 绑定 | Session 中的命名关联，例如 tools 或 connections 中 alias 到连接 ID 的映射。绑定不自动扩大权限。 |
 | [ToolBroker](../build/tools.md) | 工具调用管理服务 | 在控制平面处理工具授权、审批、派发、持久调用记录和未知结果。 |
 | [Agent Tool](../build/tools.md) | Agent 可调用工具 | Harness 可发现并通过平台调用的命名能力。HTTP Tool、应用连接器和 Remote MCP 都可提供此能力。 |
-| [Protected HTTP connection](../integrations/http-tools.md) | 受保护 HTTP 连接 | guest 通过委托地址直接访问受路径/方法限制的 API；不自动经过 ToolBroker 审批。 |
 | [Authorization](../build/tool-authorization.md) | 授权 | 取得并维持可访问账户或工具的资格。凭据存在不证明每个资源权限都足够。 |
 | [Approval](../build/approvals.md) | 调用审批 | 对某一次具体操作及参数的执行决定；不是账户登录，也不替代第三方权限。 |
 | [Secret](../operate/credentials.md) | 受管理密钥 | 加密保存、值不回显的凭据资源。可轮换或禁用，引用关系影响删除。 |
 | [Variable](../concepts/security-boundaries.md) | 变量 | 普通 guest 可读配置，不是 Secret。把密钥放入变量不能获得凭据保护。 |
-| [Delegated grant](../concepts/security-boundaries.md) | 委托访问授权 | 限定范围、生命周期和可撤销的访问权限，其 token 仍需保密；不是原始上游账户密钥。 |
-| [Preflight](../integrations/choose.md) | 预检 | 分配资源前核对配置、引用、能力和凭据入口等条件，不证明真实网络、额度或任务成功。 |
+| [Preflight](../integrations/choose.md) | 预检 | 分配资源前核对配置、引用、能力和凭据交付等条件，不证明真实网络、额度或任务成功。 |
 | [Validation](../build/connection-lifecycle.md) | 连接验证 | 适配器特定的验证操作，可能只是结构或列表检查；范围需查看具体返回与文档。 |
 | [Pinned configuration](../concepts/initialization.md) | 固定配置 | Session 保存的配置版本与策略。连接或模板后续变化不会静默改写它。 |
 | [Idempotency key](../build/recovery.md) | 幂等键 | 标识同一逻辑提交。恢复丢失响应时保留原键与输入；新一轮工作使用新键。 |
@@ -40,6 +40,14 @@
 | [Native session ID](../build/multi-turn.md) | Harness 原生会话标识 | Harness 所管理历史的标识，不是 Hexagon Session ID，也不是云资源 ID。 |
 | [Local / hosted](../operate/self-host.md) | 本地 / 托管控制平面 | 描述控制平面的部署位置，不表示任务在用户电脑本地执行；真实任务使用云 Sandbox。 |
 | [Verified combination](../integrations/verified-combinations.md) | 已验证组合 | 带精确版本、协议、SDK、场景和日期的证据范围，不是目录中全部能力的保证。 |
+| [Agent revision](../build/agent-templates.md) | Agent 修订版本 | 一个 Agent 模板定义的不可变版本，在创建 Session 时选定。不是 Harness 软件版本；修订不会迁移已有 Session。 |
+| [Workspace](../concepts/persistence.md) | 工作区 | Sandbox 中供任务执行使用的文件。不是持久产物存储；保留方式取决于生命周期策略。 |
+| [Model protocol](../integrations/model-protocols.md) | 模型协议 | 请求与响应的传输契约，例如 Messages、Chat Completions 或 Responses。模型或供应商名称不证明协议兼容，也不表示平台会转换协议。 |
+| [Event cursor](../build/stream-events.md) | 事件游标 | 读取持久 Run 事件的位置，以数字字符串表示。不是事件数量，也不是内部 Runtime cursor；不连续是合法情况。 |
+| [Runtime invocation](../concepts/events-and-recovery.md) | Runtime 调用 | 由 Runtime 管理的 Harness 进程执行对应的持久调用指令。重新连接已有调用不等于提交新 Run。 |
+| [Resource operation](../operate/reconciliation.md) | 资源操作 | 创建、删除等云资源生命周期操作的持久记录。其完成只针对该操作，不表示 Run 成功或账户级清理完成。 |
+| [Lease / generation](../concepts/events-and-recovery.md) | 租约／代次 | 带期限的 worker 执行权及拒绝过期控制平面写入的代次。它不能回滚已发生的上游副作用。 |
+| [Tenant](../concepts/security-boundaries.md) | 租户 | 控制平面查询资源和建立绑定时使用的归属边界。多个终端用户共用一个租户时，不会自动获得应用用户级隔离。 |
 
 ## 三个容易混淆的表达
 
@@ -48,5 +56,24 @@
 - “支持恢复”必须说清保留的是工作区文件、对话、进程还是内存，以及对应 Provider/Harness 的证据。
 
 写作时优先使用“向同一 Session 提交新 Run”“继续观察原 Run”“关闭并确认资源清理”这类明确动作，不用“重启一下”同时指代恢复、重放、新建和删除。
+
+## 明确操作以及保留的身份
+
+| 用户意图 | 准确表述 | 保持不变的内容 |
+| --- | --- | --- |
+| 网络断开后浏览器重连 | 继续观察原 Run | Run ID 与已提交事件游标；不产生新提交 |
+| 恢复丢失响应的提交 | 恢复原提交 | Session、input、origin 和幂等键 |
+| 要求同一项目再做一个修改 | 提交下一轮 Run | Session；新一轮使用自己的幂等键 |
+| 使用相同配置开始另一个项目 | 从选定 Agent revision 创建 Session | 模板 ID／revision；工作区和历史相互独立 |
+| 空闲暂停后继续工作 | 唤醒同一 Session | Session 身份；云资源身份可能改变 |
+| 结束工作并释放资源 | 关闭 Session 并确认删除 | 历史记录按其留存契约继续可查询 |
+
+“重放”必须说明对象：重放持久事件是观察，重放外部写入可能再次产生副作用。“重试”同样需要原请求身份和明确策略。见[恢复指南](../build/recovery.md)。
+
+## 写作与翻译约定
+
+两种语言都保持 `Session`、`Run`、`Harness`、`Runtime` 及 API 字段、状态值原样。中文正文可先用本表释义介绍概念，再使用 API 名称保持精确。讨论可复用配置时使用“Agent 模板”，讨论选定版本时使用“Agent revision”；单写“Agent”容易与执行模型循环的引擎混淆。
+
+不要将 `waiting_authorization` 或 `waiting_approval` 翻译成另一套协议值。界面标签可以解释含义，但实际动作应依据关联连接、审批和 Tool call 记录。同样，`unknown` 表示已记录的不确定性，不是 `failed` 的另一种中文表达。精确状态定义由[状态参考](events-and-states.md)维护，本页承担术语入口。
 
 本页依据已链接的对象契约和实现说明整理，不新增接口或状态值。下一步：[对象关系](../concepts/sessions-runs-agents.md)、[能力与证据](../concepts/capabilities-and-evidence.md)。

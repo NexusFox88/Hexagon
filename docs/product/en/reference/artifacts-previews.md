@@ -2,6 +2,8 @@
 
 Artifacts are exported bytes retained by the control plane; private previews grant temporary access to a live HTTP port in a Session. Use artifacts for results that must survive Session closure. Use previews to inspect the running application. Neither API publishes a production website.
 
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
+
 All four management operations below allow owner and application tokens, subject to tenant ownership. Set `HEXAGON_API_URL` to the control-plane origin without `/v1`, and provide the indicated resource IDs and trusted backend token. Preview routes are registered only when the preview service is configured.
 
 ## List exported artifacts
@@ -34,7 +36,7 @@ An existing Run with no exports returns an empty array, not 404. Missing/foreign
 | `Content-Type` | `application/octet-stream` |
 | `Content-Disposition` | Attachment; fallback filename `artifact`, UTF-8 filename derived from the final component of the export name |
 | `X-Content-SHA256` | Exported content digest |
-| `Cache-Control` | `private, no-store` |
+| `Cache-Control` | `no-store` |
 | `X-Content-Type-Options` | `nosniff` |
 
 ```sh
@@ -49,6 +51,20 @@ Use a new private download directory and your own destination filename. On a fai
 Capture limits are 64 files per manifest, 4 MiB decoded bytes per file and 8 MiB total. Names are relative, at most 512 characters, and reject path traversal, backslashes and control characters. Canonical Base64 and digest integrity are checked during capture. Repeated capture of the same Run/name with identical content is tolerated; a different hash yields `artifact_conflict`. These are worker-capture constraints, not fields to POST to the public download route. See [limits](limits.md).
 
 Closure preserves exported bytes and Run records independently of the Sandbox. A file that exists only in the workspace is not automatically an artifact. Verify downloads after closure for your journey; retention is not a substitute for your deployment's backup policy.
+
+## Interpret download results
+
+| Observation | Application action |
+| --- | --- |
+| 200 with zero bytes and matching empty-file digest/size | Accept a valid empty artifact; an empty response body is not itself a missing file |
+| Metadata exists but download returns `404 artifact_not_found` | A historical record can lack retained bytes; preserve its ID for diagnosis and recover from your backups if available |
+| 404 for an unknown or foreign resource | Check the saved identifier and authorized tenant; the response does not disclose another tenant’s resource |
+| Nonzero curl exit status or mismatching size/digest | Do not deliver the destination file as a valid result; keep the expected metadata and investigate |
+| `Range` request receives 200 with full content | Treat it as a complete response, not a partial segment; never append it to an existing partial file |
+
+The configured control plane’s response hook emits `Cache-Control: no-store` for these management responses. Do not infer the wire value solely from the download handler’s local header assignment. Current HTTP checks also observe a full 200 response for `If-None-Match`; there is no supported ETag-based conditional-download workflow here. Redownload into a fresh destination and validate the complete bytes.
+
+The [artifact HTTP review](../../../../testing/evidence/2026-11-20-artifact-http-contract-review.json) records 19 passing checks using real loopback HTTP and PostgreSQL in an isolated migrated schema: binary bytes and headers, empty and legacy content, owner/application access, tenant isolation, invalid IDs, Range/conditional behavior and retained downloads after a controlled Session state change. The schema was removed. These checks do not exercise worker capture, cloud deletion or the preview browser surface. Separate [artifact retention examples](../build/artifacts.md) cover the documented cloud journey.
 
 ## Create a private preview grant
 
@@ -71,6 +87,23 @@ The response contains `id` (grant UUID), `session_id`, integer `port`, ISO times
 Creation requires an open Session, a recorded Sandbox ID and no detected control-plane expiry. Missing/foreign Session returns `404 session_not_found`; otherwise an unavailable Session returns `409 preview_session_unavailable`. Invalid port/TTL or unknown body fields return `400 invalid_request`.
 
 Grant creation does not start a server, wake a sleeping Session, probe HTTP health or establish that the Provider can deliver preview traffic. Start the server within the cloud workspace and verify its port first. Provisioning and private transport can still fail when opening the URL. There is no idempotency key or public preview-list/read endpoint in this management family. If the creation response is lost, do not assume that no grant exists; avoid retry loops, inspect available private records and allow the requested grant lifetime to expire if its ID cannot be recovered.
+
+## Handle grant creation and response loss
+
+Save the returned grant ID and expiry with the authorized application user and Session. Keep the ticket-bearing URL in private storage; the control plane persists its digest, so a database row is not a way to recover the original ticket. Treat the returned URL as a bearer credential.
+
+| Situation | Meaning and next action |
+| --- | --- |
+| Create returns 201 | A grant was stored. Open the URL separately to verify that the running application is reachable |
+| Create times out or its response is lost | Outcome is unknown. This API has no grant-list/read operation to recover the URL; avoid automatic retries and let an unrecoverable grant expire |
+| Repeat the same request with the same `Idempotency-Key` | The header does not deduplicate this endpoint: successful requests create distinct grants |
+| Session is paused, closing, closed, lacks a Sandbox ID, or has detected control-plane expiry | Creation returns `409 preview_session_unavailable`; investigate the lifecycle before requesting another grant |
+| Revoke an existing grant, including an already revoked grant | Returns 204 with no JSON body; the Session and application process are not closed |
+| Revoke returns an unknown outcome | Retrying DELETE for the same known grant ID is appropriate; do not create a replacement grant merely to check whether revocation worked |
+
+A successful creation does not promise access for the entire TTL: Session availability, allocation expiry and explicit revocation are checked independently. Likewise, a successful revocation prevents subsequent authorized use; it cannot remove content already received by a browser.
+
+The [preview management HTTP review](../../../../testing/evidence/2026-11-20-preview-management-http-review.json) records 29 checks using real loopback HTTP and PostgreSQL fixtures. It covers default/boundary TTLs, input validation, owner/application access, tenant isolation, unavailable Session states, controlled allocation expiry, repeated creation with the same key, and repeated empty-body revocation. It also verifies that management calls do not invoke the Provider target or close the Session. Browser ticket exchange, cookie behavior and live preview traffic require separate verification; this record does not establish them.
 
 ## Browser access is a separate HTTP surface
 

@@ -1,5 +1,7 @@
 # 手动验收入口
 
+产品上手请从[首个 Session](../../docs/product/zh-CN/start/first-session.md)或[完整项目任务](../../docs/product/zh-CN/start/project-task.md)进入；本目录保留扩展工程验收及专项示例，验收边界见[测试指南](../../docs/product/zh-CN/contribute/testing.md)。
+
 从 [GUI → SDK 快速开始](QUICKSTART.md) 进入。不要使用维护者的账号、机器路径、桌面凭证文件或历史测试连接。
 
 本地 Console 自动连接工作区，Python／TypeScript 使用 `Hexagon.local()`，无需复制 owner Token。远程 hosted 模式才显式提供 URL 和凭证。

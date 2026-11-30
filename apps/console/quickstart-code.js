@@ -1,6 +1,6 @@
 // Pure generation: only public connection IDs and user-authored prompt enter source.
-export function quickstartCode({ language, base, harness, sandbox, model, tools = [], http = [], prompt, messages }) {
-    const agent = { name: messages.agentName, harness: { id: harness.id, version: harness.version }, resources: { timeout_seconds: 900 }, tools: tools.map((id, i) => ({ name: `tool_${i + 1}`, required_at_start: true })) };
+export function quickstartCode({ language, base, credential_mode = "provider_native", harness, sandbox, model, tools = [], http = [], prompt, messages }) {
+    const agent = { credential_mode, name: messages.agentName, harness: { id: harness.id, version: harness.version }, resources: { timeout_seconds: 900 }, tools: tools.map((id, i) => ({ name: `tool_${i + 1}`, required_at_start: true })) };
     const bindings = { sandbox_connection_id: sandbox, model_connection_id: model, tools: Object.fromEntries(tools.map((id, i) => [`tool_${i + 1}`, id])), connections: Object.fromEntries(http.map((id, i) => [`api_${i + 1}`, id])) };
     const json = value => JSON.stringify(value, null, 2);
     const py = (value, depth = 0) => {

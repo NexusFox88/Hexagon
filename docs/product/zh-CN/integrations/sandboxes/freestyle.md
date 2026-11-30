@@ -2,6 +2,8 @@
 
 当前连接器通过 Freestyle VM 接口提供文件、命令、私有预览和 pause/start。它使用固定的 `freestyle@0.2.23` SDK；旧版本示例的接口不应直接套用。当前未声明 OCI Harness 或网络 allowlist。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../../changelog.md#文档快照2026-年-11-月-20-日)。
+
 ## 连接配置
 
 准备有 VM 管理权限的 API key。config 只有 snapshot，允许 `freestyle/ubuntu-sm`（默认）或 `freestyle/ubuntu`。这是 Provider 预置快照选择，不是任意 OCI 镜像引用。CPU、内存没有独立配置字段，实际 VM 资源从 Provider 返回信息核对。
@@ -47,6 +49,12 @@ await client.updateConnection(connection.id, { enabled: true });
 
 guest root 不等于拥有控制平面账户凭据，也不是同一 Sandbox 内不可信进程之间的隔离保证。原始 Provider 凭据不注入来宾。前后台命令均带远程期限，默认 60 秒，允许 1—3600 秒；后台返回 pid 后还需确认 Runtime 或服务健康。
 
+## 验证实际读取者，而不仅是上传
+
+按[项目输入流程](../../build/project-context.md)上传内容已知的 `permission-check.txt`。要求 Harness 执行 `id`，用 `stat` 检查该文件的所有者与权限，再从任务工作区读取字节。保存实际退出状态，并与上传内容比较。上传成功后读取出现 permission denied，仍属于任务失败。如果应用主动降低权限，应通过应用实际使用的用户再次读取，只为所需文件与父目录授予必要访问权限。root 读取成功不能证明应用用户也能读取。
+
+确认 pause/start 后，在原 Session 重复读取，核对对话继续与所需服务健康，最后关闭并确认 VM 不存在。这是验证说明，不是新的云执行结果。本地连接器测试检查前台、后台请求均指定 `linuxUser: root`，不会实际验证云 guest 的文件所有权或应用用户。
+
 ## 私有预览与传输
 
 [私有预览](../../build/private-preview.md)通过原始 PTY 字节传输 HTTP，不创建公共域名或 ingress。用户浏览器通过 Hexagon 授权访问，Provider key 保留在控制平面。
@@ -80,4 +88,6 @@ guest root 不等于拥有控制平面账户凭据，也不是同一 Sandbox 内
 
 本页核对当前 SDK 依赖、连接器和传输实现，未新运行云任务。历史任务范围见[执行矩阵](../../../../../testing/execution-matrix.md)，恢复证据见[serverless 矩阵](../../../../../testing/evidence/2026-11-19-harness-serverless-matrix.json)。
 
-依据：[连接器](../../../../../integrations/sandboxes/freestyle.ts)、[传输](../../../../../integrations/sandboxes/freestyle-transport.ts)。下一步：[项目文件](../../build/project-context.md)、[Sandbox 总览](../sandboxes.md)。
+[有明确范围的历史证据复核](../../../../../testing/evidence/2026-11-20-docs-provider-recovery-reuse.json)串联了实际路径：OpenCode 1.2.27 项目旅程上传七个文件并验证输入回执，产出 `filter.mjs` 与 `test-report.txt`，保留未改动的固定测试，两种 SDK 旅程均通过独立测试并确认删除。另有 OpenCode 双 SDK 空闲／唤醒记录验证工作区与原生对话保留，随后关闭。这支持实测执行用户下的文件路径，不保证任意用户可读，也不证明任意进程或内存保留。
+
+依据：[连接器](../../../../../integrations/sandboxes/freestyle.ts)、[传输](../../../../../integrations/sandboxes/freestyle-transport.ts)。下一步：[项目文件](../../build/project-context.md)、[空闲与唤醒](../../build/idle-and-wake.md)、[故障排查](../../operate/troubleshooting.md)。

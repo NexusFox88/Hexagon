@@ -1,6 +1,10 @@
+> 执行契约更新（2026-11-29）：Session 与 Agent 定义支持可选的 `output_schema`。Run 将输出校验与执行状态分开记录，并保留原始回答；preflight 区分声明能力和限定范围的云端验证。参见[执行契约与结果恢复](../../../execution-result-contract.md)和[本次验收记录](../../../../testing/evidence/2026-11-29-execution-contracts.md)。
+
 # Sessions HTTP 契约
 
 Session 固定工作配置并承载连续的 Runs。创建 Session 不会提交任务，也不证明云 Sandbox 能够执行任务。本文说明创建、检查、初始文件和生命周期操作的源码契约。路径均包含 `/v1`；示例假定使用可信后端 Token，`HEXAGON_API_URL` 为不带该前缀的控制平面 origin。
+
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
 
 ## 创建与预检
 
@@ -9,7 +13,7 @@ Session 固定工作配置并承载连续的 Runs。创建 Session 不会提交�
 | `POST /v1/sessions/preflight` | 200，就绪对象 | 校验定义与绑定，不插入 Session，不创建其 Sandbox |
 | `POST /v1/sessions` | 201，Session 对象 | 保存固定配置、环境和绑定；通过单独提交 Run 开始执行 |
 
-两者接受相同的严格 JSON 请求体，允许 owner 和应用 Token。预检也会调用已配置的凭据入口就绪处理，并检查租户内的连接状态、Secret 和兼容性。它不是纯离线 schema 校验、容量预留、模型推理或云执行证明。预检成功不代表检查后的配置不会再发生变化。
+两者接受相同的严格 JSON 请求体，允许 owner 和应用 Token。预检检查租户内的连接状态、Secret 和兼容性。它不是纯离线 schema 校验、容量预留、模型推理或云执行证明。预检成功不代表检查后的配置不会再发生变化。
 
 ### 请求字段
 
@@ -26,14 +30,15 @@ Session 固定工作配置并承载连续的 Runs。创建 Session 不会提交�
 | `required_capabilities` | 可选字符串数组，默认不额外要求 capability |
 | `tools` | 名称到 Tool 连接 UUID 的映射，默认 `{}`；直接 Session 的名称匹配 `^[a-z][a-z0-9_]*$` |
 | `optional_tools` | tools 中的名称数组，默认空数组，仅直接 Session 使用 |
-| `connections` | 受保护 API 别名到 HTTP 连接 UUID 的映射，默认 `{}`；别名匹配 `^[a-z][a-z0-9_]{0,63}$` |
+| `connections` | 已退役的兼容字段，仅接受省略或空 `{}`；请改用具名 `tools` 绑定。 |
+| `credential_mode` | 默认 `provider_native`，要求已实现的供应商原生模型凭据隔离；`sandbox` 表示明确允许 guest 读取原始模型凭据。 |
 | `variables` | 可选环境变量名称到字符串的映射，推荐使用 |
 | `env` | 旧环境字段，默认 `{}`；非空 env 与 variables 同时出现会被拒绝 |
 | `identity`、`instructions`、`context` | 直接 Session 的可选行为字段，见下文 |
 
 使用已保存 Agent 时，不能覆盖 identity、instructions、context、name、resources、network、required_capabilities，也不能提供非空 optional_tools。仍需明确提供 Sandbox、模型 ID 和所需 Tool 绑定，不要假定此接口自动补齐 Agent 保存的绑定。环境变量覆盖 Agent 的默认值。已归档 Agent 不能创建新 Session，即使指定旧 revision。
 
-所有声明的 Tool 都需要绑定，包括 optional-at-start Tool。“可选”表示可延后就绪，不代表可以省略绑定。Sandbox、模型和受保护 HTTP 连接必须启用且 ready；所有连接都要属于当前租户并具有正确 kind。已保存 Agent 会拒绝未声明的 Tool 名称或缺少的声明绑定。
+所有声明的 Tool 都需要绑定，包括 optional-at-start Tool。“可选”表示可延后就绪，不代表可以省略绑定。Sandbox 和模型连接必须启用且 ready；所有连接都要属于当前租户并具有正确 kind。已保存 Agent 会拒绝未声明的 Tool 名称或缺少的声明绑定。
 
 ### 初始化与环境
 
@@ -51,6 +56,8 @@ Session 固定工作配置并承载连续的 Runs。创建 Session 不会提交�
 
 ### 请求示例
 
+此示例明确允许模型密钥进入 guest。
+
 保存为 `session-request.json`，将两个示例 UUID 替换为已验证的连接 ID。这些 UUID 是占位符，不是已创建资源：
 
 ```json
@@ -58,6 +65,7 @@ Session 固定工作配置并承载连续的 Runs。创建 Session 不会提交�
   "harness": {"id": "pi", "version": "1.5.2"},
   "sandbox_connection_id": "00000000-0000-4000-8000-000000000001",
   "model_connection_id": "00000000-0000-4000-8000-000000000002",
+  "credential_mode": "sandbox",
   "name": "Project review",
   "resources": {"idle_timeout_seconds": 60, "timeout_seconds": 600},
   "instructions": "Explain changes and report actual test results."
@@ -84,7 +92,7 @@ curl --fail-with-body --silent --show-error \
 
 预检返回 `ready:true`、`combination`、`readiness:{status:"ready",checked_at}`、`lifecycle` 和 `connections`。失败使用错误响应，不返回 `{ready:false}`。Combination 是解析后的能力与协议契约，不是执行测量结果。
 
-Lifecycle 包含 mode（serverless/provider_managed/retained）、preservation（filesystem/memory/provider_managed/none）、`automatic_wake:true` 和实际 idle_timeout_seconds，后者最大为 timeout 减十秒。Connections 将 model 和受保护 API 别名映射到 implementation、`raw_secret_in_sandbox:false`、delegated_token_in_sandbox。声明 native credential auth 时 implementation 为 external_proxy_with_native_auth，否则为 external_proxy。此映射不是 Tool 就绪状态列表。
+Lifecycle 包含 mode（serverless/provider_managed/retained）、preservation（filesystem/memory/provider_managed/none）、`automatic_wake:true`、`task_boundary_only:true`、`in_flight_suspend:false` 和实际 idle_timeout_seconds，后者最大为 timeout 减十秒。`connections.model` 返回 implementation（provider_native 或 sandbox）、raw_secret_in_sandbox（仅 guest 交付时为 true）和 `delegated_token_in_sandbox:false`。没有模型代理或凭据入口。`tool_execution` 单独报告各 Tool 的执行位置、凭据模式、控制面依赖和 guest 暴露情况。本地 Tool 不宣称逐次审批能力。
 
 创建返回 id、可空 agent_id/agent_revision、definition、env_names、state、可空 sandbox、created_at、updated_at，不返回环境变量值。Definition 包含有效行为/资源/网络配置、解析后的 capabilities/combination、可选初始化摘要与 OCI 镜像、固定的连接配置和版本、tool_bindings、protected_api_bindings、`message_policy:"reject_if_busy"`、lifecycle 和凭据边界。嵌套 Provider 字段是随版本演进的元数据，不是跨 Provider 通用 Sandbox schema。
 
@@ -141,7 +149,7 @@ curl --fail-with-body --silent --show-error \
 
 | `/v1/sessions/{id}` 后的路径 | 请求体 | 成功响应 |
 | --- | --- | --- |
-| `/pause` | 可选严格 `{scope:"session"}` 或 `{scope:"sandbox"}`，默认 session | 200，state/scope，完成转换时附计算与待机标志 |
+| `/pause` | 可选严格 `{scope:"session"}` 或 `{scope:"sandbox"}`，默认 session | 200，state/scope，完成转换时可能附计算与待机标志 |
 | `/resume` | 无必需请求体 | 200，state/scope，可能附计算与待机标志 |
 | `/close` | 无必需请求体 | 确认清理后返回 200、`{state:"closed"}` |
 
@@ -168,10 +176,40 @@ curl --fail-with-body --silent --show-error --request POST \
 
 显式关闭遇到非终态 Run 返回 `409 session_busy`，应先取消并观察终态。Close 先保存意图，再对账其拥有的资源，之后才确认关闭。Sandbox creation/checkpoint/deletion unconfirmed 错误需要检查资源操作；超时或错误不证明资源已不存在。对原 Session 重复 close 会对账原资源，已关闭时返回 `{state:"closed"}`。导出产物和历史 Runs 仍可访问，预览授权失效。参见[资源对账](../operate/reconciliation.md)。
 
+### 生命周期错误处理
+
+| 错误 | HTTP | 处理方式 |
+| --- | --- | --- |
+| `session_busy` | 409 | 有活动任务时不能开始新的暂停或显式关闭；观察任务，或按业务意图明确取消 |
+| `sandbox_creation_unconfirmed` | 409 | pending / unknown 创建阻止新的暂停或恢复转换，或关闭时无法确认原分配；对账已有操作 |
+| `sandbox_lost` | 409 | 原生暂停 / 恢复检查确认指定资源不存在；调查资源丢失，不能静默替换工作区 |
+| `session_transition_pending` | 409 | 请求的转换尚未收敛；先查询同一 Session 和资源 |
+| `sandbox_expired` | 409 | 生命周期无法接受有效恢复期限；检查配置与已有操作 |
+| `session_closed` | 409 | 正在关闭或已关闭的 Session 不能暂停 / 恢复；历史读取是独立操作 |
+
+生命周期响应描述一次具体转换，不保证 Harness 已健康运行。原生或 Provider 管理的恢复路径可能将 Runtime 留在 `restoring`，后续执行仍须建立就绪状态。不能把资源丢失或操作结果未知自动转换为创建替代 Session。
+
 ## 创建错误与相关操作
 
-严格 schema 校验失败返回 `400 invalid_request`。常见领域错误包括 `404 agent_not_found`、`404 agent_revision_not_found`、`409 agent_archived`、`404 connection_not_found`、`400 connection_kind_mismatch`、`409 connection_not_ready`、`409 tool_not_ready`、`400 missing_tool_binding`、`400 undeclared_tool_binding`、`400 ambiguous_variables`、`413 initialization_too_large`。Harness、模型、网络或能力不兼容时返回对应 reason，状态码 400；凭据入口就绪也可能先于定义校验失败。不要将所有错误归因于云配额，参见[错误参考](errors.md)。
+严格 schema 校验失败返回 `400 invalid_request`。常见领域错误包括 `404 agent_not_found`、`404 agent_revision_not_found`、`409 agent_archived`、`404 connection_not_found`、`400 connection_kind_mismatch`、`409 connection_not_ready`、`409 tool_not_ready`、`400 missing_tool_binding`、`400 undeclared_tool_binding`、`400 ambiguous_variables`、`413 initialization_too_large`。Harness、模型、网络或能力不兼容时返回对应 reason，状态码 400。不要将所有错误归因于云配额，参见[错误参考](errors.md)。
 
-本文不替代仍需展开的其他接口参考：租户 Session 列表/活动、敏感环境值读取、当前授权、Session 内连接撤销、访问与预览授权。权限见 [HTTP 总览](http.md)，行为说明见[连接生命周期](../build/connection-lifecycle.md)、[私有预览](../build/private-preview.md)和[初始化](../concepts/initialization.md)。
+配套接口参考覆盖：租户 Session 列表/活动、敏感环境值读取、当前授权、Session 内连接撤销、访问与预览授权。权限见 [HTTP 总览](http.md)，行为说明见[连接生命周期](../build/connection-lifecycle.md)、[私有预览](../build/private-preview.md)和[初始化](../concepts/initialization.md)。
 
 来源：[Session schema 与操作](../../../../modules/execution/sessions.ts)、[初始化](../../../../modules/execution/initialization.ts)、[环境](../../../../modules/execution/environment.ts)、[初始文件](../../../../modules/execution/inputs.ts)、[生命周期](../../../../modules/sandboxes/lifecycle.ts)、[HTTP 路由](../../../../apps/control-plane/server.ts)。示例经过源码审阅，不宣称本轮执行了 HTTP 或云任务。
+
+关联端点的完整契约：[Session 列表与活动](monitoring.md)、[环境、授权与代理访问授权](session-access.md)、[产物与浏览器预览授权](artifacts-previews.md)。这些路由返回不同投影，并有各自权限，不能共用一套 Session 响应 schema 来解释全部结果。
+
+## 判断响应丢失后能否重复请求
+
+| 响应丢失的请求 | 先检查 | 重复边界 |
+| --- | --- | --- |
+| Preflight | 当前连接版本 / readiness 与原请求体 | 不创建 Session，但可能触发入口恢复。重新核对 readiness，不能把上次检查当作预留。 |
+| 创建 Session | 后端创建记录与租户 Session 记录 | 此处没有创建幂等键。再次 POST 可能创建第二个 Session；名称相同不能证明是同一对象。 |
+| 上传文件 | 原 Session 输入元数据，包括每个路径、解码后大小与 SHA-256 | 只有初始上传窗口仍开放时，重复相同字节才会替换对应路径；任何 Run 已提交后，不能重试此接口来修改工作区。 |
+| 读取 Session / initialization / files | 原 Session ID 与当前授权 | 使用相同 ID 再读。不同时间的响应不是原子快照，也不能据此决定重建 Session。 |
+| Pause / resume | 当前 Session 状态、pause scope 与原资源操作 | 重复相同目标动作可以返回目标状态或对账进行中的转换；不能通过相反动作强行绕过 pending 状态。 |
+| Close | 原 Session 与未决 create / checkpoint / delete 操作 | 按对账流程重复关闭同一个 Session；清理未确认时不要删除其私有标识。 |
+
+上传含五个字节 `hello` 的 `notes.txt` 时，元数据应为 `size:5`，SHA-256 为 `2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824`。这是计算样例，不是服务器响应回执。上传结果沿用请求文件顺序，列表结果按路径排序；比较时按路径与摘要匹配，不依赖数组位置。两者都不代表 Agent 后续修改的 Sandbox 文件。
+
+Schema 校验、领域校验和实际执行是不同阶段。例如，未知顶层字段被严格请求 schema 拒绝，格式正确但不可用的 Harness 在目录解析时失败，而有效且 ready 的 Session 仍可能在后续云分配中失败。`variables` 与非空 `env` 同时出现由领域处理拒绝，不是仅初始 Session schema 就能判定。不要把这些归为相同失败，也不能宣称 HTTP schema 测试证明云执行就绪。

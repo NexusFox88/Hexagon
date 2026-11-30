@@ -13,26 +13,17 @@ export function renderNetwork(root,saved,health,api,onError){
  const proxy=textInput(form,'network-proxy',t('ui.outbound_proxy'),draft.outbound_proxy||'');
  const bypass=textInput(form,'network-bypass',t('ui.direct_domains'),draft.no_proxy.join(', '));
  form.append(el('p',t('ui.network_credentials_hint'),'hint'));
- const mode=select(form,'network-mode',t('ui.ingress_mode'),[{value:'cloudflare',label:t('ui.ingress_development')},{value:'external',label:t('ui.ingress_external')},{value:'disabled',label:t('ui.disabled')}],draft.ingress.mode);
- const url=textInput(form,'network-url',t('ui.ingress_url'),draft.ingress.url||'');
- const remember=()=>{networkDraft={outbound_proxy:proxy.value,no_proxy:bypass.value.split(','),ingress:{mode:mode.value,url:url.value}};};
- const paint=()=>{url.disabled=mode.value!=='external';};mode.onchange=()=>{paint();remember();};form.oninput=remember;paint();
+ form.oninput=()=>{networkDraft={outbound_proxy:proxy.value,no_proxy:bypass.value.split(',')};};
  const error=el('p',undefined,'inline-error');error.hidden=true;error.setAttribute('role','alert');const status=el('p',saved.restart_required?t('ui.network_restart_required'):t('ui.network_saved_active'),'hint');status.setAttribute('role','status');
  const save=el('button',t('ui.save_configuration'),'primary');save.type='submit';form.append(error,status,save);
  form.onsubmit=async event=>{event.preventDefault();save.disabled=true;error.hidden=true;try{
-  const config={...(proxy.value.trim()?{outbound_proxy:proxy.value.trim()}:{}),no_proxy:bypass.value.split(',').map(s=>s.trim()).filter(Boolean),ingress:{mode:mode.value,...(mode.value==='external'?{url:url.value.trim()}: {})}};
+  const config={...(proxy.value.trim()?{outbound_proxy:proxy.value.trim()}:{}),no_proxy:bypass.value.split(',').map(s=>s.trim()).filter(Boolean)};
   const result=await api('PUT','/deployment',{config,expected_revision:saved.revision});saved=result;networkDraft=undefined;status.textContent=t('ui.network_restart_required');
- }catch(e){error.textContent=e.message;error.hidden=false;markServerFields(form,e.fields,{'config.outbound_proxy':'network-proxy','config.no_proxy':'network-bypass','config.ingress.url':'network-url'});}finally{save.disabled=false;}};
+ }catch(e){error.textContent=e.message;error.hidden=false;markServerFields(form,e.fields,{'config.outbound_proxy':'network-proxy','config.no_proxy':'network-bypass'});}finally{save.disabled=false;}};
  panel.append(el('pre',t('ui.network_restart_command')),el('p',t('ui.network_override_help'),'hint'));
  const checks=el('section',undefined,'quickstart-panel api-reference');checks.append(el('h2',t('ui.network_checks')));
  for(const [key,route] of [['ui.network_provider_check','#sandboxes'],['ui.network_model_check','#models'],['ui.network_guest_check','#quickstart']]){const line=el('p');const link=el('a',t(key));link.href=route;line.append(link);checks.append(line);}
- checks.append(el('p',t('ui.network_loopback_check',{state:health.credential_access?.state==='reachable'?t('ui.ready'):t('ui.needs_attention')}),'hint'));
- const recovery=health.credential_access?.recovery;
- if(recovery?.state==='recovering'||recovery?.state==='checking')checks.append(el('p',t('ui.platform_recovering'),'hint'));
- if(recovery?.state==='blocked')checks.append(el('p',t('ui.platform_recovery_blocked'),'hint'));
- if(recovery?.state==='unavailable'&&recovery.retry_at)checks.append(el('p',t('ui.platform_retry_at',{time:formatDate(recovery.retry_at,true)}),'hint'));
- if(saved.ingress?.state==='unavailable'||saved.ingress?.state==='starting')checks.append(el('p',t(saved.ingress.state==='starting'?'ui.ingress_starting':'ui.ingress_unavailable'),'hint'));
- const retry=el('button',t('ui.retry_ingress'));retry.type='button';retry.disabled=saved.config.ingress.mode!=='cloudflare';retry.onclick=async()=>{retry.disabled=true;try{await api('POST','/deployment/ingress/retry');status.textContent=t('ui.ingress_starting');}catch(e){onError(e);}finally{retry.disabled=false;}};checks.append(retry);const stop=el('button',t('ui.stop_ingress'));stop.type='button';stop.disabled=saved.config.ingress.mode!=='cloudflare'||saved.ingress?.state==='disabled';stop.onclick=async()=>{stop.disabled=true;try{await api('POST','/deployment/ingress/stop');status.textContent=t('ui.ingress_stopped');}catch(e){onError(e);stop.disabled=false;}};checks.append(stop);root.append(checks);
+ root.append(checks);
 }
 export function renderOperations(root,data,api,reload,onError,offset=0){
  root.replaceChildren();root.append(el('p',t('ui.operations_help'),'hint'));

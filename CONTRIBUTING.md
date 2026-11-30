@@ -1,6 +1,6 @@
 # Contributing to Hexagon
 
-Project code is licensed under Apache-2.0; see LICENSE. The public repository and contribution intake are not yet configured. This guide describes engineering requirements.
+Project code is licensed under Apache-2.0; see LICENSE. The main repository is [NexusFox88/Hexagon](https://github.com/NexusFox88/Hexagon). Use the contribution options and policies shown there. This guide describes engineering requirements.
 
 Read [architecture](docs/architecture.md), [acceptance](testing/acceptance.md) and [Console conventions](docs/console-design.md) first. The user's journey defines acceptance; do not reduce it to current implementation. Keep changes narrow and preserve failed evidence.
 

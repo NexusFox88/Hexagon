@@ -1,6 +1,10 @@
+> Execution contract update (2026-11-29): Sessions and Agent definitions accept optional `output_schema`. Run output reports validation separately from execution state and retains the original answer. Preflight separates declared capabilities from scoped cloud observations. See [execution contracts and result recovery](../../../execution-result-contract.md) and [fresh verification evidence](../../../../testing/evidence/2026-11-29-execution-contracts.md).
+
 # Agent template HTTP contract
 
 Agents are optional reusable configuration templates. A revision does not rewrite already-created Sessions. Use direct Session creation when no saved template is needed. All operations are tenant-scoped; application tokens may list, read, create and preflight Agents, while revise/archive/copy require an owner.
+
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
 
 ## Definition schema
 
@@ -66,7 +70,7 @@ curl --fail-with-body --silent --show-error \
   --data-binary @agent-preflight.json "$HEXAGON_API_URL/v1/agents/preflight"
 ```
 
-Success is **200** with the Session preflight readiness/combination/lifecycle/connection-boundary object. No Agent or Session is inserted. This invokes credential-ingress readiness and local compatibility checks, not a cloud task. See [Session preflight](sessions.md) for scope and errors.
+Success is **200** with the Session preflight readiness/combination/lifecycle/connection-boundary object. No Agent or Session is inserted. This checks tenant-owned configuration and local compatibility, without credential ingress or a cloud task. See [Session preflight](sessions.md) for scope and errors.
 
 ## Revise with optimistic concurrency
 

@@ -1,5 +1,7 @@
 # GUI → Python / TypeScript → Agent 结果
 
+产品教程的规范入口是[首个 Session](../../docs/product/zh-CN/start/first-session.md)和[完整项目任务](../../docs/product/zh-CN/start/project-task.md)。本文保留手动工程验收的配置及专项流程，不替代上述教程。
+
 先按 [安装指南](../../docs/local-installation.md) 配置专用 PostgreSQL 并启动本地控制面。所有以下命令从项目根目录运行。
 
 ```sh

@@ -15,22 +15,21 @@ async function health(){try{const owner=JSON.parse(await readFile(`${data}/owner
 async function alive(){try{const pid=Number(await readFile(`${data}/service.pid`,'utf8'));if(!Number.isInteger(pid)||pid<2)return false;process.kill(pid,0);return true;}catch{return false;}}
 async function stop(){
  const status=await health();if(!status){if(await alive())throw new Error('Managed process exists but cannot be authenticated; no process was signalled. Inspect service.log.');console.log('Local service is stopped.');return;}
- if(status.execution.busy||status.active_runs)throw new Error('Active Run: cancel/close it in Fleet before stopping the control plane.');
  const pid=Number(await readFile(`${data}/service.pid`,'utf8'));
  if(status.process_id!==pid)throw new Error('Service identity cannot be verified; no process was signalled.');
  process.kill(pid,'SIGTERM');
- for(let n=0;n<150;n++){try{process.kill(pid,0);}catch{console.log('Control plane and development ingress stopped.');return;}await delay(200);}
+ for(let n=0;n<150;n++){try{process.kill(pid,0);}catch{console.log('Control plane stopped. Sessions and Runs are retained; remote execution remains subject to provider lifetime and declared online Tool dependencies.');return;}await delay(200);}
  throw new Error('Graceful shutdown is still pending; no forced kill was issued.');
 }
 async function doctor(){
  const [major,minor]=process.versions.node.split('.').map(Number);
  const checks:Record<string,unknown>={node:{ready:major!>22||(major===22&&minor!>=19),version:process.versions.node,required:'>=22.19.0'}};
- for(const [name,command,args] of [['python','python3',['--version']],['openssh','ssh',['-V']],['cloudflared',process.env.CLOUDFLARED_BINARY??'cloudflared',['--version']]] as const){try{execFileSync(command,[...args],{stdio:'ignore',timeout:5000});checks[name]={ready:true,required:name==='python'?'Python SDK':name==='openssh'?'Instabox':'development ingress'};}catch{checks[name]={ready:false,required:name==='python'?'Python SDK':name==='openssh'?'Instabox':'development ingress'};}}
+ for(const [name,command,args] of [['python','python3',['--version']],['openssh','ssh',['-V']]] as const){try{execFileSync(command,[...args],{stdio:'ignore',timeout:5000});checks[name]={ready:true,required:name==='python'?'Python SDK':'Instabox'};}catch{checks[name]={ready:false,required:name==='python'?'Python SDK':'Instabox'};}}
  const db=openDatabase(process.env.DATABASE_URL??'postgres://hexagon@127.0.0.1:55432/hexagon');try{await db.query('SELECT 1');checks.database={ready:true};}catch{checks.database={ready:false,code:'database_unreachable'};}finally{await db.end();}
  console.log(JSON.stringify(checks));if(!(checks.node as {ready:boolean}).ready||!(checks.database as {ready:boolean}).ready)process.exitCode=1;return checks;
 }
 async function start(){
- const existing=await health();if(existing){console.log(JSON.stringify({state:'already_running',console:`${base}/console/`,owner_credential_file:`${data}/owner.json`,owner_credential_field:'token',credential_access:existing.credential_access}));return;}
+ const existing=await health();if(existing){console.log(JSON.stringify({state:'already_running',console:`${base}/console/`,owner_credential_file:`${data}/owner.json`,owner_credential_field:'token'}));return;}
  if(await alive())throw new Error('Managed process is starting or unreachable; inspect service.log before restarting.');
  await mkdir(data,{recursive:true,mode:0o700});
  const db=openDatabase(process.env.DATABASE_URL??'postgres://hexagon@127.0.0.1:55432/hexagon');try{await migrate(db);}finally{await db.end();}
@@ -41,7 +40,7 @@ async function start(){
  const child=spawn(process.execPath,compiled?[entry]:['--import','tsx',entry],{cwd:fileURLToPath(new URL('../',import.meta.url)),env,detached:true,stdio:['ignore',log.fd,log.fd]});
  child.unref();await log.close();await writeFile(`${data}/service.pid`,String(child.pid),{mode:0o600});
  const deadline=Date.now()+90000;
- while(Date.now()<deadline){const current=await health();if(current){console.log(JSON.stringify({state:'running',console:`${base}/console/`,owner_credential_file:`${data}/owner.json`,owner_credential_field:'token',credential_access:current.credential_access}));return;}if(child.exitCode!==null)throw new Error('Startup failed; inspect the private service.log.');await delay(1000);}
+ while(Date.now()<deadline){const current=await health();if(current){console.log(JSON.stringify({state:'running',console:`${base}/console/`,owner_credential_file:`${data}/owner.json`,owner_credential_field:'token'}));return;}if(child.exitCode!==null)throw new Error('Startup failed; inspect the private service.log.');await delay(1000);}
  throw new Error('Startup did not become healthy; inspect service.log before retrying.');
 }
 await mkdir(data,{recursive:true,mode:0o700});

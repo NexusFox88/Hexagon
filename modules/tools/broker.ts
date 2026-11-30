@@ -50,6 +50,7 @@ export class ToolBroker {
       const op = toolOperations(connection.provider,config)[call.operation];
       const session=(await db.query('SELECT definition FROM sessions WHERE tenant_id=$1 AND id=$2',[lease.tenant_id,run.session_id])).rows[0];
       const pinned=session?.definition.connections?.find((c:any)=>c.id===connection.id);
+      if(pinned?.execution?.location==='sandbox')throw new ExecutionError('tool_execution_location_mismatch',409);
       if(connection.status==='ready'&&pinned?.account&&pinned.account!==connection.validation?.account)throw new ExecutionError('tool_account_changed',409);
       if(pinned && !Object.hasOwn(toolOperations(connection.provider,pinned.config),call.operation))throw new ExecutionError('tool_operation_unavailable',400);
       if(connection.provider==='mcp-remote'&&pinned&&JSON.stringify(pinned.config.tools?.[call.operation])!==JSON.stringify(config.tools?.[call.operation]))throw new ExecutionError('mcp_schema_changed',409);
@@ -90,7 +91,7 @@ export class ToolBroker {
       try {
         credential = await new ApplicationOAuth(this.pool,this.secrets).credential(lease.tenant_id,connection.id,connection.version);
         const value = await executeTool(connection.provider, config, credential, call.operation, call.arguments, call.id);
-        result = connection.provider==='mcp-remote'?value:{ content: [{ type: 'text', text: JSON.stringify(value).replaceAll(credential, '[REDACTED]') }] };
+        result = connection.provider==='mcp-remote'?value:{ content: [{ type: 'text', text: JSON.stringify(value) }] };
       } catch (error) {
         await db.query('BEGIN');
         if (error instanceof AppRequestError) {

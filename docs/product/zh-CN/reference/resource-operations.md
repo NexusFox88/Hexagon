@@ -2,6 +2,8 @@
 
 这些 owner 专用接口用于调查结果可能不确定的云资源操作，只有配置 lifecycle 服务时才可用。所有查询均检查租户归属。Acknowledge 记录审阅决定，不证明云资源不存在或清理成功。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
+
 示例使用 HEXAGON_API_TOKEN 中的 owner Token，HEXAGON_API_URL 为不含 `/v1` 的控制平面 origin。资源 ID 应保存在私有恢复记录中，不进入公共报告。未认证返回 401，应用 Token 返回 `403 owner_token_required`。
 
 ## 列出操作
@@ -83,4 +85,33 @@ curl --fail-with-body --silent --show-error \
 
 Acknowledge 不会将 unknown 改为 completed/deleted，reopen 不保证自动尝试已执行。确认实际清理前保留未解决资源 ID。Provider 调查与核对见[对账流程](../operate/reconciliation.md)。
 
-来源：[操作查询与审阅派发](../../../../modules/sandboxes/operations.ts)、[路由参数](../../../../apps/control-plane/server.ts)、[生命周期对账](../../../../modules/sandboxes/lifecycle.ts)。源码和 schema 审阅不证明本轮真实云恢复验收通过。下一步：[HTTP 总览](http.md)、[Session 生命周期](sessions.md)。
+来源：[操作查询与审阅派发](../../../../modules/sandboxes/operations.ts)、[路由参数](../../../../apps/control-plane/server.ts)、[生命周期对账](../../../../modules/sandboxes/lifecycle.ts)。源码和 schema 审阅不证明本轮真实云恢复验收通过。
+
+## 跟踪同一未解决操作的审阅过程
+
+假设操作最初为 `state: unknown`、`review_state: automatic`，还没有审阅记录。下面描述的是审阅记录变化，不断言 Provider 结果：
+
+| 请求 | 已记录结果 | 尚未解决的事项 |
+| --- | --- | --- |
+| acknowledge | 新增第一条审阅，review_state 为 acknowledged，清空 next_check_at | 操作仍是 unknown，不调用生命周期处理器 |
+| 再次 acknowledge | 再新增一条审阅，仍为 acknowledged | 即使 Idempotency-Key 请求头相同，也不会去重 |
+| reopen | 新增审阅，恢复 automatic 调度 | 不同步调用生命周期处理器，worker 可能稍后处理 |
+| reconcile | 先提交审阅，再调用所选生命周期处理器 | 回调执行完不保证 state 已离开 unknown |
+
+`attempt_count` 记录生命周期尝试，不是审阅次数，acknowledge/reopen 本身不会递增它。最新 50 条 reviews 是有界历史，详情中看不到旧 note 不证明从未记录过该审阅。应保存自己的私有操作/动作意图，并将其与服务端回执区分。
+
+## 处理响应，不自动重放变更
+
+| 响应 | 客户端应如何理解 | 下一步 |
+| --- | --- | --- |
+| `200`，state 仍是 unknown | 审阅已接受，结果仍不确定 | 检查当前操作、Session 与 Provider 证据，保留标识 |
+| `200` 且包含 reconciliation_error | 审阅已提交，立即执行的生命周期工作返回领域错误 | 展示错误并检查状态，不将操作标记为已解决 |
+| `409 resource_operation_not_pending` | 操作当前状态不允许审阅 | 重新读取操作，不凭空创建新操作或盲换 action 重试 |
+| `500 internal_error` | 请求失败，但之前的审阅事务可能已提交 | 再次变更前先读 reviews 与当前状态 |
+| 响应丢失 | 无法确认响应，也不能据此判断服务端是否已提交 | 恢复查询同一操作记录，不从传输失败推断没有资源或没有审阅 |
+
+SDK 对非成功 HTTP 响应抛出异常，但 `200` 中包含 `reconciliation_error` 时仍正常返回对象。SDK 调用后必须检查该字段与 `state`。运维判断路径见[应用对账流程](../operate/reconciliation.md)。
+
+[路由与事务审阅](../../../../testing/evidence/2026-11-20-resource-review-http-contract-review.json)在隔离 schema 中使用真实 PostgreSQL，通过了当前源码处理器的 30 项检查，包含八次受控生命周期派发。验证范围包括分页/投影、租户/角色拒绝、可审阅状态、重复审阅、提交先于派发、派发优先级、错误响应及 50 条历史上限。生命周期回调使用 stub，不代表实际云对账成功。临时 schema 已删除。
+
+下一步：[HTTP 总览](http.md)、[Session 生命周期](sessions.md)。

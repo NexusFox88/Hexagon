@@ -6,7 +6,7 @@ import {spawn} from 'node:child_process';
 import {Hexagon} from '../sdk/typescript/index.js';
 import {compatibilityPlan} from './compatibility-plan.js';
 
-// Connection IDs only. Provider/model credentials remain in the control plane.
+// Configuration contains connection references and explicit delivery policy, never key values.
 if(!process.argv[2])throw Error('Usage: npm run verify:compatibility -- <private-config.json>');
 const config=JSON.parse(await readFile(resolve(process.argv[2]),'utf8'));
 const languages:string[]=config.clients??['python','typescript'];
@@ -34,7 +34,7 @@ for(const row of rows){
  const sandboxConnection:any=configuredConnections.get(sandbox),modelConnection:any=configuredConnections.get(model);
  if(sandboxConnection?.provider!==row.sandbox||modelConnection?.provider!==row.protocol||modelConnection?.config?.model!==config.model_name){row.status='unverified_configuration';await save();continue;}
  const name=row.harness.replace(':','-'),directory=join(root,`${row.sandbox}-${name}-${row.protocol}`);await mkdir(directory,{mode:0o700});
- const input=join(directory,'config.json');await writeFile(input,JSON.stringify({data_directory:config.data_directory,sandbox,model,chat:model,model_by_harness:{[name]:model},tool:config.tool,harnesses:{[name]:harness},profile:row.scenarios.includes('remote_tool')?'tools':'conversation',evidence_directory:directory,run_timeout_ms:config.run_timeout_ms??900000}),{mode:0o600});
+ const input=join(directory,'config.json');await writeFile(input,JSON.stringify({data_directory:config.data_directory,sandbox,model,chat:model,credential_mode:config.credential_mode_by_provider?.[row.sandbox]??config.credential_mode??'provider_native',model_by_harness:{[name]:model},tool:config.tool,harnesses:{[name]:harness},profile:row.scenarios.includes('remote_tool')?'tools':'conversation',evidence_directory:directory,run_timeout_ms:config.run_timeout_ms??900000}),{mode:0o600});
  for(const language of languages){
   const log=await open(join(directory,language+'.log'),'w',0o600);
   const child=spawn(language==='python'?'python3':process.execPath,language==='python'?['tooling/cloud-journey.py',name]:['--import','tsx','tooling/cloud-journey.ts',name],{env:{...process.env,HEXAGON_JOURNEY_CONFIG:input,PYTHONPATH:join(packages.root,'python'),HEXAGON_TEST_TS_MODULE:pathToFileURL(join(packages.root,'consumer/node_modules/@hexagon/agent-sdk/dist/index.js')).href},stdio:['ignore',log.fd,log.fd]});

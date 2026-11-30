@@ -1,10 +1,12 @@
 # Monitoring and collection HTTP contract
 
-These read models describe persisted control-plane state. They are not direct Provider inspections, billing measurements or proof of successful model execution. All `/v1` routes require authentication and tenant scoping. Health, Session list/activity permit application tokens; overview, pending and Fleet require an owner.
+These read models describe persisted control-plane state. They are not direct Provider inspections, billing measurements or proof of successful model execution. All `/v1` routes require authentication and tenant scoping. Health, Run collection and Session list/activity permit application tokens; overview, pending and Fleet require an owner.
+
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
 
 ## Health
 
-`GET /v1/health` queries the database and returns process_id, boolean active_runs, api/database readiness, credentials, credential_access and execution. Optional health services can report not_configured. If credentials.state is unavailable, the route returns **503**; otherwise its normal response is **200**. Database errors use the server error handler. Inspect the fields, not just the HTTP status: the handler does not turn every degraded execution/access condition into 503.
+`GET /v1/health` queries the database and returns process_id, boolean active_runs, api/database readiness, credentials and execution. Optional health services can report not_configured. If credentials.state is unavailable, the route returns **503**; otherwise its normal response is **200**. Database errors use the server error handler. Inspect the fields, not just the HTTP status: the handler does not turn every degraded execution condition into 503.
 
 ```sh
 curl --fail-with-body --silent --show-error \
@@ -86,4 +88,71 @@ curl --fail-with-body --silent --show-error \
 
 Fleet reports runtime_state=stopped for closed Sessions; otherwise it uses the persisted binding state. Latest_run has id/state/updated_at, selected by creation time descending. Each resource operation has id, kind, state, provider_resource_id, reason (only populated for unknown/rejected) and updated_at. Resource operations are ordered by creation time/ID; no records yield an empty array. This is not a live Provider poll and cannot prove that all remote resources are absent. Its 200-Session bound must not be used to certify global cleanup.
 
-Malformed query values return `400 invalid_request`. Owner-only route access with an application token returns `403 owner_token_required`; missing identity returns 401. Use [resource operations](resource-operations.md) and [Runs](runs.md) for object-specific investigation. Sources: [query implementation](../../../../modules/execution/queries.ts), [Fleet projection](../../../../modules/execution/sessions.ts), [HTTP routes](../../../../apps/control-plane/server.ts). Examples are source-reviewed; no live deployment queries or monitoring acceptance were run in this pass.
+Malformed query values return `400 invalid_request`. Owner-only route access with an application token returns `403 owner_token_required`; missing identity returns 401. Use [resource operations](resource-operations.md) and [Runs](runs.md) for object-specific investigation. Sources: [query implementation](../../../../modules/execution/queries.ts), [Fleet projection](../../../../modules/execution/sessions.ts), [HTTP routes](../../../../apps/control-plane/server.ts). The [monitoring contract review](../../../../testing/evidence/2026-11-20-monitoring-http-contract-review.json) passed 36 checks through current handlers and real PostgreSQL in a newly migrated isolated schema. It covered roles, tenant isolation, pagination, search/state semantics, pending categories, activity overlap, Fleet bounds and readiness responses. The schema was removed afterward. These are controlled recorded-state fixtures, not a cloud monitoring or network transport acceptance run.
+
+## SDK examples: read separate operational views
+
+Use an initialized owner client because overview and pending are owner-only. These helpers are read-only and retain each collection envelope, including its own `next_offset`. Defining the functions does not issue requests. The TypeScript snippets use the `Hexagon` import from SDK setup.
+
+```python
+def read_operations_page(client, session_offset=0, pending_offset=0):
+    return {
+        'overview': client.overview(),
+        'sessions': client.list_sessions(limit=25, offset=session_offset, state='open'),
+        'pending': client.pending(limit=25, offset=pending_offset),
+        'activity': client.session_activity('24h'),
+    }
+
+
+def read_authenticated_health(client):
+    return client.request('GET', '/health')
+```
+
+```typescript
+async function readOperationsPage(
+  client: Hexagon, sessionOffset = 0, pendingOffset = 0,
+) {
+  return {
+    overview: await client.overview(),
+    sessions: await client.listSessions({ limit: 25, offset: sessionOffset, state: 'open' }),
+    pending: await client.pending(25, pendingOffset),
+    activity: await client.sessionActivity('24h'),
+  };
+}
+
+async function readAuthenticatedHealth(client: Hexagon) {
+  return await client.request('GET', '/health');
+}
+```
+
+
+`read_operations_page` / `readOperationsPage` returns four separately queried observations, not one consistent snapshot. Pass the Session page's `next_offset` back as `session_offset` / `sessionOffset`, and the pending page's cursor independently as `pending_offset` / `pendingOffset`. A null cursor means that collection reached its observed end; do not reuse a Session offset for pending work or infer total tenant counts from either page. Concurrent changes can shift offset pages.
+
+This example selects open Sessions only; it does not include every nonclosed Session. The overview's unknown-operation count can include acknowledged operations that the pending queue omits, and activity categories can overlap. Do not add those counts together as a single fleet size. Pending rows are prompts for investigation: fetch the underlying approval, Tool call or resource operation and recheck current state before taking action. Do not turn this read helper into an automatic approval loop.
+
+Generic `request` receives `/health`, because the SDK supplies `/v1`; passing `/v1/health` would duplicate that prefix. It returns JSON on success, while health 503 becomes an SDK exception and is not returned by this helper as a normal status object. A 200 can still contain degraded execution/access fields. These read calls do not prove live Provider state or global cleanup. Ordinary authentication, role, validation, network and decode failures propagate; the combined helper stops at the first failed read and has no partial-result recovery built in.
+
+
+## Compare views without inventing a total
+
+Consider this recorded-state example: A is open with a running Run, B is paused with a queued Run, C is open without an active Run, and D is closed with a completed Run from the last hour. There are also two unknown resource operations, one acknowledged and one awaiting review.
+
+| Observation | Expected value | Why |
+| --- | --- | --- |
+| Overview `open_sessions` | 2 | A and C only; paused B is not open |
+| Activity `active_sessions` | 2 | A and B have nonterminal Runs |
+| Activity `idle_sessions` | 1 | C is open without active work |
+| Activity `paused_sessions` | 1 | B is counted here as well as active |
+| Last hourly bucket | 3 | A/B work overlaps the interval, and D's completed Run also overlapped it |
+| Overview `unknown_operations` | 2 | Includes the acknowledged operation |
+| Pending resource rows | 1 | Excludes the acknowledged operation |
+
+Do not add active, idle and paused to estimate total Sessions, or compare a historical bucket directly with a current active count. Acknowledgement changes the investigation queue, not the recorded uncertainty or remote resource state. Fetch the underlying record before deciding what to do.
+
+## Interpret empty and unhealthy responses
+
+- `state` is bounded text, not an enum in collection query parsing. An unrecognized state can return `200` with an empty list; it is not proof that no tasks exist. In contrast, an invalid activity `period` such as `30d` returns `400 invalid_request`.
+- Search is a case-insensitive literal substring. `%` and `_` are not SQL wildcard operators here. Use URL encoding so the server receives the intended search text.
+- A collection `next_offset: null` describes the observed end of that query. Fleet has no next cursor and silently caps its result at 200 Sessions; neither observation establishes global resource cleanup.
+- A closed Session's Fleet `runtime_state` is forced to `stopped`, while the Session collection exposes the recorded Runtime binding state. Read each projection's definition before treating differing fields as a new live observation.
+- Credential-unavailable Health returns `503` with the health object, including `credentials.state`, rather than the usual `{error:{code}}` envelope. `curl --fail-with-body` retains that body while returning failure. The current SDK generic request maps this response to status 503 with code `http_error`; it does not return the health fields through the helper above. A separate liveness `200` does not override readiness failure.

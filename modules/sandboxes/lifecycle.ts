@@ -122,7 +122,7 @@ export class SandboxLifecycle {
   }
   async pauseIdle(){
     const pending=(await this.pool.query("SELECT tenant_id,id,state,pause_scope FROM sessions WHERE state IN ('pausing','resuming') ORDER BY updated_at LIMIT 20")).rows;
-    for(const row of pending){try{if(row.state==='pausing')await this.pause(row.tenant_id,row.id,row.pause_scope);else await this.resume(row.tenant_id,row.id);}catch{/* Inspect-only recovery retains uncertainty. */}}
+    for(const row of pending){try{if(row.state==='pausing')await this.pause(row.tenant_id,row.id,row.pause_scope);else await this.resume(row.tenant_id,row.id);}catch{/* Provider-specific reconciliation retains uncertainty until observed. */}}
 
     const rows=(await this.pool.query(`SELECT s.tenant_id,s.id FROM sessions s WHERE s.state='open' AND s.sandbox IS NOT NULL
       AND (s.definition->'capabilities' ? 'pause_resume' OR s.definition->'capabilities' ? 'automatic_standby')
@@ -168,6 +168,7 @@ export class SandboxLifecycle {
         row.sandbox=await checkpointTransition(db,row,connector,resume);
       }else if(native){
         if(!recovery){try{if(resume)await connector!.resume!(row.sandbox.id,remaining);else await connector!.pause!(row.sandbox.id);}catch{/* Inspect the exact resource; never blindly replay. */}}
+        else if(!resume&&connector!.reconcilePause){try{await connector!.reconcilePause(row.sandbox.id);}catch{/* Provider-specific convergence still requires observed paused state below. */}}
         else if(resume&&connector!.reconcileResume){try{await connector!.reconcileResume(row.sandbox.id,remaining);}catch{/* An occupied lease or lost response remains pending until exact-resource inspection. */}}
         const actual=await connector!.inspect(row.sandbox.id);
         if(!actual)throw new ExecutionError('sandbox_lost',409);

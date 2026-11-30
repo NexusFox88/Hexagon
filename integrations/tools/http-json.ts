@@ -1,5 +1,6 @@
 import { Ajv } from 'ajv';
 import { z } from 'zod';
+import { redactJsonCredentials } from './redact.js';
 import type { ConnectionAdapter } from '../../modules/connections/connections.js';
 
 const schemas = new Ajv({ strict: true, allErrors: true, addUsedSchema: false });
@@ -54,7 +55,7 @@ export async function httpToolRequest(config: z.infer<typeof httpToolConfig>, cr
   if (!response.ok) { await response.body?.cancel(); throw new Error('tool_remote_request_failed'); }
   const body = await response.text();
   if (body.length > 1048576) throw new Error('tool_result_too_large');
-  return JSON.parse(body);
+  return redactJsonCredentials(JSON.parse(body), [credential]);
 }
 
 export const httpToolConnection: ConnectionAdapter = {

@@ -45,8 +45,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Tool broker with real HTTP side
         const row = await connections.create(tenant, { kind, provider: 'fixture', name: kind, credential: 'fixture' });
         await connections.validate(tenant, row.id); await connections.patch(tenant, row.id, { enabled: true }); ids[kind] = row.id;
       }
-      const report = await connections.create(tenant, { kind: 'tool', provider: 'http-json', name: 'Report service', config: { base_url: base, operations: { write: { path: '/reports', method: 'POST', description: 'Write a report', approval: true, input_schema: { type: 'object', properties: { summary: { type: 'string' } }, required: ['summary'], additionalProperties: false } }, uncertain: { path: '/uncertain', method: 'POST', description: 'Unsafe fixture', approval: false } } } });
-      const agent = await sessions.createAgent(tenant, { name: 'fixture', harness: { id: 'fixture', version: '1' }, tools: [{ name: 'reports', required_at_start: false }] });
+      const report = await connections.create(tenant, { kind:'tool',execution:{location:'control_plane'}, provider: 'http-json', name: 'Report service', config: { base_url: base, operations: { write: { path: '/reports', method: 'POST', description: 'Write a report', approval: true, input_schema: { type: 'object', properties: { summary: { type: 'string' } }, required: ['summary'], additionalProperties: false } }, uncertain: { path: '/uncertain', method: 'POST', description: 'Unsafe fixture', approval: false } } } });
+      const agent = await sessions.createAgent(tenant, { credential_mode:'sandbox', name: 'fixture', harness: { id: 'fixture', version: '1' }, tools: [{ name: 'reports', required_at_start: false }] });
       const session = await sessions.create(tenant, { agent_id: agent.id, sandbox_connection_id: ids.sandbox!, model_connection_id: ids.model!, tools: { reports: report.id } });
       const run = randomUUID();
       const lease = { tenant_id: tenant, id: run, generation: 1, lease_owner: 'fixture-worker' };

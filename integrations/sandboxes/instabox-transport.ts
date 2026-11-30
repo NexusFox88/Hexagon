@@ -1,30 +1,13 @@
+import {reapOwnedTunnelDirectories} from './temporary-directories.js';
 import { SandboxPrerequisiteError } from '../../modules/sandboxes/connector.js';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtemp, readFile, writeFile, rm, readdir, lstat } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openCommandTunnel } from './command-tunnel.js';
 
-/** SIGKILL cannot run finally. Reap only same-user directories whose owner PID is gone. */
-export async function reapInstaboxSSHDirectories(root = tmpdir()) {
-  let removed = 0;
-  for (const name of await readdir(root)) {
-    const match = /^hexagon-instabox-([1-9][0-9]*)-[A-Za-z0-9]{6}$/.exec(name);
-    if (!match) continue;
-    const pid = Number(match[1]);
-    if (!Number.isSafeInteger(pid) || pid === process.pid) continue;
-    const directory = join(root, name);
-    try {
-      const stat = await lstat(directory);
-      if (!stat.isDirectory() || (process.getuid && stat.uid !== process.getuid())) continue;
-      try { process.kill(pid, 0); continue; }
-      catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ESRCH') continue; }
-      await rm(directory, { recursive: true, force: true }); removed++;
-    } catch { /* Concurrent release or inaccessible directories are not ours to force. */ }
-  }
-  return removed;
-}
+export const reapInstaboxSSHDirectories=(root=tmpdir())=>reapOwnedTunnelDirectories('instabox',root);
 let sweep: Promise<unknown> | undefined;
 let sweptAt = 0;
 async function sweepOrphanedKeys() {

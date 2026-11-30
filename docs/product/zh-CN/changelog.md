@@ -1,8 +1,39 @@
 # 更新记录与升级提示
 
-本页记录当前源码工作区中带日期的用户可见变化，不是已发布版本清单。[release-policy.json](../../../release-policy.json)当前处于 developer-preview preparation，尚未批准发布，仓库与软件包所有权确认及发布审查仍未完成。Python、TypeScript package manifest 当前均为 `0.1.0`，这个数字不能区分每个开发快照，也不能证明已经发布到包仓库。
+本页记录当前源码工作区中带日期的用户可见变化，不是已发布版本清单。[release-policy.json](../../../release-policy.json)单独管理发行包和包仓库发布，不代表源码仓库的可用状态；归属确认与发行审查仍需完成。Python、TypeScript package manifest 当前均为 `0.1.0`，这个数字不能区分每个开发快照，也不能证明已经发布到包仓库。
 
 为自己的安装记录精确源码或发行产物指纹、lockfile、SDK 产物与数据库迁移清单。本地构建的发行目录包含 release.json 元数据。变更实例前先阅读[升级迁移](operate/upgrades.md)。下文日期表示证据检查点，不承诺公开下载渠道已经提供新版本。
+
+## Sandbox 内闭环执行与上手验收：2026 年 11 月 30 日
+
+普通模型与 Tool 调用在 Sandbox 内完成，不需要反向连接控制平面。Session 保留固定初始化定义与可恢复结果；任务边界的暂停唤醒遵循各适配器的能力。配置预检、连接验证与真实云端验收明确区分，Console 同时展示检查范围和精确配置的验收证据。
+
+干净安装流程已覆盖 GUI 配置、安装后的 Python／TypeScript SDK、E2B／Pi／MiniMax Chat Completions／Exa、真正停止控制面、离线执行、文件和会话恢复以及资源清理。本地正常停机现在关闭 SSE 并完成自身收尾，不取消远端 Run。具体范围与尚未解决的情况见[上手验收报告](../../../testing/evidence/2026-11-30-release-readiness-journey.md)和[系统验收矩阵](../../../testing/evidence/2026-11-29-expanded-autonomous-matrix.md)。
+
+仓库统一将 Hexagon 定位为开源、自托管的 Agent 控制平面；发行包和包仓库发布仍单独审查，源码公开不代表所有组合兼容或已获得安全认证。
+
+
+## 文档快照：2026 年 11 月 20 日
+
+这些页面描述基于 Git revision `38b53720393795ddf7ef251e05fb9249cda46cd5`、包含未提交改动的当前开发工作区。[源码快照](../../../testing/evidence/2026-11-20-docs-source-snapshot.json)记录了本文档基线对应的产品源码文件哈希。仅检出该 Git revision 不能复现这些本地改动。此快照不是稳定发布版，也不表示文档中的所有组合都通过了实云验收。
+
+请结合各页前提、能力限制和日期化证据判断是否适用于你的部署。SDK 包版本 `0.1.0` 不足以标识本快照。使用编译分发包时，保留自己的发行包指纹，并对照[已验证的升级构建对](operate/upgrades.md#已验证的本地构建对11-月-20-日)；该构建对的验证范围单独记录。
+
+
+## 辨识准备采用的开发快照
+
+将变更与实际安装的源码或发行产物对应。两种 SDK 的版本可能在多次源码变更后仍为 `0.1.0`，仅凭这个数字不能判断已包含哪些变化。本地发行目录的 `release.json` 由[本地构建器](../../../tooling/build-local.ts)生成，包含 `format`、`sha256` 和 `built_at`。其中指纹标识构建内容，不是签名发布、Git revision 或兼容性保证。另行记录源码 revision 与本地修改，并保留匹配的 lockfile 和 SDK 产物。
+
+例如，下文直接创建 Session 的变化对应[迁移 016](../../../modules/storage/016-direct-sessions.sql)：移除 `sessions.agent_id` 与 `sessions.agent_revision` 的 `NOT NULL` 约束。在旧控制平面前安装新版 SDK 不会替部署执行数据库迁移。按升级流程对齐部署后，再通过 API 验证行为。
+
+## 文档修订：2026-11-20
+
+[首个 Session 教程](start/first-session.md)与[项目任务教程](start/project-task.md)现已关联 Python、TypeScript 独立执行记录。两者均使用 Vercel Sandbox、内置 Pi 1.5.2 和已配置的 Messages 兼容 DeepSeek-V4-Flash 端点。这些是文档示例的验证检查点，不表示新产品版本发布或其他组合的支持范围扩大。
+
+- [首个 Session 记录](../../../testing/evidence/2026-11-20-first-session-docs-cloud.json)：每种 SDK 完成一个 Run，核对预期产物，关闭 Session、确认删除操作，并再次下载内容一致的留存字节。
+- [项目任务记录](../../../testing/evidence/2026-11-20-project-docs-cloud.json)：每种 SDK 在同一 Session 完成两轮，保持固定测试不变，在浏览器检查筛选与重置，保留导出文件，并确认关闭后旧预览被拒绝。
+
+使用时仍需满足教程当前的前提与恢复要求。将记录用于修改后的示例前，应核对示例文件与 `program_sha256` 字段。这些记录不证明全新安装、外部 Tool 授权审批、全部 Provider 或整个部署的孤立资源清理。[覆盖台账](../coverage.json)继续单独记录尚未完成的文档工作。
 
 ## 2026-11-19：E2B 公有 OCI 镜像准备
 

@@ -1,3 +1,4 @@
+import {reapOwnedTunnelDirectories} from './temporary-directories.js';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { connect, createServer } from 'node:net';
@@ -31,7 +32,8 @@ async function start(app: string, machine: string, credential: string, remotePor
   const reservation = createServer(); reservation.listen(0, '127.0.0.1'); await once(reservation, 'listening');
   const address = reservation.address(); if (!address || typeof address === 'string') throw new Error('fly_proxy_port_missing');
   const port = address.port; await new Promise<void>(resolve => reservation.close(() => resolve()));
-  const directory = await mkdtemp(join(tmpdir(), 'hexagon-fly-proxy-'));
+  await reapOwnedTunnelDirectories('fly-proxy');
+  const directory = await mkdtemp(join(tmpdir(), `hexagon-fly-proxy-${process.pid}-`));
   await writeFile(join(directory, 'config.yml'), '{}\n', { mode: 0o600 });
   let bridge: Bridge | undefined;
   try { bridge = await prepare?.(); }

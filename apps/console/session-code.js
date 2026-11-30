@@ -110,6 +110,8 @@ while True:
 print(json.dumps(run.get("output") or run.get("error") or {"state": run["state"]}, ensure_ascii=False))
 if run["state"] != "completed":
     sys.exit(1)
+if (run.get("output") or {}).get("validation", {}).get("status") == "invalid":
+    sys.exit(2)
 # Keep this Session for another turn. --resume reconnects; --new-turn submits new input;
 # --close explicitly cancels any active Run, waits for termination and cleans cloud resources.
 `;
@@ -202,6 +204,7 @@ while (true) {
 }
 console.log(run.output ?? run.error ?? {state:run.state});
 if (run.state !== 'completed') process.exitCode = 1;
+else if (run.output?.validation?.status === 'invalid') process.exitCode = 2;
 // Session remains open. --resume reconnects, --new-turn submits new input,
 // --close explicitly cancels, waits and cleans cloud resources.
 `;

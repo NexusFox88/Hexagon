@@ -1,3 +1,4 @@
+import {renderExecutionAssessment} from './execution-assessment.js';
 import {playgroundOutput} from './playground-output.js';
 import {t} from './i18n.js';
 const node=(tag,text,css)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(css)n.className=css;return n;};
@@ -18,6 +19,11 @@ export function playgroundAction(form,{api,getInput,isValid}){
  const section=node('div',undefined,'playground-submit'),button=node('button',t('ui.playground_send'),'primary'),status=node('p',t('ui.playground_help'),'hint');button.type='button';status.setAttribute('role','status');section.append(button,status);form.append(section);
  const updateRest=playgroundOutput(form.closest('.quickstart-layout')?.querySelector('.quickstart-panel:last-child')??form,getInput);
  form.addEventListener('input',updateRest);form.addEventListener('change',updateRest);queueMicrotask(updateRest);
+ const check=node('button',t('ui.contract_check'));check.type='button';const actions=node('div',undefined,'row-actions');actions.append(check,button);section.prepend(actions);
+ const assessment=node('section');assessment.tabIndex=-1;assessment.hidden=true;fields.append(assessment);
+ check.onclick=async()=>{check.disabled=true;try{const request=getInput();const harness=request.definition.harness;if(harness)request.definition.harness={id:harness.id,version:harness.version};const result=await api('POST','/sessions/preflight',request.definition);assessment.replaceChildren(node('h3',t('ui.execution_contract')));renderExecutionAssessment(assessment,result.combination,{preflight:true});assessment.hidden=false;assessment.scrollIntoView({block:'start',behavior:'instant'});assessment.focus({preventScroll:true});status.textContent=t(result.combination.execution?.control_plane_required_for_tools?'ui.contract_online':'ui.contract_offline');}catch(error){status.textContent=error.message;}finally{check.disabled=false;}};
+ const invalidateAssessment=()=>{if(!assessment.hidden){assessment.hidden=true;status.textContent=t('ui.playground_help');}};
+ form.addEventListener('input',invalidateAssessment);form.addEventListener('change',invalidateAssessment);
  let state={},request;
  button.onclick=async()=>{
   if(!request&&!isValid()){status.textContent=t('ui.qs_incomplete');return;}

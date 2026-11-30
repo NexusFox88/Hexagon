@@ -1,6 +1,10 @@
 # 已验证的执行组合
 
+> **当前证据（2026-11-29）：** 普通 Agent 的模型与工具执行在 Sandbox 内闭环，不回连控制面。下文代理时代的验收属于历史记录，不能证明新架构已通过。请以[自主执行验收矩阵](../../../../testing/autonomous-execution-matrix.md)和[逐 SDK／协议当前结果](../../../../testing/expanded-autonomous-results.json)为准。只有明确通过的行证明断开执行及暂停唤醒保留能力；其余按记录保持未验证、失败或不支持。
+
 兼容性必须按 Sandbox、Harness 版本或镜像 digest、模型端点与协议、SDK、旅程范围和日期一起判断。目录中存在某项能力，不等于所有交叉组合都经过验证。本页是仓库证据的阅读入口，不是实时服务状态或当前账户健康检查。
+
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
 
 ## 先选择要验证的行为
 
@@ -13,6 +17,17 @@
 | 镜像具体是什么？ | [固定组合注册记录](../../../../modules/harnesses/verification.ts) | 可变 tag 后来仍是同一内容 |
 | MCP 用什么方式测过？ | [MCP 验收](../../../../testing/evidence/2026-11-18-mcp-lark-responses.md) | SSE 模拟等于公开 SSE 实云成功 |
 | 最新实现承诺是什么？ | [验收旅程](../../../../testing/acceptance.md)及对应实现 | 已有测试覆盖缺失的用户要求 |
+
+## 2026-11-20 文档教程实测
+
+教程程序已有 **Vercel + 内置 Pi 1.5.2 + 已配置 Messages 端点的 deepseek-ai/DeepSeek-V4-Flash** 组合下，Python 与 TypeScript 独立运行证据。记录包含程序源文件 hash；程序后续修改时，先比较 hash，再判断证据是否仍适用。端点/账户详情和资源身份保留在本地私有证据，模型名称本身不是可复用凭据，也不保证所有同名模型端点行为一致。
+
+| 教程 | 已执行范围 | 已确认清理 | 未覆盖 |
+| --- | --- | --- | --- |
+| [首个 Session](../start/first-session.md) — [证据](../../../../testing/evidence/2026-11-20-first-session-docs-cloud.json) | 两条独立 SDK 旅程，各一个 completed Run；预期产物文本、大小与 hash | 两个 Session 关闭、删除操作完成、留存字节一致 | Tools、审批、多轮和预览 |
+| [项目任务](../start/project-task.md) — [证据](../../../../testing/evidence/2026-11-20-project-docs-cloud.json) | 两条独立 SDK 旅程，各两个 completed Run；固定测试未变且有真实执行回执、每轮六份导出、每种 SDK 五项筛选与两项 Reset 浏览器检查 | 两个 Session 关闭、删除操作完成、旧预览被拒绝、全部下载字节留存 | 外部 Tool 授权/审批、grant 自然过期、其他 Provider/协议 |
+
+合计是同一已配置组合的四条教程旅程、六个 Run，不是四个或六个独立兼容组合。它们与下方历史 MiniMax、空闲恢复矩阵分别记录；成功删除不解决此前无关的未知资源。
 
 ## 证据快照
 
@@ -62,4 +77,23 @@
 
 记录日期、控制平面 revision、SDK 版本、Provider 与模板、Harness 版本/digest、模型 endpoint/protocol、实际命令、结果、失败分支和清理状态。只有实际观察过的内容写 passed；尚未运行写 planned，仍未知保留 unknown。凭据不进入日志，资源 ID 留在本地私有证据。未知创建或写入按[对账](../operate/reconciliation.md)处理。
 
-本页没有新执行云验收。下一步：[选择组合](choose.md)、[Sandbox 能力](sandboxes.md)、[模型协议](model-protocols.md)。
+本页分别索引上述新教程实测和历史矩阵。下一步：[选择组合](choose.md)、[Sandbox 能力](sandboxes.md)、[模型协议](model-protocols.md)。
+
+## 重新计算快照计数
+
+从仓库根目录运行。这里只读取本地脱敏证据，不请求 Provider 或模型；输出重现上方状态计数，不重新执行验收，也不将两个矩阵合并成同一个统计单位。
+
+```sh
+python3 - <<'PYCOUNTS'
+import json
+from collections import Counter
+from pathlib import Path
+for name in ('2026-11-18-minimax-matrix.json',
+             '2026-11-19-harness-serverless-matrix.json'):
+    data = json.loads((Path('testing/evidence') / name).read_text())
+    print(name, data['checked_at'])
+    print(dict(Counter(row['status'] for row in data['rows'])))
+PYCOUNTS
+```
+
+新增或改变组合时，按[测试与证据](../contribute/testing.md)以及对应 [Sandbox](sandboxes.md)、[Harness](harnesses.md)或[模型](models.md)指南执行。

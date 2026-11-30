@@ -1,8 +1,21 @@
 # What is Hexagon?
 
-Hexagon is a self-hostable Agent control plane for applications. Your application submits work; Hexagon manages cloud execution resources, task state, Tool calls, events, and artifacts around a continuing work context.
+Hexagon is an open-source, self-hostable Agent control plane for applications. Your application submits work; Hexagon manages cloud execution resources, task state, Tool calls, events, and artifacts around a continuing work context.
+
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
 
 Read this page when evaluating where Hexagon fits or when encountering Session, Run, and Harness for the first time.
+
+## Four outcomes for your application
+
+| Outcome | What a user or application can observe | Boundary to keep in mind |
+| --- | --- | --- |
+| Turn a request into durable work | A submitted task has a Run ID; its state, events and exported files can be queried again | Your backend still owns business authorization and request-to-Run mapping |
+| Choose an execution combination | Select Sandbox, Harness, model and Tools through the same application API, then inspect preflight and scoped verification | A shared interface does not make every combination equivalent or supported |
+| Manage work beyond one connection | Continue in the same Session, handle authorization/approval, reconnect, cancel and confirm cleanup | Disconnection is not cancellation; unknown external results require reconciliation |
+| Operate within explicit trust boundaries | Run your own control plane and configure your own accounts; inspect where original credentials and delegated authority are used | Self-hosting the control plane does not move cloud task execution onto your laptop |
+
+A **Harness** is the engine that runs the Agent loop: it interprets the task, interacts with a model and chooses execution steps. Hexagon supplies the surrounding task and resource lifecycle. Its Console is useful for configuring and investigating that lifecycle; your application normally integrates through the Python SDK, TypeScript SDK or HTTP API.
 
 ## Follow a project task
 
@@ -37,11 +50,10 @@ flowchart LR
   Console[Console] --> CP
   CP --> DB[(PostgreSQL)]
   CP --> Sandbox[Cloud Sandbox: Runtime + Harness]
-  Sandbox --> Access[Protected model and Tool access]
-  Access --> Services[Model endpoint / external services]
+  Sandbox --> Services[Model endpoint / external services]
 ```
 
-This diagram shows responsibility boundaries; actual request paths depend on connection type. Provider credentials remain in the control plane. Protected model/Tool credentials use scoped access. Values you explicitly put into Session env or variables are readable by Sandbox code.
+Ordinary model and Tool requests run inside Sandbox and go directly to upstream services. Sandbox management credentials remain in the control plane. Model-native isolation is provider-specific; guest delivery explicitly exposes model/Tool credentials to guest code. Control-plane Tools are an explicit online exception. Session env/variables are also readable in the guest.
 
 ## Three core objects
 

@@ -2,6 +2,8 @@
 
 Boat 提供文件、命令、私有预览和快照支持的 stop/resume。当前连接器不声明 OCI 或域名 allowlist。执行仍由 Hexagon Runtime 与 Harness 管理，Provider 配额、期限和清理状态单独检查。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../../changelog.md#文档快照2026-年-11-月-20-日)。
+
 ## 配置与首次任务
 
 准备目标账户的 API key。config 只有 size，接受 small、default、large，默认 small；不要把其他 Provider 的 medium 值、镜像或 CPU 字段套用进来。实际资源规格和可用额度由账户决定。
@@ -60,11 +62,17 @@ stop 保留用于恢复的快照，下一轮向同一 Session submit 自动 resu
 
 按[空闲与唤醒](../../build/idle-and-wake.md)验证第一轮写文件、第二轮读取与对话继续，并单独检查预览服务。不要由单轮成功推断完整恢复。
 
+## 验证账户环境隔离
+
+在专用测试账户中配置一个无敏感内容的账户级标记 `HEXAGON_BOAT_ACCOUNT_PROBE`，不要使用真实 secret，也不要把该标记配置到 Agent 环境。第一轮要求 Harness 执行存在性检查，只输出 `present` 或 `absent`，不得打印环境变量值。预期结果为 `absent`。同一 Session 确认 stop/resume 后再检查一次。如果出现 `present`，停止练习，检查账户设置与 create/resume 请求中的 `noEnv`，再考虑运行敏感任务。这只核对一个指定标记，不代表审计了所有 guest 凭据。连接器在两个请求中均设置 `noEnv: true`，但源码核对本身不能证明 Provider 实际执行了隔离。本页未新增执行这项练习。
+
 ## 异步删除必须等到确认
 
 Boat 的最终删除有独立 operation 回执。平台保存 deletion operation ID，轮询该操作，确认 targetId 匹配原 Sandbox，status=completed 后再确认资源不存在；blocked 和超时都不能标记清理成功。
 
 **如果删除回执丢失，仅查不到 Sandbox 也不足以证明 purge 完成。** 保留 unknown 和原资源标识，按[清理对账](../../operate/reconciliation.md)继续调查，不能用再次创建或删除其他对象消除不确定性。平台不把 stop、快照或删除请求已受理当作 Session 清理完成。
+
+例如，已保存的删除 operation 仍 pending，但 Sandbox 查询返回 404，应保留清理未决状态并继续观察该 operation。如果它报告 completed，但 target 是另一个资源，应按目标不匹配处理。只有原目标的 operation completed，加上确认资源不存在，才能判定完成。私有恢复记录分别保留 Session ID、Sandbox ID、平台 operation ID 和 Provider 删除回执；它们标识的是不同对象。
 
 创建使用原 operation ID 作为 Idempotency-Key，精确名称和 label 用于分页对账。相似名称或不完整列表不能作为资源归属依据。
 
@@ -78,6 +86,6 @@ Boat 的最终删除有独立 operation 回执。平台保存 deletion operation
 | boat_deletion_blocked | 原删除 operation 阻塞原因与原资源 |
 | boat_deletion_operation_missing | 缺失回执，保留未知结果 |
 
-本页是配置与实现核对，未重新执行云任务。历史旅程见[扩展矩阵](../../../../../testing/evidence/2026-11-15-expanded-harness-matrix.md)，恢复范围见[serverless 矩阵](../../../../../testing/evidence/2026-11-19-harness-serverless-matrix.json)。成功条件须包含实际任务、双 SDK、所需恢复及最终删除确认。
+[11 月 20 日环境隔离检查](../../../../../testing/evidence/2026-11-20-docs-boat-marker-isolation.json)使用当前连接器，在允许传入 secrets 的账户默认环境中加入非敏感标记。创建后和 stop/resume 后，Sandbox shell 均未继承该标记。原资源已删除、删除回执 completed、原创建 operation 查询无残留；标记已移除，原环境内容已恢复。此记录只验证该环境变量通道，不外推所有 secret 通道、模型执行或进程保持。历史旅程见[扩展矩阵](../../../../../testing/evidence/2026-11-15-expanded-harness-matrix.md)，恢复范围见[serverless 矩阵](../../../../../testing/evidence/2026-11-19-harness-serverless-matrix.json)。成功条件须包含实际任务、双 SDK、所需恢复及最终删除确认。
 
-依据：[Boat 连接器](../../../../../integrations/sandboxes/boat.ts)。下一步：[Sandbox 总览](../sandboxes.md)、[产物](../../build/artifacts.md)、[清理对账](../../operate/reconciliation.md)。
+依据：[Boat 连接器](../../../../../integrations/sandboxes/boat.ts)。下一步：[清理对账](../../operate/reconciliation.md)、[容量与成本](../../operate/capacity-and-cost.md)、[已验证组合](../verified-combinations.md)。

@@ -2,6 +2,8 @@
 
 Hexagon currently uses persistent Box: disk is retained while pause/resume manages idle compute. Hexagon Runtime and the selected Harness execute tasks; the provider's built-in Agent runner is unused. Historical Ephemeral Box, native TTL, and early transport probes are not current onboarding steps.
 
+> Version scope: [November 20, 2026 development snapshot](../../changelog.md#documentation-snapshot--november-20-2026).
+
 ## Configure a connection
 
 Prepare an API key authorized to access, create, and delete Boxes. The only config field is `size`: `small`, `medium`, or `large`, defaulting to `small`. Do not add another provider's CPU, memory, or image fields. Check current account specifications, quota, and availability separately; this page makes no fixed pricing claim.
@@ -78,3 +80,13 @@ For authentication failures, check key/account permissions. For allocation failu
 Completion includes real execution, binary integrity, private access, two-turn file/conversation continuity, confirmed absence after close, and readable retained artifacts. The historical [expanded matrix](../../../../../testing/evidence/2026-11-15-expanded-harness-matrix.md) can include earlier paths. Check current recovery scope against the [serverless ledger](../../../../../testing/evidence/2026-11-19-harness-serverless-matrix.json). This page is source-reviewed with no new live-cloud execution.
 
 Sources: [Box connector](../../../../../integrations/sandboxes/upstash.ts), [transport](../../../../../integrations/sandboxes/upstash-transport.ts). Next: [Sandbox overview](../sandboxes.md), [artifacts](../../build/artifacts.md).
+
+## Distinguish a slow consumer from an oversized request
+
+A consumer that has not drained 7 MiB of queued output can fail when another 2 MiB arrives. That is a queue-pressure failure, not a rule forbidding every 9 MiB response. Conversely, a 17 MiB cumulative request through one relay exceeds the 16 MiB input budget even if sent in small chunks. Neither limit overrides smaller initial-upload, artifact or proxy limits elsewhere in Hexagon.
+
+After `upstash_tunnel_buffer_limit` or an abnormal exit, do not accept the received prefix as a complete file. Retain the operation identity and verify whether the underlying request had side effects before retrying. For a pure download, use its expected size/hash to reject incomplete data. The [relay tests](../../../../../integrations/sandboxes/upstash-transport.test.ts) cover exact bytes/EOF, a slow reader receiving an oversized burst and abnormal remote exit using a fake exec session; they are not a large live Box transfer test.
+
+Historical [Box evidence](../../../../../testing/evidence/2026-11-15-upstash.md) includes the earlier EphemeralBox investigation. Use current connector code for onboarding and the [serverless record](../../../../../testing/evidence/2026-11-19-harness-serverless-ui.md) for persistent Box next-turn evidence. Do not copy native TTL or earlier absence of pause support into current configuration instructions.
+
+Sources: [current lifecycle contract](../../../../serverless-sessions.md). Next: [private previews](../../build/private-preview.md), [idle/wake](../../build/idle-and-wake.md), [limits](../../reference/limits.md).

@@ -1,0 +1,610 @@
+{
+  "scope": "Implemented repository mapping for architecture section 7. Explicit old-path destinations; retained engineering/history sources. No hosted redirect or publication claim.",
+  "rows": [
+    {
+      "sources": [
+        "README.md"
+      ],
+      "target_assets": {
+        "E02": {
+          "en": "README.md",
+          "zh-CN": "README.zh-CN.md"
+        },
+        "S01": {
+          "en": "docs/product/en/start/overview.md",
+          "zh-CN": "docs/product/zh-CN/start/overview.md"
+        },
+        "S03": {
+          "en": "docs/product/en/start/install.md",
+          "zh-CN": "docs/product/zh-CN/start/install.md"
+        }
+      },
+      "retained_role": "E02\u3001S01\u3001S03 \u5165\u53e3",
+      "handling": "\u7f29\u4e3a\u9879\u76ee\u5165\u53e3\uff0c\u5b8c\u6574\u6b65\u9aa4\u53ea\u7559\u4e00\u4e2a\u89c4\u8303\u4f4d\u7f6e",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    },
+    {
+      "sources": [
+        "docs/local-installation.md"
+      ],
+      "target_assets": {
+        "S03": {
+          "en": "docs/product/en/start/install.md",
+          "zh-CN": "docs/product/zh-CN/start/install.md"
+        },
+        "O01": {
+          "en": "docs/product/en/operate/local-workspace.md",
+          "zh-CN": "docs/product/zh-CN/operate/local-workspace.md"
+        },
+        "O02": {
+          "en": "docs/product/en/operate/self-host.md",
+          "zh-CN": "docs/product/zh-CN/operate/self-host.md"
+        },
+        "O03": {
+          "en": "docs/product/en/operate/networking.md",
+          "zh-CN": "docs/product/zh-CN/operate/networking.md"
+        },
+        "R04": {
+          "en": "docs/product/en/reference/configuration.md",
+          "zh-CN": "docs/product/zh-CN/reference/configuration.md"
+        }
+      },
+      "retained_role": "S03\u3001O01\u3001O02\u3001O03\u3001R04",
+      "handling": "\u5206\u79bb\u65b0\u624b\u5b89\u88c5\u548c\u957f\u671f\u8fd0\u7ef4\uff1b\u6838\u5bf9\u5f53\u524d local \u81ea\u52a8\u53d1\u73b0",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    },
+    {
+      "sources": [
+        "sdk/README.md"
+      ],
+      "target_assets": {
+        "S04": {
+          "en": "docs/product/en/start/first-session.md",
+          "zh-CN": "docs/product/zh-CN/start/first-session.md"
+        },
+        "B01": {
+          "en": "docs/product/en/build/backend-integration.md",
+          "zh-CN": "docs/product/zh-CN/build/backend-integration.md"
+        },
+        "R02": {
+          "en": "docs/product/en/reference/python.md",
+          "zh-CN": "docs/product/zh-CN/reference/python.md"
+        },
+        "R03": {
+          "en": "docs/product/en/reference/typescript.md",
+          "zh-CN": "docs/product/zh-CN/reference/typescript.md"
+        }
+      },
+      "retained_role": "S04\u3001B01\u3001R02\u3001R03",
+      "handling": "\u63d0\u53d6\u9996\u4e2a Session \u4e3b\u7ebf\uff0c\u53c2\u8003\u5b57\u6bb5\u56de\u5f52 SDK \u5951\u7ea6",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    },
+    {
+      "sources": [
+        "examples/manual-journey/README.md",
+        "examples/manual-journey/QUICKSTART.md"
+      ],
+      "target_assets": {
+        "S06": {
+          "en": "docs/product/en/start/project-task.md",
+          "zh-CN": "docs/product/zh-CN/start/project-task.md"
+        },
+        "B02": {
+          "en": "docs/product/en/build/project-context.md",
+          "zh-CN": "docs/product/zh-CN/build/project-context.md"
+        },
+        "B06": {
+          "en": "docs/product/en/build/tool-authorization.md",
+          "zh-CN": "docs/product/zh-CN/build/tool-authorization.md"
+        },
+        "B07": {
+          "en": "docs/product/en/build/approvals.md",
+          "zh-CN": "docs/product/zh-CN/build/approvals.md"
+        },
+        "B08": {
+          "en": "docs/product/en/build/artifacts.md",
+          "zh-CN": "docs/product/zh-CN/build/artifacts.md"
+        },
+        "B09": {
+          "en": "docs/product/en/build/private-preview.md",
+          "zh-CN": "docs/product/zh-CN/build/private-preview.md"
+        },
+        "D06": {
+          "en": "docs/product/en/contribute/testing.md",
+          "zh-CN": "docs/product/zh-CN/contribute/testing.md"
+        }
+      },
+      "retained_role": "S06\u3001B02\u3001B06—B09\u3001D06",
+      "handling": "\u4fdd\u7559\u5b8c\u6574\u9879\u76ee\u65c5\u7a0b\uff0c\u4fee\u6b63\u65e7\u7684\u5f3a\u5236 Agent / token \u6b65\u9aa4\uff1b\u786e\u5b9a\u6027 fixture \u4e0e\u771f\u5b9e\u6a21\u578b\u7ed3\u679c\u5206\u5f00",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    },
+    {
+      "sources": [
+        "docs/architecture.md"
+      ],
+      "target_assets": {
+        "C01": {
+          "en": "docs/product/en/concepts/sessions-runs-agents.md",
+          "zh-CN": "docs/product/zh-CN/concepts/sessions-runs-agents.md"
+        },
+        "C02": {
+          "en": "docs/product/en/concepts/execution-architecture.md",
+          "zh-CN": "docs/product/zh-CN/concepts/execution-architecture.md"
+        },
+        "C03": {
+          "en": "docs/product/en/concepts/initialization.md",
+          "zh-CN": "docs/product/zh-CN/concepts/initialization.md"
+        },
+        "C04": {
+          "en": "docs/product/en/concepts/events-and-recovery.md",
+          "zh-CN": "docs/product/zh-CN/concepts/events-and-recovery.md"
+        },
+        "C05": {
+          "en": "docs/product/en/concepts/persistence.md",
+          "zh-CN": "docs/product/zh-CN/concepts/persistence.md"
+        },
+        "C06": {
+          "en": "docs/product/en/concepts/security-boundaries.md",
+          "zh-CN": "docs/product/zh-CN/concepts/security-boundaries.md"
+        },
+        "C07": {
+          "en": "docs/product/en/concepts/capabilities-and-evidence.md",
+          "zh-CN": "docs/product/zh-CN/concepts/capabilities-and-evidence.md"
+        },
+        "C08": {
+          "en": "docs/product/en/concepts/serverless-lifecycle.md",
+          "zh-CN": "docs/product/zh-CN/concepts/serverless-lifecycle.md"
+        },
+        "D02": {
+          "en": "docs/product/en/contribute/codebase.md",
+          "zh-CN": "docs/product/zh-CN/contribute/codebase.md"
+        },
+        "O06": {
+          "en": "docs/product/en/operate/observability.md",
+          "zh-CN": "docs/product/zh-CN/operate/observability.md"
+        },
+        "O07": {
+          "en": "docs/product/en/operate/reconciliation.md",
+          "zh-CN": "docs/product/zh-CN/operate/reconciliation.md"
+        }
+      },
+      "retained_role": "C01—C08\u3001D02\u3001O06 / O07",
+      "handling": "\u4fdd\u7559\u5185\u90e8\u89c4\u8303\uff1b\u516c\u5171\u6982\u5ff5\u9875\u91cd\u5199\u4e3a\u5bf9\u8c61\u548c\u7528\u6237\u95ee\u9898\uff0c\u4e0d\u6574\u4f53\u642c\u8fd0\u5b9e\u73b0\u65e5\u5fd7",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    },
+    {
+      "sources": [
+        "docs/session-initialization.md"
+      ],
+      "target_assets": {
+        "S04": {
+          "en": "docs/product/en/start/first-session.md",
+          "zh-CN": "docs/product/zh-CN/start/first-session.md"
+        },
+        "B05": {
+          "en": "docs/product/en/build/tools.md",
+          "zh-CN": "docs/product/zh-CN/build/tools.md"
+        },
+        "B12": {
+          "en": "docs/product/en/build/agent-templates.md",
+          "zh-CN": "docs/product/zh-CN/build/agent-templates.md"
+        },
+        "B13": {
+          "en": "docs/product/en/build/connection-lifecycle.md",
+          "zh-CN": "docs/product/zh-CN/build/connection-lifecycle.md"
+        },
+        "C03": {
+          "en": "docs/product/en/concepts/initialization.md",
+          "zh-CN": "docs/product/zh-CN/concepts/initialization.md"
+        },
+        "R01": {
+          "en": "docs/product/en/reference/http.md",
+          "zh-CN": "docs/product/zh-CN/reference/http.md"
+        }
+      },
+      "retained_role": "S04\u3001B05\u3001B12\u3001B13\u3001C03\u3001R01",
+      "handling": "\u76f4\u63a5 Session \u4e3a\u9ed8\u8ba4\u8def\u5f84\uff1b\u9884\u68c0\u4e0e\u521b\u5efa\u3001\u56fa\u5b9a\u914d\u7f6e\u4e0e\u53ef\u7528\u6027\u5206\u6e05",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    },
+    {
+      "sources": [
+        "docs/sandbox-providers.md"
+      ],
+      "target_assets": {
+        "I02": {
+          "en": "docs/product/en/integrations/sandboxes.md",
+          "zh-CN": "docs/product/zh-CN/integrations/sandboxes.md"
+        },
+        "I03": {
+          "en": "docs/product/en/integrations/sandboxes/e2b.md",
+          "zh-CN": "docs/product/zh-CN/integrations/sandboxes/e2b.md"
+        },
+        "I04": {
+          "en": "docs/product/en/integrations/sandboxes/modal.md",
+          "zh-CN": "docs/product/zh-CN/integrations/sandboxes/modal.md"
+        },
+        "I05": {
+          "en": "docs/product/en/integrations/sandboxes/blaxel.md",
+          "zh-CN": "docs/product/zh-CN/integrations/sandboxes/blaxel.md"
+        },
+        "I06": {
+          "en": "docs/product/en/integrations/sandboxes/fly-sprites.md",
+          "zh-CN": "docs/product/zh-CN/integrations/sandboxes/fly-sprites.md"
+        },
+        "I07": {
+          "en": "docs/product/en/integrations/sandboxes/upstash-box.md",
+          "zh-CN": "docs/product/zh-CN/integrations/sandboxes/upstash-box.md"
+        },
+        "I08": {
+          "en": "docs/product/en/integrations/sandboxes/vercel.md",
+          "zh-CN": "docs/product/zh-CN/integrations/sandboxes/vercel.md"
+        },
+        "I09": {
+          "en": "docs/product/en/integrations/sandboxes/agent37.md",
+          "zh-CN": "docs/product/zh-CN/integrations/sandboxes/agent37.md"
+        },
+        "I10": {
+          "en": "docs/product/en/integrations/sandboxes/boat.md",
+          "zh-CN": "docs/product/zh-CN/integrations/sandboxes/boat.md"
+        },
+        "I11": {
+          "en": "docs/product/en/integrations/sandboxes/freestyle.md",
+          "zh-CN": "docs/product/zh-CN/integrations/sandboxes/freestyle.md"
+        },
+        "I12": {
+          "en": "docs/product/en/integrations/sandboxes/fly-machines.md",
+          "zh-CN": "docs/product/zh-CN/integrations/sandboxes/fly-machines.md"
+        },
+        "I13": {
+          "en": "docs/product/en/integrations/sandboxes/instabox.md",
+          "zh-CN": "docs/product/zh-CN/integrations/sandboxes/instabox.md"
+        },
+        "I22": {
+          "en": "docs/product/en/integrations/verified-combinations.md",
+          "zh-CN": "docs/product/zh-CN/integrations/verified-combinations.md"
+        }
+      },
+      "retained_role": "I02\u3001I03— I13\u3001I22",
+      "handling": "\u5386\u53f2\u63a2\u6d4b\u53d9\u8ff0\u4fdd\u7559\u5728\u8bc1\u636e\uff1b\u5f53\u524d\u80fd\u529b / \u5f53\u524d\u6b65\u9aa4 / \u9a8c\u8bc1\u8303\u56f4\u5206\u79bb",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    },
+    {
+      "sources": [
+        "docs/modal.md",
+        "docs/blaxel.md",
+        "docs/instabox.md"
+      ],
+      "target_assets": {
+        "I04": {
+          "en": "docs/product/en/integrations/sandboxes/modal.md",
+          "zh-CN": "docs/product/zh-CN/integrations/sandboxes/modal.md"
+        },
+        "I05": {
+          "en": "docs/product/en/integrations/sandboxes/blaxel.md",
+          "zh-CN": "docs/product/zh-CN/integrations/sandboxes/blaxel.md"
+        },
+        "I13": {
+          "en": "docs/product/en/integrations/sandboxes/instabox.md",
+          "zh-CN": "docs/product/zh-CN/integrations/sandboxes/instabox.md"
+        }
+      },
+      "retained_role": "I04\u3001I05\u3001I13",
+      "handling": "\u6309\u7edf\u4e00\u96c6\u6210\u6a21\u677f\u8865\u9f50\uff0c\u5e76\u91cd\u65b0\u6838\u5bf9\u6700\u65b0\u751f\u547d\u5468\u671f",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    },
+    {
+      "sources": [
+        "docs/execution-combinations.md"
+      ],
+      "target_assets": {
+        "I01": {
+          "en": "docs/product/en/integrations/choose.md",
+          "zh-CN": "docs/product/zh-CN/integrations/choose.md"
+        },
+        "I22": {
+          "en": "docs/product/en/integrations/verified-combinations.md",
+          "zh-CN": "docs/product/zh-CN/integrations/verified-combinations.md"
+        }
+      },
+      "retained_role": "I01\u3001I22",
+      "handling": "\u9009\u62e9\u5efa\u8bae\u4e0e\u9a8c\u8bc1\u4e8b\u5b9e\u62c6\u5f00\uff1b\u7cbe\u786e\u6807\u660e\u5404\u7ec4\u5408\u6761\u4ef6",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    },
+    {
+      "sources": [
+        "docs/model-protocols.md"
+      ],
+      "target_assets": {
+        "I17": {
+          "en": "docs/product/en/integrations/models.md",
+          "zh-CN": "docs/product/zh-CN/integrations/models.md"
+        },
+        "I18": {
+          "en": "docs/product/en/integrations/model-protocols.md",
+          "zh-CN": "docs/product/zh-CN/integrations/model-protocols.md"
+        }
+      },
+      "retained_role": "I17\u3001I18",
+      "handling": "\u51ed\u636e\u914d\u7f6e\u64cd\u4f5c\u4e0e\u534f\u8bae\u53c2\u8003\u62c6\u5f00\uff1b\u4fdd\u6301\u65e0\u534f\u8bae\u8f6c\u6362\u8fb9\u754c",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    },
+    {
+      "sources": [
+        "docs/harness-images.md"
+      ],
+      "target_assets": {
+        "I14": {
+          "en": "docs/product/en/integrations/harnesses.md",
+          "zh-CN": "docs/product/zh-CN/integrations/harnesses.md"
+        },
+        "I15": {
+          "en": "docs/product/en/integrations/harnesses/oci.md",
+          "zh-CN": "docs/product/zh-CN/integrations/harnesses/oci.md"
+        },
+        "D04": {
+          "en": "docs/product/en/contribute/harness-adapters.md",
+          "zh-CN": "docs/product/zh-CN/contribute/harness-adapters.md"
+        },
+        "R01": {
+          "en": "docs/product/en/reference/http.md",
+          "zh-CN": "docs/product/zh-CN/reference/http.md"
+        }
+      },
+      "retained_role": "I14\u3001I15\u3001D04\u3001R01",
+      "handling": "\u6784\u5efa\u6a21\u677f\u3001\u5df2\u53d1\u5e03\u955c\u50cf\u548c\u771f\u5b9e\u8fd0\u884c\u8bc1\u636e\u5206\u522b\u6807\u6ce8",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    },
+    {
+      "sources": [
+        "docs/custom-harnesses.md"
+      ],
+      "target_assets": {
+        "I16": {
+          "en": "docs/product/en/integrations/harnesses/source-package.md",
+          "zh-CN": "docs/product/zh-CN/integrations/harnesses/source-package.md"
+        },
+        "D04": {
+          "en": "docs/product/en/contribute/harness-adapters.md",
+          "zh-CN": "docs/product/zh-CN/contribute/harness-adapters.md"
+        }
+      },
+      "retained_role": "I16\u3001D04",
+      "handling": "\u6807\u660e source-package \u8def\u5f84\u5b9a\u4f4d\uff0c\u4e0e OCI \u5171\u4eab\u547d\u540d\u7a7a\u95f4\u7b49\u771f\u5b9e\u9650\u5236\u4fdd\u7559",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    },
+    {
+      "sources": [
+        "docs/harness-integration-contract.md"
+      ],
+      "target_assets": {
+        "D04": {
+          "en": "docs/product/en/contribute/harness-adapters.md",
+          "zh-CN": "docs/product/zh-CN/contribute/harness-adapters.md"
+        },
+        "R01": {
+          "en": "docs/product/en/reference/http.md",
+          "zh-CN": "docs/product/zh-CN/reference/http.md"
+        },
+        "R05": {
+          "en": "docs/product/en/reference/events-and-states.md",
+          "zh-CN": "docs/product/zh-CN/reference/events-and-states.md"
+        }
+      },
+      "retained_role": "D04\u3001\u5fc5\u8981\u7684 R01 / R05 \u94fe\u63a5",
+      "handling": "\u4fdd\u6301\u8d21\u732e\u8005\u5951\u7ea6\u5b8c\u6574\uff0c\u4e0d\u585e\u5165\u65b0\u624b\u4e3b\u7ebf",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    },
+    {
+      "sources": [
+        "docs/oci-harness-design.md"
+      ],
+      "target_assets": {
+        "I15": {
+          "en": "docs/product/en/integrations/harnesses/oci.md",
+          "zh-CN": "docs/product/zh-CN/integrations/harnesses/oci.md"
+        }
+      },
+      "retained_role": "\u5185\u90e8 ADR\u3001I15 \u7684\u76f8\u5173\u8bbe\u8ba1\u94fe\u63a5",
+      "handling": "\u63d0\u6848\u548c\u73b0\u72b6\u5206\u6e05\uff0c\u4e0d\u628a\u8bbe\u8ba1\u5168\u6587\u5f53\u4e0a\u624b\u6b65\u9aa4",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    },
+    {
+      "sources": [
+        "docs/secret-management.md"
+      ],
+      "target_assets": {
+        "C06": {
+          "en": "docs/product/en/concepts/security-boundaries.md",
+          "zh-CN": "docs/product/zh-CN/concepts/security-boundaries.md"
+        },
+        "O05": {
+          "en": "docs/product/en/operate/credentials.md",
+          "zh-CN": "docs/product/zh-CN/operate/credentials.md"
+        },
+        "I20": {
+          "en": "docs/product/en/integrations/http-tools.md",
+          "zh-CN": "docs/product/zh-CN/integrations/http-tools.md"
+        },
+        "R04": {
+          "en": "docs/product/en/reference/configuration.md",
+          "zh-CN": "docs/product/zh-CN/reference/configuration.md"
+        }
+      },
+      "retained_role": "C06\u3001O05\u3001I20\u3001R04",
+      "handling": "\u5b89\u5168\u8fb9\u754c\u4e0e\u64cd\u4f5c\u6d41\u7a0b\u62c6\u5f00\uff0c\u4fdd\u7559\u666e\u901a env \u53ef\u8bfb\u6027\u8bf4\u660e",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    },
+    {
+      "sources": [
+        "docs/application-connectors.md"
+      ],
+      "target_assets": {
+        "I19": {
+          "en": "docs/product/en/integrations/apps.md",
+          "zh-CN": "docs/product/zh-CN/integrations/apps.md"
+        },
+        "B06": {
+          "en": "docs/product/en/build/tool-authorization.md",
+          "zh-CN": "docs/product/zh-CN/build/tool-authorization.md"
+        },
+        "D05": {
+          "en": "docs/product/en/contribute/tool-connectors.md",
+          "zh-CN": "docs/product/zh-CN/contribute/tool-connectors.md"
+        }
+      },
+      "retained_role": "I19\u3001B06\u3001D05",
+      "handling": "\u6bcf\u4e2a\u5e94\u7528\u7ed9\u51fa\u771f\u5b9e\u652f\u6301\u64cd\u4f5c\u548c\u9a8c\u8bc1\u7ea7\u522b\uff1bOAuth \u673a\u5236\u4e0d\u7b49\u4e8e\u5168\u90e8\u5e94\u7528\u5df2\u5b9e\u6d4b",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    },
+    {
+      "sources": [
+        "docs/remote-mcp.md"
+      ],
+      "target_assets": {
+        "I21": {
+          "en": "docs/product/en/integrations/mcp.md",
+          "zh-CN": "docs/product/zh-CN/integrations/mcp.md"
+        },
+        "B05": {
+          "en": "docs/product/en/build/tools.md",
+          "zh-CN": "docs/product/zh-CN/build/tools.md"
+        },
+        "D05": {
+          "en": "docs/product/en/contribute/tool-connectors.md",
+          "zh-CN": "docs/product/zh-CN/contribute/tool-connectors.md"
+        }
+      },
+      "retained_role": "I21\u3001B05\u3001D05",
+      "handling": "\u4f20\u8f93\u534f\u8bae\u3001\u9274\u6743\u3001\u5de5\u5177\u64cd\u4f5c\u548c\u5b9e\u73b0\u8fb9\u754c\u5206\u5c42",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    },
+    {
+      "sources": [
+        "docs/tool-reconciliation.md"
+      ],
+      "target_assets": {
+        "B11": {
+          "en": "docs/product/en/build/recovery.md",
+          "zh-CN": "docs/product/zh-CN/build/recovery.md"
+        },
+        "O07": {
+          "en": "docs/product/en/operate/reconciliation.md",
+          "zh-CN": "docs/product/zh-CN/operate/reconciliation.md"
+        },
+        "D05": {
+          "en": "docs/product/en/contribute/tool-connectors.md",
+          "zh-CN": "docs/product/zh-CN/contribute/tool-connectors.md"
+        }
+      },
+      "retained_role": "B11\u3001O07\u3001D05",
+      "handling": "\u5e94\u7528\u6062\u590d\u3001\u8fd0\u7ef4\u5bf9\u8d26\u3001\u6269\u5c55\u5951\u7ea6\u5404\u5199\u9488\u5bf9\u6027\u5185\u5bb9",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    },
+    {
+      "sources": [
+        "docs/serverless-sessions.md"
+      ],
+      "target_assets": {
+        "B10": {
+          "en": "docs/product/en/build/idle-and-wake.md",
+          "zh-CN": "docs/product/zh-CN/build/idle-and-wake.md"
+        },
+        "C08": {
+          "en": "docs/product/en/concepts/serverless-lifecycle.md",
+          "zh-CN": "docs/product/zh-CN/concepts/serverless-lifecycle.md"
+        },
+        "I02": {
+          "en": "docs/product/en/integrations/sandboxes.md",
+          "zh-CN": "docs/product/zh-CN/integrations/sandboxes.md"
+        },
+        "O10": {
+          "en": "docs/product/en/operate/capacity-and-cost.md",
+          "zh-CN": "docs/product/zh-CN/operate/capacity-and-cost.md"
+        },
+        "R04": {
+          "en": "docs/product/en/reference/configuration.md",
+          "zh-CN": "docs/product/zh-CN/reference/configuration.md"
+        },
+        "R07": {
+          "en": "docs/product/en/reference/limits.md",
+          "zh-CN": "docs/product/zh-CN/reference/limits.md"
+        }
+      },
+      "retained_role": "B10\u3001C08\u3001I02\u3001O10\u3001R04 / R07",
+      "handling": "\u64cd\u4f5c / \u673a\u5236 / Provider \u7b56\u7565 / \u6570\u503c\u9ed8\u8ba4\u5206\u79bb\uff1b\u5386\u53f2\u4e0e\u6700\u65b0\u8bc1\u636e\u5206\u6e05",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    },
+    {
+      "sources": [
+        "docs/console-design.md"
+      ],
+      "target_assets": {
+        "D07": {
+          "en": "docs/product/en/contribute/documentation.md",
+          "zh-CN": "docs/product/zh-CN/contribute/documentation.md"
+        },
+        "D08": {
+          "en": "docs/product/en/contribute/proposals-and-prs.md",
+          "zh-CN": "docs/product/zh-CN/contribute/proposals-and-prs.md"
+        }
+      },
+      "retained_role": "\u5185\u90e8\u8bbe\u8ba1\u89c4\u8303\u3001D07 / D08 \u94fe\u63a5",
+      "handling": "\u4e0d\u53d8\u6210\u516c\u5171\u4ea7\u54c1\u529f\u80fd\u9875\uff1bUI \u8d21\u732e\u5fc5\u987b\u9075\u5b88\u53cc\u8bed\u8a00\u548c\u4ea4\u4e92\u89c4\u5219",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    },
+    {
+      "sources": [
+        "docs/saas-source-survey.md"
+      ],
+      "target_assets": {
+        "I19": {
+          "en": "docs/product/en/integrations/apps.md",
+          "zh-CN": "docs/product/zh-CN/integrations/apps.md"
+        }
+      },
+      "retained_role": "\u5185\u90e8\u7814\u7a76\u3001I19 \u6765\u6e90",
+      "handling": "\u5916\u90e8\u8c03\u7814\u4e0d\u80fd\u76f4\u63a5\u4f5c\u4e3a\u5df2\u5b9e\u73b0\u5217\u8868",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    },
+    {
+      "sources": [
+        "docs/product-completion-plan.md",
+        "docs/plans/"
+      ],
+      "target_assets": {},
+      "retained_role": "\u5185\u90e8\u8ba1\u5212\u4e0e\u5386\u53f2",
+      "handling": "\u4e0d\u53d1\u5e03\u4e3a\u5f53\u524d\u80fd\u529b\u627f\u8bfa\uff1b\u65b0\u67b6\u6784\u7a3f\u4e5f\u5c5e\u4e8e\u8fd9\u4e00\u5c42",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    },
+    {
+      "sources": [
+        "testing/journey-source.md",
+        "testing/acceptance.md"
+      ],
+      "target_assets": {
+        "D06": {
+          "en": "docs/product/en/contribute/testing.md",
+          "zh-CN": "docs/product/zh-CN/contribute/testing.md"
+        }
+      },
+      "retained_role": "D06\u3001\u6559\u7a0b\u6210\u529f\u6807\u51c6",
+      "handling": "\u4fdd\u7559\u539f\u59cb\u65c5\u7a0b\uff0c\u4e0d\u56e0\u8fc1\u79fb\u7f29\u51cf\u8981\u6c42",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    },
+    {
+      "sources": [
+        "testing/execution-matrix.md",
+        "testing/evidence/"
+      ],
+      "target_assets": {
+        "I22": {
+          "en": "docs/product/en/integrations/verified-combinations.md",
+          "zh-CN": "docs/product/zh-CN/integrations/verified-combinations.md"
+        }
+      },
+      "retained_role": "I22 \u53ca\u9a8c\u8bc1\u6458\u8981",
+      "handling": "\u751f\u6210\u8131\u654f\u516c\u5f00\u89c6\u56fe\uff0c\u4fdd\u7559\u8303\u56f4 / \u65e5\u671f / \u5931\u8d25 / \u672a\u51b3\u4e8b\u9879\uff1b\u79c1\u6709\u8d44\u6e90 ID \u4e0d\u516c\u5f00",
+      "action": "Retained source/history with explicit mapping to product pages; no files deleted or website redirects deployed."
+    }
+  ]
+}

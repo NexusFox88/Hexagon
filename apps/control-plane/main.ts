@@ -6,12 +6,6 @@ import {publishLocalDiscovery} from '../../modules/deployment/local-discovery.js
 import {configureOutboundProxy} from '../../modules/deployment/outbound.js';
 import {deploymentMode} from '../../modules/deployment/mode.js';
 import {DeploymentSettings,deploymentEnvironment} from '../../modules/deployment/settings.js';
-import {CredentialReadiness} from '../../modules/deployment/credential-readiness.js';
-import {DevelopmentIngress} from '../../modules/deployment/ingress.js';
-import { CredentialIngressHealth } from '../../modules/access/ingress-health.js';
-import { openCloudflareCredentialTunnel } from '../../integrations/network/cloudflare-tunnel.js';
-import { createAccessServer } from './access-server.js';
-import { ConnectionAccess } from '../../modules/access/access.js';
 import { sandboxConnections, createSandboxConnector } from '../../integrations/sandboxes/registry.js';
 import { HarnessPackages } from '../../modules/execution/harness-packages.js';
 import { piAdapter } from '../../integrations/harnesses/pi.js';
@@ -53,23 +47,28 @@ const secrets = new SecretStore(pool, cipher);
 const connections = new Connections(pool, secrets, [...sandboxConnections, anthropicModelConnection, openaiModelConnection, responsesModelConnection, httpToolConnection]);
 const harnesses = new HarnessRegistry([openCodeAdapter, piAdapter], new HarnessPackages(pool), new HarnessImages(pool,secrets));
 const lifecycle = new SandboxLifecycle(pool, secrets, createSandboxConnector);
-const accessApp=createAccessServer(new ConnectionAccess(pool,secrets));
-const accessAddress=await accessApp.listen({host:process.env.HEXAGON_ACCESS_HOST??'127.0.0.1',port:Number(process.env.HEXAGON_ACCESS_PORT??8789)});
-const ingress = new DevelopmentIngress(()=>openCloudflareCredentialTunnel(accessAddress),origin=>{process.env.HEXAGON_ACCESS_URL=origin;});
-if(process.env.HEXAGON_ACCESS_TUNNEL && process.env.HEXAGON_ACCESS_TUNNEL!=='cloudflare')throw new Error('unsupported_credential_tunnel');
 const previews = new Previews(pool, lifecycle, { scheme: process.env.PREVIEW_SCHEME ?? 'http', domain: process.env.PREVIEW_DOMAIN ?? 'localhost', port: Number(process.env.PREVIEW_PORT ?? 8788) });
 const previewApp = createPreviewServer(previews);
 await previewApp.listen({ host: process.env.PREVIEW_HOST ?? '127.0.0.1', port: Number(process.env.PREVIEW_PORT ?? 8788) });
-const ingressHealth=new CredentialIngressHealth(()=>connections.access().configuration());
-const readiness=new CredentialReadiness(ingressHealth,ingress,process.env.HEXAGON_ACCESS_TUNNEL==='cloudflare',async()=>!(await pool.query("SELECT 1 FROM runs r JOIN run_invocations i ON i.tenant_id=r.tenant_id AND i.run_id=r.id WHERE r.state NOT IN ('completed','failed','cancelled') LIMIT 1")).rowCount);
-const sessions = new Sessions(pool, connections, harnesses, secrets,()=>readiness.ensure());
-const worker = new ExecutionWorker(pool, secrets, lifecycle, harnesses,()=>readiness.ensure());
+const sessions = new Sessions(pool, connections, harnesses, secrets);
+const worker = new ExecutionWorker(pool, secrets, lifecycle, harnesses);
 const localAccess=mode.mode==='local'&&['127.0.0.1','localhost','::1'].includes(process.env.HOST??'127.0.0.1')?new LocalAccess(data):undefined;
 const release=await consoleRelease(fileURLToPath(new URL('../console/',import.meta.url)));
-const app = createServer(pool, { harnessImages:new HarnessImages(pool,secrets), consoleRelease:release,localAccess,connections, sessions, lifecycle, previews, ...(mode.mode==='local'?{deployment,deploymentRevision:initialDeployment?.revision,ingress}:{}), accessHealth:async()=>({...await ingressHealth.check(),recovery:readiness.status()}), workerHealth: () => worker.health(), credentialHealth: tenant => secrets.health(tenant) });
+const app = createServer(pool, { harnessImages:new HarnessImages(pool,secrets), consoleRelease:release,localAccess,connections, sessions, lifecycle, previews, ...(mode.mode==='local'?{deployment,deploymentRevision:initialDeployment?.revision}:{}), workerHealth: () => worker.health(), credentialHealth: tenant => secrets.health(tenant) });
 const apiAddress=await app.listen({ host: process.env.HOST ?? '127.0.0.1', port: Number(process.env.PORT ?? 8787) });
 if(localAccess)await publishLocalDiscovery(data,apiAddress);
 worker.start();
-if(process.env.HEXAGON_ACCESS_TUNNEL==='cloudflare'){void ingress.start();readiness.start();}
 process.stdout.write('Hexagon API and execution worker running.\n');
-for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, async () => { readiness.stop(); await worker.stop(); await app.close(); await previewApp.close(); await ingress.close(); await accessApp.close(); await pool.end(); await outbound.close(); });
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, async () => {
+  await worker.stop();
+  await app.close();
+  await previewApp.close();
+  await pool.end();
+  // All owned work has drained. Tear down remaining provider/proxy connections;
+  // waiting for their remote keep-alive peers can otherwise prevent local stop.
+  await outbound.destroy();
+  // Provider SDKs can retain their own pools outside the global dispatcher.
+  // Owned work and durable writes have completed; these pools must not keep a
+  // deliberately stopped control plane alive.
+  process.exit(0);
+});

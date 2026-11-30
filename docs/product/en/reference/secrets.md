@@ -2,6 +2,8 @@
 
 Managed Secrets store reusable credential values in the control plane. All five routes require an owner identity and tenant ownership. They do not reveal stored plaintext through read responses. Use ordinary Session variables only for values that Agent processes may read; these are different mechanisms.
 
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
+
 Examples assume a backend owner token in `HEXAGON_API_TOKEN` and control-plane origin without `/v1` in `HEXAGON_API_URL`. Do not place real secrets in command history, shared JSON fixtures or public evidence. Prepare any value-bearing request file in private storage and remove the plaintext copy when it is no longer needed.
 
 ## Metadata and references
@@ -53,7 +55,7 @@ If the response is lost, inspect metadata before deliberately creating another. 
 | Supplied change | Effect |
 | --- | --- |
 | name only | Rename Secret and increment its version; linked connections are unchanged |
-| value present | Replace encrypted value; update active referencing connection copies and invalidate those connections |
+| value present | Replace encrypted value; update nondeleted referencing connection copies and invalidate those connections |
 | enabled present | Change/preserve enabled as supplied; invalidate referencing connections even if the boolean is unchanged |
 | empty object | Accepted; increments Secret version and updated_at |
 
@@ -81,4 +83,12 @@ curl --fail-with-body --silent --show-error --request DELETE \
 
 Deletion is a soft delete: marks deleted_at, disables and increments version. It does not claim physical erasure of all encrypted history or provider-side credential revocation. A subsequent GET or repeated DELETE returns `404 secret_not_found`; if the response was lost, use that tenant-scoped observation alongside your recorded identity to reconcile the deletion.
 
-Malformed strict input returns `400 invalid_request`; application tokens receive `403 owner_token_required`; missing authentication receives 401. These operations do not by themselves validate credentials against a provider. Sources: [managed Secret implementation](../../../../modules/credentials/managed-secrets.ts), [HTTP routes](../../../../apps/control-plane/server.ts). No real secrets were read or mutated in this documentation pass. Next: [credential rotation guide](../operate/credentials.md), [HTTP overview](http.md).
+Malformed strict input returns `400 invalid_request`; application tokens receive `403 owner_token_required`; missing authentication receives 401. These operations do not by themselves validate credentials against a provider. Sources: [managed Secret implementation](../../../../modules/credentials/managed-secrets.ts), [HTTP routes](../../../../apps/control-plane/server.ts). The [credential contract review](../../../../testing/evidence/2026-11-20-credential-http-contract-review.json) used dummy values in isolated tenants with real encrypted PostgreSQL storage. It checked create/read/list/patch/delete, empty-patch version increments, rename preserving connection state, value rotation updating the protected copy and invalidating a controlled connection, same-value enabled invalidation, dependency deletion rejection, tenant/role boundaries and absence of plaintext in responses. Test rows were removed. No real external credential was rotated, and Harness-image dependencies or the bounded 200-row Session-reference query were not exercised by this run.
+
+## Read the version after a patch
+
+Suppose a new Secret is version 1. Applying `{}` returns version 2 even though its visible name and enabled state stay the same. A name-only patch then returns version 3 and leaves referencing connection versions unchanged. A value patch returns version 4 and increments each nondeleted referencing connection version while disabling it and clearing validation. These version numbers illustrate a sequence with no other edits; read returned values in your own application.
+
+Do not use the visible name or enabled flag to decide whether a lost patch already committed. Save the pre-change version and intended operation, inspect the returned/current Secret and affected connections, and reconcile before another update. There is no compare-and-swap precondition on this endpoint, so another editor can change the record between your read and write.
+
+Next: [credential rotation guide](../operate/credentials.md), [HTTP overview](http.md).

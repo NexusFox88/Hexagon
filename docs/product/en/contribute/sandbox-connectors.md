@@ -2,6 +2,8 @@
 
 A Sandbox connector translates cloud resource operations and guest primitives into the shared control-plane contract. The Sandbox Runtime continues to own Harness processes. Keep provider-specific authentication, transport, pagination and lifecycle details inside the connector; do not add provider branches to generic Run orchestration.
 
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
+
 Read [architecture](../../../architecture.md), [acceptance](../../../../testing/acceptance.md), and the [codebase map](codebase.md) before changing behavior. This guide describes an extension workflow; its example is not a newly implemented or cloud-verified provider.
 
 ## Start with the actual contract
@@ -72,6 +74,38 @@ Optional methods and properties cover image preparation, pause/resume, snapshots
 - Reject unsupported allowlists before allocation. A declared network policy needs real allowed/denied probes. Native credential access accepts delegated proxy grants, never original upstream secrets.
 
 See [serverless lifecycle](../concepts/serverless-lifecycle.md) and [capabilities and evidence](../concepts/capabilities-and-evidence.md). Do not infer capabilities from a vendor marketing label.
+
+## Ownership of private HTTP targets
+
+`SandboxHttpTarget` is an internal transport object, not a preview response to return to browsers. Its `url` and `headers` let the control plane reach Runtime or a user service. Its optional `release` disposes of a tunnel, proxy process or connection lease owned by that request.
+
+| Returned target | Caller behavior | Connector obligation |
+| --- | --- | --- |
+| No `release` | RuntimeClient may cache and reuse a stable target | Address and authorization must be reusable within that scope, with no hidden one-shot resource |
+| With `release` | RuntimeClient retains it through safe retries and JSON body consumption, releases in finally and does not cache | No continued use after release; local resources must be reclaimable after failure |
+| Used for a user preview | Preview service releases after response closure, upstream failure or rejected redirect; browser disconnect aborts upstream fetch | Do not expose Provider credentials, internal cookies or tunnel control details in public responses |
+
+Do not tear down the tunnel as soon as HTTP headers arrive: the body may still be streaming. Cleanup only after success is also insufficient because disconnects, errors and redirects can leave resources behind. See [RuntimeClient](../../../../modules/sandboxes/runtime-client.ts), the [preview entry](../../../../apps/control-plane/preview-server.ts) and [transport tests](../../../../modules/sandboxes/runtime-client.test.ts).
+
+## What the reference tests prove
+
+Boat's six existing deterministic tests cover reuse of a persisted deletion handle without another DELETE, recording a handle before polling, refusing to treat resource 404 without a receipt as completed purge, rejecting unsupported network policy before allocation, moving port authorization from a URL into internal request headers, and rejecting truncated command output. They use mocked fetch and never contact a Boat account.
+
+They do not validate every creation-pagination case, checkpoint, real network-isolation property or account behavior for your new connector. Add independent tests for the scenario table above, then execute the real journey. Copying reference code or running its tests is not live_resource evidence for a new Provider.
+
+The shared [operation-review test](../../../../modules/sandboxes/operations.test.ts) complements Boat's adapter tests: a lost create response remains unknown after zero matches; two matching resources retain `multiple_resources` without binding either; a later unique match is adopted without a second create. The [isolated database execution record](../../../../testing/evidence/2026-11-20-docs-shared-contracts.json) covers these assertions. This proves the shared lifecycle behavior with a controlled connector; each new provider still needs its own lookup/pagination and receipt tests.
+
+## Make response-loss tests restart the adapter
+
+A timeout assertion alone does not exercise recovery. Give the fake provider a persistent operation store that survives connector reconstruction, and keep the connector instance separate from that store:
+
+1. Accept a create under operation `op-a`, allocate `resource-a`, then throw before returning the response. Assert one allocation request.
+2. Construct a fresh connector with the same fake provider store. Query `findByOperation("op-a")`; require the original resource and no new allocation.
+3. Return no match while the provider still reports an accepted pending operation. The lifecycle must retain uncertainty; the fixture must not equate an empty page with confirmed absence.
+4. Place two exact matches on different pages. Assert both reach the caller so reconciliation can reject ambiguity.
+5. For deletion, persist its receipt, interrupt polling, reconstruct the connector and resume with that receipt. Assert no duplicate DELETE and no completion before the provider-specific completion condition.
+
+These are requirements for the new connector test fixture. The Boat regression suite covers deletion receipts but does not supply all five creation/restart cases for a new provider. Keep the remote fake state alive across the restart; recreating both sides as empty would erase the uncertainty being tested.
 
 ## Wire the user-facing setup
 

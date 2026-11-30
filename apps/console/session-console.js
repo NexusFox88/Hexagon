@@ -1,3 +1,4 @@
+import {renderCredentialMode} from './credential-mode.js';
 import {renderSessionSecurity} from './session-security.js';
 import {renderSessionAccessEditor} from './session-access-editor.js';
 import {renderAgentBehavior} from './agent-behavior.js';
@@ -29,7 +30,7 @@ export function renderSessionHome(root,data,connections,api){
  const actions=node('div',undefined,'actions pagination');for(const [offset,key] of [[Math.max(0,data.offset-25),'ui.previous_page'],[data.next_offset,'ui.next_page']]){const a=link(key,`#sessions?offset=${offset}`);if(offset===null||(key==='ui.previous_page'&&!data.offset)){a.removeAttribute('href');a.setAttribute('aria-disabled','true');}actions.append(a);}root.append(actions);
 }
 let draft={key:'',journal:crypto.randomUUID(),sandbox:'',model:'',harness:'',tools:[],prompt:null,language:'python'};
-export async function renderSessionExample(root,connections,catalog,ingress,api){
+export async function renderSessionExample(root,connections,catalog,api){
  if(new URLSearchParams(location.hash.split('?')[1]??'').has('from_session'))return renderReusePlayground(root,connections,catalog,api);
  const query=new URLSearchParams(location.hash.split('?')[1]??'');const key=query.get('new');if(key&&draft.key!==key)draft={...draft,key,journal:crypto.randomUUID(),prompt:null};
  const selectedHarness=query.get('harness');
@@ -46,12 +47,13 @@ export async function renderSessionExample(root,connections,catalog,ingress,api)
  const select=(id,key,options,value,onchange)=>{const label=node('label',t(key));label.htmlFor=id;const input=node('hx-select');input.id=id;input.setAttribute('aria-label',t(key));input.setOptions(options);input.value=value;input.onchange=onchange;form.append(label,input);return input;};
  if(session)form.append(node('h2',t('ui.journey_continue_session')),node('code',session));
  else {
-  for(const [kind,key] of [['sandbox','ui.sandbox_connections'],['model','ui.model_endpoints']]){const rows=ready(connections,kind);if(!rows.some(c=>c.id===draft[kind]))draft[kind]=rows.length===1?rows[0].id:'';const input=select(`direct-${kind}`,key,[{value:'',label:t('ui.select_an_option')},...rows.map(c=>({value:c.id,label:c.name}))],draft[kind],()=>{draft[kind]=input.value;renderSessionExample(root,connections,catalog,ingress,api);});if(!rows.length)form.append(configLink(kind==='sandbox'?'#sandboxes':'#models'));}
+  for(const [kind,key] of [['sandbox','ui.sandbox_connections'],['model','ui.model_endpoints']]){const rows=ready(connections,kind);if(!rows.some(c=>c.id===draft[kind]))draft[kind]=rows.length===1?rows[0].id:'';const input=select(`direct-${kind}`,key,[{value:'',label:t('ui.select_an_option')},...rows.map(c=>({value:c.id,label:c.name}))],draft[kind],()=>{draft[kind]=input.value;renderSessionExample(root,connections,catalog,api);});if(!rows.length)form.append(configLink(kind==='sandbox'?'#sandboxes':'#models'));}
   const model=connections.find(c=>c.id===draft.model),sandbox=connections.find(c=>c.id===draft.sandbox),provider=catalog.connections?.find(p=>p.kind==='sandbox'&&p.provider===sandbox?.provider);const engines=catalog.harnesses.filter(h=>h.capabilities.includes('conversation')&&(!model||h.model_providers.includes(model.provider))&&(!h.image||!sandbox||(provider?.capabilities.includes('oci_image')&&(!h.image.registry_secret_id||provider.capabilities.includes('private_oci_image')))));
   if(sandbox)form.append(node('p',t(provider?.capabilities.includes('pause_resume')?'ui.session_pause_help':provider?.capabilities.includes('automatic_standby')?'ui.session_provider_standby_help':'ui.session_retained_help'),'hint'));
   if(!engines.some(h=>`${h.id}@${h.version}`===draft.harness)){const h=engines.find(h=>h.id==='pi')??engines[0];draft.harness=h?`${h.id}@${h.version}`:'';}
-  const engine=select('direct-harness','ui.walk_engine',engines.map(h=>({value:`${h.id}@${h.version}`,label:`${h.name??h.id} · ${h.version}${h.image?' · OCI':''}`})),draft.harness,()=>{draft.harness=engine.value;renderSessionExample(root,connections,catalog,ingress,api);});
+  const engine=select('direct-harness','ui.walk_engine',engines.map(h=>({value:`${h.id}@${h.version}`,label:`${h.name??h.id} · ${h.version}${h.image?' · OCI':''}`})),draft.harness,()=>{draft.harness=engine.value;renderSessionExample(root,connections,catalog,api);});
   if(!engines.length)form.append(configLink('#harnesses'));
+  renderCredentialMode(form,draft,()=>update());
   draft.behavior??={};renderAgentBehavior(form,draft.behavior,()=>update());
   const tools=node('details');tools.append(node('summary',t('ui.qs_tools')));const enabled=ready(connections,'tool');draft.tools=draft.tools.filter(id=>enabled.some(c=>c.id===id));
   if(!enabled.length)tools.append(node('p',t('ui.simple_tools_optional'),'hint'),configLink('#tools'));
@@ -71,17 +73,17 @@ export async function renderSessionExample(root,connections,catalog,ingress,api)
  const later=node('details');later.append(node('summary',t('ui.walk_later_commands')),node('p',t('ui.walk_later_help'),'hint'));const next=node('pre');later.append(next);output.append(later);
  copy.onclick=async()=>{try{await navigator.clipboard.writeText(code.textContent);status.textContent=t('ui.snippet_copied');}catch{status.textContent=t('ui.copy_unavailable');}};
  download.onclick=()=>{const url=URL.createObjectURL(new Blob([code.textContent],{type:'text/plain;charset=utf-8'}));const a=node('a');a.href=url;a.download=draft.language==='python'?'hexagon-session.py':'hexagon-session.mts';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
- function update(){let access,accessValid=true;try{access=accessInput();}catch{accessValid=false;access={env:{},connections:{}};}const harness=catalog.harnesses.find(h=>`${h.id}@${h.version}`===draft.harness);const valid=accessValid&&prompt.value.trim()&&(session||(draft.sandbox&&draft.model&&harness&&(!draft.tools.length||harness.capabilities.includes('tools'))));download.disabled=copy.disabled=!valid;status.textContent=t(valid?'ui.simple_generated':'ui.qs_incomplete');
- const definition={...draft.behavior,harness:harness?{id:harness.id,version:harness.version}:undefined,sandbox_connection_id:draft.sandbox,model_connection_id:draft.model,tools:Object.fromEntries(draft.tools.map((id,i)=>[`tool_${i+1}`,id])),...access};
+ function update(){let access,accessValid=true;try{access=accessInput();}catch{accessValid=false;access={env:{},connections:{}};}const harness=catalog.harnesses.find(h=>`${h.id}@${h.version}`===draft.harness);const valid=!form.querySelector('[aria-invalid="true"]')&&accessValid&&prompt.value.trim()&&(session||(draft.sandbox&&draft.model&&harness&&(!draft.tools.length||harness.capabilities.includes('tools'))));download.disabled=copy.disabled=!valid;status.textContent=t(valid?'ui.simple_generated':'ui.qs_incomplete');
+ const definition={...draft.behavior,credential_mode:draft.credential_mode??'provider_native',harness:harness?{id:harness.id,version:harness.version}:undefined,sandbox_connection_id:draft.sandbox,model_connection_id:draft.model,tools:Object.fromEntries(draft.tools.map((id,i)=>[`tool_${i+1}`,id])),...access};
  code.textContent=valid?sessionCode({language:draft.language,base:location.origin,agentId:'',bindings:{},sessionId:session||undefined,sessionDefinition:definition,localDirectory:localWorkspace(),prompt:prompt.value}):'';
  const executable=draft.language==='python'?'.venv/bin/python hexagon-session.py':'npx tsx hexagon-session.mts';const install=draft.language==='python'?'python3 -m venv .venv\n.venv/bin/python -m pip install ./sdk/python':'npm --prefix sdk/typescript run build\nnpm install ./sdk/typescript';
  commands.textContent=install+(localWorkspace()?'':"\nexport HEXAGON_API_TOKEN='YOUR_APPLICATION_TOKEN'")+`\nexport HEXAGON_JOURNAL='hexagon-${session??draft.journal}.json'\n${executable}${session?' --new-turn':''}`;next.textContent=`${executable} --resume --stream\n${executable} --new-turn\n${executable} --close`;
  }
- const run=playgroundAction(form,{api,getInput:()=>({sessionId:session||undefined,definition:{...draft.behavior,harness:catalog.harnesses.find(h=>`${h.id}@${h.version}`===draft.harness),sandbox_connection_id:draft.sandbox,model_connection_id:draft.model,tools:Object.fromEntries(draft.tools.map((id,i)=>[`tool_${i+1}`,id])),...accessInput()},input:prompt.value}),isValid:()=>!download.disabled});
+ const run=playgroundAction(form,{api,getInput:()=>({sessionId:session||undefined,definition:{...draft.behavior,credential_mode:draft.credential_mode??'provider_native',harness:catalog.harnesses.find(h=>`${h.id}@${h.version}`===draft.harness),sandbox_connection_id:draft.sandbox,model_connection_id:draft.model,tools:Object.fromEntries(draft.tools.map((id,i)=>[`tool_${i+1}`,id])),...accessInput()},input:prompt.value}),isValid:()=>!download.disabled});
  update();
 }
 
-export function renderSettings(root){root.replaceChildren();for(const [route,key] of [['tokens','ui.tokens'],['network','ui.network_settings'],['secrets','ui.secrets'],['http','ui.protected_apis'],['agents','ui.agents'],['operations','ui.resource_operations']])root.append(link(key,`#${route}`,'settings-link'));}
+export function renderSettings(root){root.replaceChildren();for(const [route,key] of [['tokens','ui.tokens'],['network','ui.network_settings'],['secrets','ui.secrets'],['agents','ui.agents'],['operations','ui.resource_operations']])root.append(link(key,`#${route}`,'settings-link'));}
 export async function renderSessionDetail(target,id,{api,showRun,isCurrent}){
  // Assemble all turns off-screen so polling never blanks an existing conversation.
  const root=node('div');

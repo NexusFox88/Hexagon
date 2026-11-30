@@ -2,6 +2,8 @@
 
 Hexagon currently exposes npm scripts and a local management launcher. There is no standalone `hexagon deploy` command. Run source commands from the repository root after `npm ci`. The source of truth is [package.json](../../../../package.json) and [tooling/local.ts](../../../../tooling/local.ts).
 
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
+
 ## Invocation and environment
 
 ```sh
@@ -17,7 +19,7 @@ npm run local -- doctor
 | `DATABASE_URL` | Database used by doctor, migrations, backup and restore; default `postgres://hexagon@127.0.0.1:55432/hexagon` |
 | `PORT` | Local management health target; default `8787` on `127.0.0.1` |
 | `CLOUDFLARED_BINARY` | Executable checked by doctor; default `cloudflared` |
-| Proxy and credential-ingress environment | Applied with saved deployment settings when starting the managed service; explicit environment can override saved settings |
+| Outbound proxy environment | Applied with saved deployment settings when starting the managed service; explicit environment can override saved settings |
 
 Use the same data directory, database and port across commands for one installation. The default database URL does not create PostgreSQL or its database. `TEST_DATABASE_URL` belongs to test scripts; it does not select the launcher's database. More deployment settings are covered in [networking](../operate/networking.md).
 
@@ -33,7 +35,7 @@ Every launcher invocation first creates the data directory if absent, including 
 | `stop` | Checks health and process identity, sends SIGTERM, waits up to approximately 30 seconds | Active Runs/busy execution, unverified identity or still-running shutdown cause failure. No forced kill. It does not destroy cloud resources. |
 | `restart` | Executes stop and then start | Stop failure prevents start; not a zero-downtime restart. |
 
-Successful start output includes `state`, Console URL, the owner credential file/field location and credential-access status; it does not print the owner token. Source `npm run dev` starts the control plane in the foreground and is not the managed launcher or a file watcher. Use `npm run db:migrate` before that direct path. Do not run foreground and managed instances against the same dataset accidentally.
+Successful start output includes `state`, Console URL, the owner credential file/field location and service status; it does not print the owner token. Source `npm run dev` starts the control plane in the foreground and is not the managed launcher or a file watcher. Use `npm run db:migrate` before that direct path. Do not run foreground and managed instances against the same dataset accidentally.
 
 Caught launcher failures print a message to stderr and set exit code 1. Normal commands exit zero unless their check sets a failure code. npm also prints its own script wrapper, so the entire `npm run` stdout should not be assumed to be a single JSON document. Do not classify readiness or cleanup using exit code alone.
 
@@ -43,18 +45,13 @@ Caught launcher failures print a message to stderr and set exit code 1. Normal c
 npm run local -- configure /absolute/path/deployment.json
 ```
 
-The file contains the deployment config object, not an API envelope. For a development instance intentionally using no credential ingress:
+The file contains the deployment config object, not an API envelope:
 
 ```json
-{
-  "no_proxy": ["localhost", "127.0.0.1"],
-  "ingress": {"mode": "disabled"}
-}
+{"no_proxy": ["localhost", "127.0.0.1"]}
 ```
 
-This replaces the saved config after schema validation and revision checking; it is not a partial merge. Fields omitted from the file take schema defaults. Allowed ingress modes are `cloudflare`, `disabled` and `external` (with an HTTPS origin in `url`). `outbound_proxy` is optional; `no_proxy` defaults to an empty array. See [settings.ts](../../../../modules/deployment/settings.ts) for exact URL/schema constraints.
-
-The result contains the revision and `restart_required: true`; the command does not restart the service. An explicitly supplied process environment may still override the saved file. Disabled ingress prevents protected cloud execution from reaching the control-plane credential service; it is not a substitute for configuring a working cloud connection. Use [networking](../operate/networking.md) for external ingress and proxy setup.
+This replaces saved settings after schema validation and revision checking. Only optional `outbound_proxy` and `no_proxy` are supported; ingress settings are removed. The result reports the revision and restart requirement, without restarting automatically. Process proxy environment can override saved settings. See [networking](../operate/networking.md).
 
 ## Export diagnostics
 
@@ -70,7 +67,7 @@ The destination must not exist and its parent directory must exist. The command 
 npm run local -- backup /absolute/path/new-private-backup
 ```
 
-Stop the service and close all Sessions first. Select the matching source database and data directory explicitly. The destination must be new; its parent must exist. Backup checks local identity and encryption compatibility, dumps the selected database schema with `pg_dump`, and includes `master.key`, `owner.json`, optional deployment settings, a database dump and integrity manifest. Output reports directory, schema, files and `state: verified`. The bundle contains secrets and must remain private. A failed attempt can leave a partial destination; do not reuse it as a verified backup.
+Close all Sessions, confirm their cleanup, then stop the service. Select the matching source database and data directory explicitly. The destination must be new; its parent must exist. Backup checks local identity and encryption compatibility, dumps the selected database schema with `pg_dump`, and includes `master.key`, `owner.json`, optional deployment settings, a database dump and integrity manifest. Output reports directory, schema, files and `state: verified`. The bundle contains secrets and must remain private. A failed attempt can leave a partial destination; do not reuse it as a verified backup.
 
 ```sh
 DATABASE_URL='postgres://hexagon@127.0.0.1:5432/hexagon_restore' \
@@ -81,6 +78,21 @@ npm run local -- restore /absolute/path/private-backup
 The destination database must already exist and contain no user tables/views/sequences. The data directory must be absent or empty apart from the launcher's lock. Restore verifies the manifest/hashes, uses `pg_restore`, validates the restored identity, and returns `requires_start: true` and the restored schema. It does not start the service or recreate cloud resources. Configure the restored schema's search path when it is not the default. Backup/restore require PostgreSQL client tools and suitable privileges.
 
 Do not blindly retry a failed restore: database or staging changes may remain. Inspect the failure and use the recovery procedure in [backup and restore](../operate/backup-restore.md). Errors such as `backup_close_sessions_first`, `backup_identity_mismatch`, `restore_database_not_empty` and `restore_integrity_failed` identify distinct corrective actions; never bypass them by deleting the source identity.
+
+## Failure, timeout and partial progress
+
+| Observation | What may already have happened | Next action |
+| --- | --- | --- |
+| `start` reaches its health deadline | Migrations applied, detached child launched, PID/log written | Inspect authenticated status, recorded process identity and private log before another start; the deadline does not kill the child |
+| `stop` reports graceful shutdown pending | SIGTERM sent; worker and listeners may still be draining | Recheck the same process and health; do not infer it stopped or replace it with another instance |
+| `configure` rejects the schema | Existing deployment file remains unchanged | Correct the complete JSON and rerun; no service restart occurred |
+| `diagnostics` reports destination exists | Existing report remains unchanged | Select a new destination; do not assume a new report was produced |
+| `backup_postgres_timeout` | A partial dump/bundle or restore staging directory can remain | Identify whether backup or restore was running, inspect the target, and retain the original source bundle |
+| Restore fails after PostgreSQL work | The database can be restored even though identity validation or file promotion failed | Inspect database and staging together; do not rerun against that now-nonempty target |
+
+The PostgreSQL subprocess helper has a 120-second deadline, sends SIGTERM, then may send SIGKILL after five more seconds. This applies to its `pg_dump`/`pg_restore` child, **not** to the local launcher's control-plane stop command, which does not force-kill. The restore subprocess uses a single PostgreSQL transaction; subsequent identity checks and moving private files are separate steps, so the whole restore procedure is not one atomic operation.
+
+The backup result `state: verified` means the backup routine completed its source-identity checks and wrote a dump plus hashes. It does not mean that bundle has been restored in a rehearsal. Similarly, `requires_start: true` after restore means service startup and readiness still need verification. Use the [backup/restore runbook](../operate/backup-restore.md) for the full procedure.
 
 ## Source development and verification scripts
 
@@ -104,6 +116,8 @@ A distribution produced by build:local has a different generated package manifes
 
 ## Verification scope
 
-The command inventory was checked using `npm run` (exit 0), which lists scripts without executing them. Operational semantics above were reviewed against the launcher, settings, backup, diagnostics and build implementations. This documentation check did not start/stop a service, apply migrations, restore a database or run cloud acceptance. Historical operational evidence has its own scope and date.
+The command inventory was checked using `npm run` (exit 0), which lists scripts without executing them. A subsequent [isolated launcher check](../../../../testing/evidence/2026-11-20-cli-reference-review.json) executed seven cases in a temporary data directory: stopped status, valid configuration, unreachable-service diagnostics, diagnostics overwrite refusal, unknown command, missing configure input and invalid configuration. It confirmed exit codes, preserved existing files, private file modes and lock release; temporary files were removed afterward.
+
+Those checks did not use a database or start/stop a service. Migration, backup/restore, live readiness and cloud acceptance were not executed by this check. Their semantics above were reviewed against the launcher, settings, backup, diagnostics and build implementations; historical operational evidence retains its own scope and date.
 
 Next: [installation](../start/install.md), [local workspace](../operate/local-workspace.md), [testing](../contribute/testing.md).

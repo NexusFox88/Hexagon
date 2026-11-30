@@ -14,3 +14,9 @@ Actual verification:
 - Documentation changes are excluded resource/maintenance files, plus the new CI gate; no rendered MDX, navigation or style changed. Per PUBLISHING.md, a Mintlify rebuild is not required for excluded files.
 
 Earlier attempts: an unrestricted local Vitest path filter also selected a nested GTM checkout and failed there; the intended local test passed when excluding GTM. The clean publishing checkout initially lacked dependencies; reusing installed dependencies allowed its exact source-language test to pass. Mint instructions was unsupported by the installed CLI, and the latest CLI fetch was blocked by sandbox networking; the canonical publishing instructions establish that this resource-only cleanup needs no site rebuild. No fresh browser, model or cloud Sandbox acceptance is claimed.
+
+Publication follow-up:
+- Product cleanup pushed to main: fbb4df2ea3e969eb82994cff0fe8295d3bdb0b89.
+- Product public identity workflow passed: https://github.com/NexusFox88/Hexagon/actions/runs/44896404462.
+- The live documentation acceptance resource was fetched via GitHub API and checked: forbidden identity absent.
+- Existing full product Verify workflow failed at npm ci with `npm error Invalid Version:`; subsequent verification/build steps were skipped. https://github.com/NexusFox88/Hexagon/actions/runs/44896404415. No package manifests or lockfiles were changed by this cleanup. Full CI is not claimed as passing.

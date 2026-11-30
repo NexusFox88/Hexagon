@@ -2,6 +2,8 @@
 
 使用 E2B 运行云端 Harness，并通过 Hexagon 管理任务、私有预览和资源生命周期。本页针对当前 E2B 连接器；凭据必须属于允许创建和删除目标 Sandbox 的账户，OCI 路线还需要 Template 构建和删除权限。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../../changelog.md#文档快照2026-年-11-月-20-日)。
+
 ## 模板与连接
 
 准备 E2B API key 和一个实际可用的模板标识。控制平面连接 schema 只有 `template`，默认值为 `base`；不要给 config 添加 CPU、内存等未定义字段。内置 Harness 使用该模板，资源规格由模板决定。
@@ -88,3 +90,15 @@ E2B SDK 使用自己的 dispatcher；当前连接器显式选择环境代理，`
 依据：[E2B 连接器](../../../../../integrations/sandboxes/e2b.ts)、[Harness 镜像契约](../../../../harness-images.md)。下一步：[首次任务](../../start/first-session.md)、[空闲与唤醒](../../build/idle-and-wake.md)、[清理对账](../../operate/reconciliation.md)。
 
 后续证据：[E2B OCI 专项](../../../../../testing/evidence/2026-11-19-e2b-oci-preparation.md)记录了 OpenCode 的 Python/Chat 与 TypeScript/Messages 独立旅程、文件字节恢复及模板清理。该范围不覆盖所有 SDK/协议组合；历史失败仍保留。见[组合证据阅读指南](../verified-combinations.md)。
+
+## 区分三种模板与资源身份
+
+| 身份 | 如何选择 | 清理责任 |
+| --- | --- | --- |
+| 用户配置的模板 | 内置 Harness 使用连接的 `config.template` | 共享输入；关闭 Session 不删除该模板。 |
+| Session 所属的准备模板 | 已注册公有 OCI Harness 及其镜像准备操作 | 确认 template/build 回执，计算资源清理后删除所属模板。 |
+| 实际 Sandbox | 某次计算资源创建操作 | 单独确认删除；模板 ready 不代表计算资源已创建或已清理。 |
+
+schema 默认的 `base` 是名称，不是已验证的内存规格。[Serverless 记录](../../../../../testing/evidence/2026-11-19-harness-serverless-ui.md)保留了 E2B/OpenCode 使用 1 GiB base 模板失败，以及随后选择已配置 2 GiB 模板的过程。OCI 路径的连接器构建请求明确使用 2 CPU、4096 MiB，但不会改变内置 Harness 所用连接模板的资源。
+
+域名限制可参考[公共 API 网络记录](../../../../../testing/evidence/2026-11-15-network-api-journey.md)，它在真实 E2B 资源中比较允许与拒绝请求，但使用确定性探针 Harness 和 TypeScript，不是模型驱动的双 SDK 任务。内置 Web 执行与浏览器访问见 [Web 旅程](../../../../../testing/evidence/2026-11-15-web-preview-journey.md)及[独立 Python 旅程](../../../../../testing/evidence/2026-11-15-python-web-journey.md)，需保留日期与组合范围，不能把新版本或新模板标成已通过这些历史执行。

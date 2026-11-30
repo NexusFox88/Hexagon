@@ -56,7 +56,7 @@ for locale, field in [('zh-CN', 'zh_CN'), ('en', 'en')]:
         if state == 'pending':
             continue
         route = item['target']
-        page = ROOT / 'README.md' if item['id'] == 'E02' else DOCS / locale / ('index.md' if route == '/' else route.lstrip('/') + '.md')
+        page = ROOT / ('README.zh-CN.md' if locale == 'zh-CN' else 'README.md') if item['id'] == 'E02' else DOCS / locale / ('index.md' if route == '/' else route.lstrip('/') + '.md')
         if not page.is_file():
             errors.append(f'{item["id"]}/{locale}: coverage claims a missing page')
         elif page.resolve() not in visited:

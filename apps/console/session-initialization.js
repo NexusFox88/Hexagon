@@ -1,3 +1,4 @@
+import {renderExecutionAssessment} from './execution-assessment.js';
 import {renderReuseActions} from './session-reuse.js';
 import {t,formatDate} from './i18n.js';
 const node=(tag,text,css)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(css)e.className=css;return e;};
@@ -10,7 +11,7 @@ export function renderInitialization(root,snapshot){
  renderReuseActions(section,snapshot);
  const rows=(target,values)=>{const dl=node('dl',undefined,'initialization-properties');for(const [key,value]of values){dl.append(node('dt',t(key)),node('dd',value??'—'));}target.append(dl);};
  rows(section,[['ui.init_created',formatDate(snapshot.created_at)],['ui.init_source',snapshot.source.kind==='agent'?`${snapshot.source.agent_id} · ${t('ui.init_revision',{revision:snapshot.source.agent_revision})}`:t('ui.init_direct')],['ui.init_harness',`${def.harness.id} · ${def.harness.version}`]]);
- for(const [key,value] of [['ui.behavior_identity',def.identity],['ui.behavior_instructions',def.instructions],['ui.behavior_context',def.context]])if(value){const group=node('section',undefined,'initialization-group');group.append(node('h3',t(key)),node('pre',typeof value==='string'?value:JSON.stringify(value,null,2),'initialization-json'));section.append(group);}
+ for(const [key,value] of [['ui.output_schema',def.output_schema],['ui.behavior_identity',def.identity],['ui.behavior_instructions',def.instructions],['ui.behavior_context',def.context]])if(value){const group=node('section',undefined,'initialization-group');group.append(node('h3',t(key)),node('pre',typeof value==='string'?value:JSON.stringify(value,null,2),'initialization-json'));section.append(group);}
  if(def.harness_image)rows(section,[['ui.init_image',def.harness_image.reference],['ui.init_digest',def.harness_image.digest]]);
  for(const [kind,key]of [['sandbox','ui.init_sandbox'],['model','ui.init_model'],['tool','ui.init_tools'],['http','ui.init_protected']]){
   const group=node('section',undefined,'initialization-group');group.append(node('h3',t(key)));const connections=(def.connections??[]).filter(c=>c.kind===kind);
@@ -21,6 +22,7 @@ export function renderInitialization(root,snapshot){
    const config=node('details');config.append(node('summary',t('ui.init_connection_config')),node('pre',JSON.stringify(c.config,null,2),'initialization-json'));item.append(config);group.append(item);
   }section.append(group);
  }
+ if(def.combination){const group=node('section',undefined,'initialization-group');group.append(node('h3',t('ui.execution_contract')),node('p',t('ui.execution_contract_help'),'hint'));renderExecutionAssessment(group,def.combination);section.append(group);}
  const runtime=node('section',undefined,'initialization-group');runtime.append(node('h3',t('ui.init_execution')));rows(runtime,[['ui.init_resources',JSON.stringify(def.resources)],['ui.init_network',JSON.stringify(def.network)],['ui.init_environment',snapshot.environment.names.length?snapshot.environment.names.join(', '):t('ui.init_none')],['ui.init_boundary',def.credential_boundary??'—']]);runtime.append(node('p',t('ui.init_redacted'),'hint'));section.append(runtime);
  const layout=node('div',undefined,'initialization-workspace');
  const toggle=node('button',t('ui.init_show_json'),'initialization-json-toggle');toggle.type='button';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls','initialization-json-sidebar');

@@ -1,6 +1,7 @@
 import { APIError, ExecError, SpriteCommand, SpritesClient, type Sprite } from '@fly/sprites';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import type { SandboxConnector, SandboxRequest } from '../../modules/sandboxes/connector.js';
 import type { ConnectionAdapter } from '../../modules/connections/connections.js';
 import { openSpritesTunnel } from './sprites-transport.js';
@@ -22,6 +23,14 @@ export class SpritesConnector implements SandboxConnector {
     return { id: sprite.name, state: sprite.status ?? 'unknown', memory_mb: sprite.config?.ramMB };
   }
   async validate() { await this.api.listSprites({ maxResults: 1 }); return { operations: ['list_sprites'], expiry_enforcement: 'control_plane' }; }
+  async keepAwakeForRun(id:string,runId:string,timeoutSeconds:number) {
+    if(!/^[a-z0-9-]{1,128}$/.test(runId)||!Number.isInteger(timeoutSeconds)||timeoutSeconds<1||timeoutSeconds>3600)throw new Error('invalid_run_keepalive');
+    const source=(await readFile(new URL('./blaxel-run-keepalive.py',import.meta.url))).toString('base64');
+    // Detached exec activity prevents provider standby. The guest guard emits
+    // no user data, exits at Run completion and never contacts the control plane.
+    // A guest file lock fences duplicate guards after an uncertain launch.
+    await this.execute(id,`python3 -c 'import base64;exec(base64.b64decode("${source}"))' /tmp/hexagon-runtime/runs/${runId}/state.json ${timeoutSeconds} --pulse`,{background:true,timeout_seconds:timeoutSeconds});
+  }
   async create(request: SandboxRequest) {
     if (request.network.mode !== 'unrestricted') throw new Error('sprites_network_allowlist_unsupported');
     return this.resource(await this.api.createSprite(`hexagon-${request.operation_id}`, {
@@ -54,7 +63,9 @@ export class SpritesConnector implements SandboxConnector {
     const process = new SpriteCommand(sprite, 'bash', ['-lc', 'printf "%s\\n" "$1"; exec bash -lc "$2"', 'hexagon', marker, command], { maxRunAfterDisconnect: `${seconds}s` });
     let timer: ReturnType<typeof setTimeout> | undefined;
     const accepted = new Promise<void>((resolve, reject) => {
-      timer = setTimeout(() => reject(new Error('sprites_background_start_unknown')), 15000);
+      // Cold wake can outlast the ordinary request timeout. Wait for the
+      // acknowledgement without replaying a possibly accepted command.
+      timer = setTimeout(() => reject(new Error('sprites_background_start_unknown')), 60000);
       let output = '';
       process.stdout.on('data', chunk => { output = (output + chunk.toString()).slice(-1024); if (output.includes(marker)) resolve(); });
       process.on('error', reject);

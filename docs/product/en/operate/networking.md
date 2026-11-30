@@ -1,51 +1,23 @@
-# Configure ingress, proxies, and protected credential access
+# Network direction and outbound connectivity
 
-Hexagon has three inbound traffic roles. Route each deliberately rather than pointing one development tunnel at all services.
+The control plane initiates cloud resource operations and Runtime requests. The Sandbox harness connects directly to the configured model endpoint. Hexagon has no credential ingress, model forwarding listener, automatic public tunnel or Sandbox callback requirement.
 
-| Ingress | Local default | Caller and purpose |
-| --- | --- | --- |
-| API / Console | 127.0.0.1:8787 | SDK/Console task and configuration access |
-| Private preview | 127.0.0.1:8788 | Browser access to authorized Sandbox HTTP apps |
-| Credential listener | 127.0.0.1:8789 | Bounded model/protected HTTP access from Sandboxes |
+## Model credential delivery
 
-These are defaults, not recommendations to expose them publicly. Corresponding HOST/PORT settings change listeners; reverse proxies should route only the intended role.
+Select `credential_mode: "provider_native"` to require a provider egress implementation that injects the key outside the guest. Unsupported adapters fail preflight. Select `"sandbox"` explicitly to permit the model key in the harness process. Neither mode changes the upstream model endpoint to a Hexagon URL. There is no automatic downgrade.
 
-## Development ingress
+## Control-plane outbound proxy
 
-The managed launcher defaults to a Cloudflare development channel and needs cloudflared. It forwards the credential listener, not management. Console Network & ingress displays its status; management remains independently available when the tunnel fails.
-
-The tunnel carries delegated tokens and request/response content through its service. Fixed/production networks should use a stable HTTPS origin. Example external configuration:
+Console Settings → Network accepts optional `outbound_proxy` and `no_proxy`. Explicit HTTP_PROXY/HTTPS_PROXY/NO_PROXY environment settings take precedence. Loopback bypasses the proxy. This only configures control-plane networking, not cloud guest networking.
 
 ```json
-{"no_proxy":[],"ingress":{"mode":"external","url":"https://credentials.example.com"}}
+{"no_proxy":["api.instabox.sh"]}
 ```
 
-Save through local configure and restart without active work. Replace the placeholder with an actual reachable origin routed to the credential listener.
+Save with revision checking and restart the local service. Legacy saved ingress fields are ignored on read and removed on the next save. No cloudflared installation or public HTTPS credential origin is required.
 
-Stopping a temporary channel is a runtime action; future work can restore the saved mode. Save disabled mode to keep ingress disabled. Do not rotate an origin currently used by active invocations.
+## Tools, previews and authorization
 
-## Hosted and preview routing
+Ordinary Tools execute within Runtime and contact their external services directly. Explicit control-plane Tool bindings use ToolBroker: it pulls requests and delivers results after authorization/approval. That exception requires the control plane online, but no inbound Sandbox connection. Private previews continue to use control-plane initiated provider transports and a browser-facing authorized preview listener. OAuth redirects are browser/account authorization traffic, not Sandbox callbacks.
 
-Hosted requires stable HTTPS credential ingress and rejects temporary tunnels. Verify reachability from a real Sandbox: a loopback health request from the control plane is insufficient.
-
-Management remains authenticated. Previews require a dedicated wildcard domain/TLS and grant-specific subdomains, separate from Console origin. See [preview limits](../build/private-preview.md). OAuth callbacks belong to management authorization routing; a credential tunnel is not an OAuth callback tunnel.
-
-## Outbound proxies and policy
-
-Saved outbound_proxy settings and explicit process environment govern their respective paths. Environment wins; bypass entries merge with loopback. Protected upstreams have additional destination enforcement: direct paths check public DNS and reject redirects; trusted proxy mode requires exact approved hosts.
-
-`HEXAGON_ACCESS_EGRESS_PROXY_URL` and `HEXAGON_ACCESS_EGRESS_HOSTS` configure protected upstream proxying. Hosts are exact names, not wildcards. Successful npm traffic does not prove model/Tool egress works.
-
-Sandbox allowlists must include the credential origin hostname. Sandbox policy and control-plane Tool egress are different boundaries; see [network policy](../build/sandbox-policy.md).
-
-## Diagnose in order
-
-1. Confirm control-plane health and intended workspace.
-2. Check credential origin identity, TLS, and routing.
-3. Test actual Sandbox access, including allowlist restrictions.
-4. Check model protocol, fixed upstream, credentials, and outbound proxy.
-5. For previews, check process/port, grant, origin, and expiry.
-
-Record execution stage, sanitized codes, and required identifiers; avoid complete headers, tokens, and upstream bodies. Do not repair ingress by exposing management or injecting original model keys into the Sandbox.
-
-Acceptance needs a real cloud call, isolated preview authorization, rejected unauthorized access, and working ingress after restart. Sources: [entry](../../../../apps/control-plane/main.ts), [settings](../../../../modules/deployment/settings.ts), [credential boundary](../../../secret-management.md). Next: [local workspace](local-workspace.md).
+Sandbox allowlists must allow the actual model host. A successful control-plane connection check does not prove guest egress; verify with a real task. See [Sandbox policy](../build/sandbox-policy.md), [private previews](../build/private-preview.md), and repository [credential delivery](../../../secret-management.md).

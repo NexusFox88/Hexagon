@@ -2,6 +2,8 @@
 
 These six management routes require owner authentication and tenant scoping. OAuth consent is separate from per-operation approval. An authorization flow is not a Run, and cancelling it does not revoke an existing provider account or undo an external operation. Examples use an owner token and an API origin without `/v1`.
 
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
+
 ## Application catalog
 
 `GET /v1/applications` returns **200**, `{applications,oauth_clients}`. Application entries contain id/name/category, credential_url, oauth support boolean, credential_fields, verification_may_charge, evidence and operations. Operation entries include name, description, write, input_schema and required_scopes. Evidence records describe their stated implementation/testing scope, not live readiness of your account.

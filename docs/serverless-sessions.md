@@ -22,10 +22,11 @@ Daytona is excluded. This is an implementation strategy table, **not a claim tha
 
 ## Boundaries
 
+- Control-plane-managed idle pause requires an online control plane. While disconnected, only provider-native standby and expiry govern compute. Reconnect while the workspace is still available to import remote results; no indefinite offline retention is promised.
 - `resources.idle_timeout_seconds` defaults to 60 and has a minimum of 15. The current control plane polls eligibility every five seconds. Native automatic standby timing remains provider-controlled.
 - Provider-managed standby may occur before Hexagon’s idle timer. Each new, not-yet-invoked task prepares the Runtime with the same workspace; persisted active invocations are never restarted by this path.
 - Runtime/Harness/conversation files and the managed working directory persist across a planned idle transition. Temporary files elsewhere, open network connections and arbitrary process memory are not portable guarantees.
-- Provider credentials remain in the control plane. Scoped invocation grants are issued for the next Run; original model/tool keys are not added to snapshots.
+- Sandbox management credentials remain in the control plane. Explicit guest-delivered model/Tool credentials can remain in guest memory, files and provider snapshots; storage encryption is not isolation from guest code. Revoke delivered credentials upstream when necessary.
 - Resume does not repeat an uncertain cloud create or an external tool action. Ambiguous snapshot/restore operations remain observable for reconciliation.
 - A sleeping Session may still incur provider storage charges. Provider retention, account limits and billing constraints continue to apply. Boat trial accounts require a bounded TTL, which is refreshed on resume.
 - Existing Session definitions retain their pinned capabilities. New capabilities apply to newly created Sessions; existing workspaces are not silently reconfigured.
@@ -44,4 +45,6 @@ To exercise provider standby before the control-plane idle deadline, use `npm ru
 
 ## Harness-specific recovery coverage
 
-Provider lifecycle capability is separate from executable Harness compatibility. Codex/Hermes/OpenClaw and OCI OpenCode currently require a connector with `oci_image` (Modal or Fly Machines). Built-in OpenCode can run on all eleven providers. Never infer a Harness recovery pass from Pi evidence or from a successful single-turn invocation. The per-SDK status ledger is [the Harness serverless matrix](../testing/evidence/2026-11-19-harness-serverless-matrix.json); [acceptance notes](../testing/evidence/2026-11-19-harness-serverless-ui.md) record failed attempts and checks.
+Provider lifecycle capability is separate from executable Harness compatibility. Codex/Hermes/OpenClaw and OCI OpenCode currently require a connector with `oci_image` (E2B, Modal or Fly Machines). Built-in OpenCode is offered for all eleven providers; each provider still requires its own successful execution and recovery evidence. Never infer a Harness recovery pass from Pi evidence or from a successful single-turn invocation. Current disconnected execution and recovery evidence is the [autonomous matrix](../testing/expanded-autonomous-results.json). The earlier [Harness serverless matrix](../testing/evidence/2026-11-19-harness-serverless-matrix.json) remains historical evidence only.
+
+E2B pause recovery inspects the original resource and uses the provider's idempotent pause only if it is still running. Failed inspection remains uncertain. This is provider-specific convergence, not a general retry of unknown resource creation or a replacement Sandbox.

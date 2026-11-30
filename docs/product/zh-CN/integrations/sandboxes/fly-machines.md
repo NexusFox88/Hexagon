@@ -2,6 +2,8 @@
 
 Fly Machines 与 Fly Sprites 是两个独立 Provider。这里使用 `fly-machines`：每个 Session 创建专属 App、私有网络和 Machine。平台记录的持久资源 ID 是 App ID，因此 Machine 创建响应丢失时，已创建的 App 仍需保留并对账。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../../changelog.md#文档快照2026-年-11-月-20-日)。
+
 ## 配置与权限
 
 准备能够访问目标 organization、创建和删除 App/Machine、使用私有代理的 Token。仅有某个无关 App 的权限不够。控制平面主机还需要 PATH 中的 `fly` 命令和可用的私有网络传输；列表验证不能证明这条通道可用。
@@ -73,9 +75,21 @@ await client.updateConnection(connection.id, { enabled: true });
 
 空闲采用 suspend，下一轮 submit 自动 start。Fly 可能在没有可用内存快照时冷启动，因此文档依赖边界是文件系统，而非进程内存。Runtime、对话和预览服务分别检查，不能承诺任意后台进程延续。
 
-恢复锁定精确 Machine 并使用 lease 防止旧请求竞争。当前实现只接受已 started 或 suspended 的原 Machine；不会把 stopped、替换 Machine 或多 Machine 状态当正常恢复。empty / ambiguous 表示 App 存在但资源结构异常，需要调查。
+恢复选择专属 App 中当前唯一的 Machine，获取该 Machine 的 lease 后重新读取状态，以防止旧请求竞争。它接受 started 或 suspended，拒绝 stopped 或多 Machine 状态，也不会创建替代计算资源。但这一步本身不会与另行持久保存的原始 Machine ID 比较；执行命令时还会检查 Machine 的 operation metadata 与 App operation 是否一致。empty / ambiguous 表示 App 存在但资源结构异常，需要调查。不要手工替换其中的 Machine。
 
 按[空闲与唤醒](../../build/idle-and-wake.md)验证两轮文件与对话，记录精确镜像和模型协议。不要手工替换 Machine 来掩盖恢复失败。
+
+## 分开判断资源观察结果
+
+| 观察结果 | 能证明什么 | 下一步 |
+| --- | --- | --- |
+| App 存在，Machine 列表为空 | 仍有部分创建的资源归平台管理 | 保留 App ID，对账或关闭该 Session |
+| 唯一 Machine 为 suspended | 计算已暂停，尚未删除 | 向同一 Session 提交任务，唤醒后验证文件与 Runtime |
+| 唯一 Machine 为 stopped | 不属于当前接受的恢复状态 | 调查原资源，不用替换 Machine 掩盖失败 |
+| App 查询成功后，Machine 列表返回 404 | 子资源查询失败，不能证明 App 不存在 | 保留不确定状态，再检查 App |
+| close 后专属 App 查询明确返回 404 | 平台拥有的资源组不存在 | 再核对平台清理完成状态与保留产物 |
+
+[11 月 18 日 MiniMax 矩阵](../../../../../testing/evidence/2026-11-18-minimax-matrix.md)记录了 Fly Machines 上的公开 OCI 任务，包括固定 digest 的 OpenCode 组合。验证范围是双 SDK 的原生对话继续、远程 Tool、环境、产物与清理，不代表每个单元都重新执行了 Web/预览或空闲旅程。使用精确组合记录中的镜像、协议和模型条目，不能仅凭镜像名称推断兼容。
 
 ## 清理与对账
 
@@ -87,4 +101,4 @@ close 关闭本地代理并删除 Session 专属 App，然后确认 App 不存�
 
 本页核对了连接器与私有代理实现，没有新执行云任务。历史范围见[执行矩阵](../../../../../testing/execution-matrix.md)及[serverless 矩阵](../../../../../testing/evidence/2026-11-19-harness-serverless-matrix.json)。
 
-依据：[连接器](../../../../../integrations/sandboxes/fly-machines.ts)、[私有代理](../../../../../integrations/sandboxes/fly-machines-proxy.ts)。下一步：[Sandbox 总览](../sandboxes.md)、[OCI Harness](../harnesses/oci.md)。
+依据：[镜像生命周期](../../../../harness-images.md)、[连接器](../../../../../integrations/sandboxes/fly-machines.ts)、[私有代理](../../../../../integrations/sandboxes/fly-machines-proxy.ts)。下一步：[OCI Harness](../harnesses/oci.md)、[空闲与唤醒](../../build/idle-and-wake.md)、[清理对账](../../operate/reconciliation.md)。

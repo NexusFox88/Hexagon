@@ -1,8 +1,39 @@
 # Changes and upgrade notes
 
-This page records dated, user-visible changes in the current source workspace. It is not a list of published releases. [release-policy.json](../../../release-policy.json) currently identifies developer-preview preparation and does not approve publication; repository/package ownership and release reviews are still pending. Python and TypeScript package manifests currently say `0.1.0`; that number alone does not distinguish every development snapshot or establish registry publication.
+This page records dated, user-visible changes in the current source workspace. It is not a list of published releases. [release-policy.json](../../../release-policy.json) tracks distribution and package publication separately from the open-source repository; ownership confirmation and release reviews are still pending. Python and TypeScript package manifests currently say `0.1.0`; that number alone does not distinguish every development snapshot or establish registry publication.
 
 Record the exact source/distribution fingerprint, lockfile, SDK artifacts and database migration inventory for your installation. A locally built distribution has release.json metadata. Follow [upgrade and migration](operate/upgrades.md) before changing an installation. Dates below identify evidence checkpoints, not a promise that a new version is available from a public download channel.
+
+## Sandbox-local execution and onboarding — November 30, 2026
+
+Ordinary model and Tool calls execute inside the Sandbox without a reverse connection to the control plane. Sessions retain pinned initialization and recoverable results; task-boundary pause/wake follows each adapter's capabilities. Configuration preflight and connection verification now explicitly distinguish their scope from real cloud execution. Console exposes this distinction alongside exact-configuration evidence.
+
+The clean-installation journey covers GUI setup, installed Python/TypeScript SDKs, E2B/Pi/MiniMax Chat Completions/Exa, actual control-plane shutdown, offline execution, file/conversation recovery and confirmed cleanup. Normal local shutdown now closes SSE and drains owned work without cancelling remote Runs. See the [journey report](../../../testing/evidence/2026-11-30-release-readiness-journey.md) and [expanded matrix](../../../testing/evidence/2026-11-29-expanded-autonomous-matrix.md) for their precise scopes and unresolved cases.
+
+The repository describes Hexagon as an open-source, self-hosted Agent control plane. Distribution and package publication remain separately reviewed; availability of source is not a universal compatibility or security certification.
+
+
+## Documentation snapshot — November 20, 2026
+
+These pages describe the current development workspace based on Git revision `38b53720393795ddf7ef251e05fb9249cda46cd5`, including uncommitted changes. The [source snapshot](../../../testing/evidence/2026-11-20-docs-source-snapshot.json) records the product-source file hashes used for this documentation baseline. The Git revision alone does not reproduce those local changes. This is not a stable release or a claim that every documented combination passed cloud acceptance.
+
+Use each page's prerequisites, capability restrictions and dated evidence to decide whether it applies to your deployment. SDK package version `0.1.0` is insufficient to identify this snapshot. For compiled deployments, retain your own distribution fingerprint and compare the [verified upgrade pair](operate/upgrades.md#verified-local-build-pair-november-20); that pair has its own exact scope.
+
+
+## Identify the snapshot you are adopting
+
+Match a change to the source or distribution you actually install. The two SDK package versions can remain `0.1.0` across different source changes; upgrading by that number alone cannot establish which changes you have. A local distribution's `release.json` contains `format`, `sha256` and `built_at`, produced by the [local builder](../../../tooling/build-local.ts). Its fingerprint identifies the built contents; it is not a signed publication, Git revision or compatibility guarantee. Keep the source revision and any local modifications with that record, and retain the matching lockfile and SDK artifacts.
+
+For example, the direct-Session change below is backed by [migration 016](../../../modules/storage/016-direct-sessions.sql), which drops the `NOT NULL` constraints on `sessions.agent_id` and `sessions.agent_revision`. A newer SDK installed against an older control plane does not apply that database migration. Use the upgrade procedure to align the deployment, then verify the behavior through the API.
+
+## Documentation revisions — 2026-11-20
+
+The [first-Session tutorial](start/first-session.md) and [project tutorial](start/project-task.md) now link independent Python and TypeScript execution records. Both used Vercel Sandbox, built-in Pi 1.5.2 and the configured Messages-compatible DeepSeek-V4-Flash endpoint. These are documentation-example verification checkpoints, not a new product release or expanded support for other combinations.
+
+- [First-Session record](../../../testing/evidence/2026-11-20-first-session-docs-cloud.json): each SDK completed one Run, verified the expected artifact, closed its Session, confirmed its deletion operation and downloaded identical retained bytes.
+- [Project record](../../../testing/evidence/2026-11-20-project-docs-cloud.json): each SDK completed two Runs in the same Session, kept the fixed tests unchanged, exercised filtering and Reset in the browser, retained exports and confirmed the old preview was denied after closure.
+
+Follow the tutorials' current prerequisites and recovery instructions. Compare the example files with the `program_sha256` fields before applying these records to modified examples. These records do not establish a clean installation, external Tool authorization/approval, every provider or deployment-wide orphan cleanup. The [coverage ledger](../coverage.json) continues to track unfinished documentation work separately.
 
 ## 2026-11-19 — E2B public OCI preparation
 

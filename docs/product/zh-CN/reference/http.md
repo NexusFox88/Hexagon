@@ -2,6 +2,8 @@
 
 管理 API 位于控制平面 origin 下的 `/v1`。缺省本地地址为 `http://127.0.0.1:8787/v1`，hosted 使用配置的 HTTPS origin。`/v1` 是路由前缀，不证明全部开发快照 schema 相同；记录服务端构建并阅读[升级提示](../changelog.md)。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
+
 ## 按资源查找接口
 
 当前服务器中的每条字面量管理路由均已关联操作契约草稿。对应关系只检查路由和页面存在，不证明字段穷尽准确或运行验收通过。请求与响应行为见下表，路由权限见生成清单。
@@ -47,85 +49,80 @@ curl --fail-with-body --silent --show-error \
 
 | 方法 | 路径 | Application Token |
 | --- | --- | --- |
-| GET | `/v1/tokens` | Owner required / 要求 owner |
-| POST | `/v1/tokens` | Owner required / 要求 owner |
-| POST | `/v1/tokens/:id/rotate` | Owner required / 要求 owner |
-| DELETE | `/v1/tokens/:id` | Owner required / 要求 owner |
-| GET | `/v1/health` | Allowed / 允许 |
-| GET | `/v1/deployment` | Owner required / 要求 owner |
-| PUT | `/v1/deployment` | Owner required / 要求 owner |
-| POST | `/v1/deployment/ingress/retry` | Owner required / 要求 owner |
-| POST | `/v1/deployment/ingress/stop` | Owner required / 要求 owner |
-| GET | `/v1/secrets` | Owner required / 要求 owner |
-| POST | `/v1/secrets` | Owner required / 要求 owner |
-| GET | `/v1/secrets/:id` | Owner required / 要求 owner |
-| PATCH | `/v1/secrets/:id` | Owner required / 要求 owner |
-| DELETE | `/v1/secrets/:id` | Owner required / 要求 owner |
-| GET | `/v1/applications` | Owner required / 要求 owner |
-| PUT | `/v1/applications/:provider/oauth-client` | Owner required / 要求 owner |
-| POST | `/v1/connections/:id/authorize` | Owner required / 要求 owner |
-| GET | `/v1/authorization-flows/:id` | Owner required / 要求 owner |
-| DELETE | `/v1/authorization-flows/:id` | Owner required / 要求 owner |
-| GET | `/v1/catalog` | Allowed / 允许 |
-| POST | `/v1/harnesses` | Owner required / 要求 owner |
-| POST | `/v1/harness-packages` | Owner required / 要求 owner |
-| GET | `/v1/connections` | Allowed / 允许 |
-| POST | `/v1/connections` | Owner required / 要求 owner |
-| GET | `/v1/connections/:id/usage` | Owner required / 要求 owner |
-| GET | `/v1/connections/:id/dependencies` | Owner required / 要求 owner |
-| GET | `/v1/connections/:id` | Allowed / 允许 |
-| PATCH | `/v1/connections/:id` | Owner required / 要求 owner |
-| POST | `/v1/connections/:id/discover-mcp` | Owner required / 要求 owner |
-| GET | `/v1/connections/:id/authorization` | Owner required / 要求 owner |
-| POST | `/v1/connections/:id/disconnect` | Owner required / 要求 owner |
-| POST | `/v1/connections/:id/validate` | Owner required / 要求 owner |
-| DELETE | `/v1/connections/:id` | Owner required / 要求 owner |
-| GET | `/v1/agents` | Allowed / 允许 |
-| POST | `/v1/agents` | Allowed / 允许 |
-| GET | `/v1/agents/:id` | Allowed / 允许 |
-| PUT | `/v1/agents/:id` | Owner required / 要求 owner |
-| POST | `/v1/agents/:id/archive` | Owner required / 要求 owner |
-| POST | `/v1/agents/:id/copy` | Owner required / 要求 owner |
-| POST | `/v1/agents/preflight` | Allowed / 允许 |
-| GET | `/v1/overview` | Owner required / 要求 owner |
-| GET | `/v1/pending` | Owner required / 要求 owner |
-| GET | `/v1/runs` | Allowed / 允许 |
-| GET | `/v1/sessions` | Allowed / 允许 |
-| GET | `/v1/sessions/activity` | Allowed / 允许 |
-| GET | `/v1/fleet` | Owner required / 要求 owner |
-| POST | `/v1/sessions/preflight` | Allowed / 允许 |
-| POST | `/v1/sessions` | Allowed / 允许 |
-| GET | `/v1/sessions/:id/access` | Allowed / 允许 |
-| POST | `/v1/sessions/:id/access` | Allowed / 允许 |
-| DELETE | `/v1/access/:id` | Allowed / 允许 |
-| GET | `/v1/sessions/:id/environment` | Owner required / 要求 owner |
-| GET | `/v1/sessions/:id/authorization` | Owner required / 要求 owner |
-| DELETE | `/v1/sessions/:id/connections/:connection` | Owner required / 要求 owner |
-| GET | `/v1/sessions/:id/initialization` | Allowed / 允许 |
-| GET | `/v1/sessions/:id` | Allowed / 允许 |
-| GET | `/v1/sessions/:id/files` | Allowed / 允许 |
-| POST | `/v1/sessions/:id/files` | Allowed / 允许 |
-| GET | `/v1/resource-operations` | Owner required / 要求 owner |
-| GET | `/v1/resource-operations/:id` | Owner required / 要求 owner |
-| POST | `/v1/resource-operations/:id/review` | Owner required / 要求 owner |
-| POST | `/v1/sessions/:id/pause` | Owner required / 要求 owner |
-| POST | `/v1/sessions/:id/resume` | Owner required / 要求 owner |
-| POST | `/v1/sessions/:id/close` | Allowed / 允许 |
-| POST | `/v1/sessions/:id/previews` | Allowed / 允许 |
-| DELETE | `/v1/previews/:id` | Allowed / 允许 |
-| POST | `/v1/sessions/:id/runs` | Allowed / 允许 |
-| GET | `/v1/sessions/:id/runs` | Allowed / 允许 |
-| GET | `/v1/runs/:id` | Allowed / 允许 |
-| GET | `/v1/runs/:id/artifacts` | Allowed / 允许 |
-| GET | `/v1/artifacts/:id/content` | Allowed / 允许 |
-| GET | `/v1/runs/:id/events` | Allowed / 允许 |
-| GET | `/v1/runs/:id/stream` | Allowed / 允许 |
-| GET | `/v1/runs/:id/tool-calls` | Allowed / 允许 |
-| POST | `/v1/runs/:id/tool-calls/:call/resolve` | Owner required / 要求 owner |
-| POST | `/v1/runs/:id/tool-calls/:call/deny-authorization` | Owner required / 要求 owner |
-| POST | `/v1/runs/:id/cancel` | Allowed / 允许 |
-| GET | `/v1/runs/:id/approvals` | Allowed / 允许 |
-| POST | `/v1/approvals/:id/decision` | Owner required / 要求 owner |
+| GET | `/v1/tokens` | 要求 owner |
+| POST | `/v1/tokens` | 要求 owner |
+| POST | `/v1/tokens/:id/rotate` | 要求 owner |
+| DELETE | `/v1/tokens/:id` | 要求 owner |
+| GET | `/v1/health` | 允许 |
+| GET | `/v1/deployment` | 要求 owner |
+| PUT | `/v1/deployment` | 要求 owner |
+| GET | `/v1/secrets` | 要求 owner |
+| POST | `/v1/secrets` | 要求 owner |
+| GET | `/v1/secrets/:id` | 要求 owner |
+| PATCH | `/v1/secrets/:id` | 要求 owner |
+| DELETE | `/v1/secrets/:id` | 要求 owner |
+| GET | `/v1/applications` | 要求 owner |
+| PUT | `/v1/applications/:provider/oauth-client` | 要求 owner |
+| POST | `/v1/connections/:id/authorize` | 要求 owner |
+| GET | `/v1/authorization-flows/:id` | 要求 owner |
+| DELETE | `/v1/authorization-flows/:id` | 要求 owner |
+| GET | `/v1/catalog` | 允许 |
+| POST | `/v1/harnesses` | 要求 owner |
+| POST | `/v1/harness-packages` | 要求 owner |
+| GET | `/v1/connections` | 允许 |
+| POST | `/v1/connections` | 要求 owner |
+| GET | `/v1/connections/:id/usage` | 要求 owner |
+| GET | `/v1/connections/:id/dependencies` | 要求 owner |
+| GET | `/v1/connections/:id` | 允许 |
+| PATCH | `/v1/connections/:id` | 要求 owner |
+| POST | `/v1/connections/:id/discover-mcp` | 要求 owner |
+| GET | `/v1/connections/:id/authorization` | 要求 owner |
+| POST | `/v1/connections/:id/disconnect` | 要求 owner |
+| POST | `/v1/connections/:id/validate` | 要求 owner |
+| DELETE | `/v1/connections/:id` | 要求 owner |
+| GET | `/v1/agents` | 允许 |
+| POST | `/v1/agents` | 允许 |
+| GET | `/v1/agents/:id` | 允许 |
+| PUT | `/v1/agents/:id` | 要求 owner |
+| POST | `/v1/agents/:id/archive` | 要求 owner |
+| POST | `/v1/agents/:id/copy` | 要求 owner |
+| POST | `/v1/agents/preflight` | 允许 |
+| GET | `/v1/overview` | 要求 owner |
+| GET | `/v1/pending` | 要求 owner |
+| GET | `/v1/runs` | 允许 |
+| GET | `/v1/sessions` | 允许 |
+| GET | `/v1/sessions/activity` | 允许 |
+| GET | `/v1/fleet` | 要求 owner |
+| POST | `/v1/sessions/preflight` | 允许 |
+| POST | `/v1/sessions` | 允许 |
+| GET | `/v1/sessions/:id/environment` | 要求 owner |
+| GET | `/v1/sessions/:id/authorization` | 要求 owner |
+| DELETE | `/v1/sessions/:id/connections/:connection` | 要求 owner |
+| GET | `/v1/sessions/:id/initialization` | 允许 |
+| GET | `/v1/sessions/:id` | 允许 |
+| GET | `/v1/sessions/:id/files` | 允许 |
+| POST | `/v1/sessions/:id/files` | 允许 |
+| GET | `/v1/resource-operations` | 要求 owner |
+| GET | `/v1/resource-operations/:id` | 要求 owner |
+| POST | `/v1/resource-operations/:id/review` | 要求 owner |
+| POST | `/v1/sessions/:id/pause` | 要求 owner |
+| POST | `/v1/sessions/:id/resume` | 要求 owner |
+| POST | `/v1/sessions/:id/close` | 允许 |
+| POST | `/v1/sessions/:id/previews` | 允许 |
+| DELETE | `/v1/previews/:id` | 允许 |
+| POST | `/v1/sessions/:id/runs` | 允许 |
+| GET | `/v1/sessions/:id/runs` | 允许 |
+| GET | `/v1/runs/:id` | 允许 |
+| GET | `/v1/runs/:id/artifacts` | 允许 |
+| GET | `/v1/artifacts/:id/content` | 允许 |
+| GET | `/v1/runs/:id/events` | 允许 |
+| GET | `/v1/runs/:id/stream` | 允许 |
+| GET | `/v1/runs/:id/tool-calls` | 允许 |
+| POST | `/v1/runs/:id/tool-calls/:call/resolve` | 要求 owner |
+| POST | `/v1/runs/:id/tool-calls/:call/deny-authorization` | 要求 owner |
+| POST | `/v1/runs/:id/cancel` | 允许 |
+| GET | `/v1/runs/:id/approvals` | 允许 |
+| POST | `/v1/approvals/:id/decision` | 要求 owner |
 
 <!-- http-routes:end -->
 
@@ -139,7 +136,7 @@ curl --fail-with-body --silent --show-error \
 | Connections | kind、provider、name、config、凭据或 Secret 引用，选定操作与验证元数据 | 创建、验证、启用、授权不同；验证可能访问 Provider |
 | Harnesses | OCI 镜像注册与兼容源码包不同 | 固定定义和 digest，同版本改变内容冲突，不等于云执行 |
 | Agents | 定义、绑定及更新用 expected_revision | 保存配置可选，revision 不重写已有 Session |
-| Session 预检／创建 | harness 与 agent_id 二选一，加连接 ID；可选资源、网络、工具与初始化 | 预检是结构检查，创建固定配置且可能要求凭据入口就绪 |
+| Session 预检／创建 | harness 与 agent_id 二选一，加连接 ID；可选资源、网络、工具与初始化 | 预检是结构检查，创建固定配置并校验凭据交付能力 |
 | Session files | `{files:[{path,content_base64}]}`，返回文件元数据 | 规范 Base64 表示二进制，相对路径，大小受限 |
 | Run 提交 | `{input,origin?}` 与 Idempotency-Key | 持久接受，保存 ID 并查询终态，202 不等于完成 |
 | Tools／审批 | 原 call/hash 或 approval ID；决定输入 approved 布尔值 | 账户授权、审批、人工核实 resolve 是不同操作 |
@@ -148,7 +145,7 @@ curl --fail-with-body --silent --show-error \
 | 资源审查 | action 为 acknowledge/reopen/reconcile，可带 note | 确认已知晓不证明资源不存在 |
 | Deployment | config 和 expected_revision | local owner 管理，可能需重启，不是 hosted 开通 API |
 
-字段约束与示例见[配置](configuration.md)、[Python](python.md)、[TypeScript](typescript.md)、[连接](../build/connection-lifecycle.md)、[OCI](../integrations/harnesses/oci.md)、[审批](../build/approvals.md)、[对账](../operate/reconciliation.md)。这些资料补充操作说明，不能替代尚未完成的逐端点参考审查。
+字段约束与示例见[配置](configuration.md)、[Python](python.md)、[TypeScript](typescript.md)、[连接](../build/connection-lifecycle.md)、[OCI](../integrations/harnesses/oci.md)、[审批](../build/approvals.md)、[对账](../operate/reconciliation.md)。这些资料补充逐操作契约；精确字段、错误、副作用与请求示例以对应契约页为准。
 
 ## 幂等、分页与观察
 
@@ -162,4 +159,4 @@ SSE `/runs/:id/stream` 接受 after 或 Last-Event-ID，显式 after 优先。�
 
 `GET /health/live` 是无认证存活探测，不是就绪证明。`/local/connect` 是有独立保护条件的本地引导，不是 hosted 登录。OAuth callback、预览 grant、凭据访问分别有独立处理和认证，不能当作匿名管理 API。Sandbox 内 Runtime 端点属于内部执行协议，不应传 owner Token。
 
-本页不宣称存在 OpenAPI 下载或通用部署 API。逐端点 schema 与示例完成前，精确行为仍需核对链接的路由和领域实现。本轮只验证清单，没有执行 HTTP 或实云验收。
+本页不宣称存在 OpenAPI 下载或通用部署 API。链接的逐操作页面说明 schema、错误、副作用和示例，已在[第一批收尾](../../../../testing/evidence/2026-11-20-docs-closeout-batch1.json)中对照实现审阅。生成清单本身只证明路由归属；HTTP 执行与实云验收需要各自有明确范围的证据。

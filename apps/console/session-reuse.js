@@ -1,3 +1,4 @@
+import {renderCredentialMode} from './credential-mode.js';
 import {t} from './i18n.js';
 import {localWorkspace} from './local-workspace.js';
 import {playgroundAction} from './playground.js';
@@ -5,7 +6,7 @@ const el=(tag,text,css)=>{const n=document.createElement(tag);if(text!==undefine
 /** Project only accepted creation fields. Never reuse source Session/Agent IDs or resolved runtime metadata. */
 export function creationFromInitialization(snapshot){
  const d=snapshot.definition;
- return JSON.parse(JSON.stringify({name:d.name,harness:d.harness,identity:d.identity,instructions:d.instructions,context:d.context,
+ return JSON.parse(JSON.stringify({credential_mode:d.credential_mode??'provider_native',name:d.name,harness:d.harness,output_schema:d.output_schema,identity:d.identity,instructions:d.instructions,context:d.context,
   sandbox_connection_id:d.connections.find(c=>c.kind==='sandbox')?.id,
   model_connection_id:d.connections.find(c=>c.kind==='model')?.id,
   tools:d.tool_bindings??{},connections:d.protected_api_bindings??{},
@@ -44,6 +45,7 @@ export async function renderReusePlayground(root,connections,catalog,api){
  const harnesses=catalog.harnesses.map(h=>({value:h.id+'@'+h.version,label:(h.name??h.id)+' · '+h.version})),selected=current.definition.harness.id+'@'+current.definition.harness.version;
  if(!harnesses.some(h=>h.value===selected))harnesses.push({value:selected,label:selected+' · '+t('ui.reuse_unavailable')});
  selector('reuse-harness','ui.init_harness',harnesses,selected,v=>{const split=v.lastIndexOf('@');current.definition.harness={id:v.slice(0,split),version:v.slice(split+1)};});
+ renderCredentialMode(form,current.definition,()=>{current.text=JSON.stringify(current.definition,null,2);json.value=current.text;refresh();});
  const label=el('label',t('ui.reuse_parameters'));label.htmlFor='reuse-parameters';const json=el('textarea');json.id='reuse-parameters';json.rows=16;json.spellcheck=false;json.value=current.text??JSON.stringify(current.definition,null,2);form.append(label,el('p',t('ui.reuse_parameters_help'),'hint'),json);
  const loadEnv=el('button',t('ui.env_load_source'));loadEnv.type='button';loadEnv.onclick=async()=>{try{const data=await api('GET',`/sessions/${encodeURIComponent(source)}/environment`);current.values={...data.env};renderEnv();refresh();}catch{loadEnv.textContent=t('ui.access_failed');}};form.append(loadEnv);
  const env=el('div');form.append(env);const envInputs=new Map();

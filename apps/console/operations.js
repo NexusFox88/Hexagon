@@ -5,7 +5,7 @@ export function renderOverview(root,data,health){
  root.replaceChildren();const grid=node('div',undefined,'states');
  for(const [key,route] of [['ready_connections','sandboxes'],['open_sessions','sessions'],['active_runs','runs'],['pending_approvals','pending'],['pending_authorizations','pending'],['unknown_operations','operations'],['active_agents','agents']]){const card=node('a',undefined,'quickstart-panel');card.href=`#${route}`;card.append(node('p',t(`ui.overview_${key}`)),node('h2',formatNumber(data[key])));grid.append(card);}root.append(grid,node('p',t('ui.overview_checked',{date:formatDate(data.checked_at)}),'hint'));
  const service=node('section',undefined,'quickstart-panel');service.append(node('h2',t('ui.overview_health')));
- for(const [key,value] of [['api',health.api],['database',health.database],['credentials',health.credentials?.state],['execution',health.execution?.state],['ingress',health.credential_access?.state]])service.append(node('p',t(`ui.overview_health_${key}`,{state:t(value==='ready'||value==='running'||value==='reachable'?'ui.ready':'ui.needs_attention')})));
+ for(const [key,value] of [['api',health.api],['database',health.database],['credentials',health.credentials?.state],['execution',health.execution?.state]])service.append(node('p',t(`ui.overview_health_${key}`,{state:t(value==='ready'||value==='running'||value==='reachable'?'ui.ready':'ui.needs_attention')})));
  const setup=node('a',t('ui.setup_title'));setup.href='#setup';service.append(setup);root.append(service);
 }
 export function renderExecutionList(root,kind,data,api,onError){

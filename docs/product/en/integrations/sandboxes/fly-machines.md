@@ -2,6 +2,8 @@
 
 Fly Machines and Fly Sprites are independent providers. Use `fly-machines` here: each Session owns a dedicated App, private network, and Machine. The durable resource ID is the App ID. An App created before a lost Machine response must still be retained and reconciled.
 
+> Version scope: [November 20, 2026 development snapshot](../../changelog.md#documentation-snapshot--november-20-2026).
+
 ## Configuration and permissions
 
 Use a Token authorized for the target organization, App/Machine creation/deletion, and private proxy access. Access to an unrelated App alone is insufficient. The control-plane host also needs `fly` on PATH and functioning private transport. Listing validation does not prove that transport works.
@@ -73,9 +75,21 @@ File reads are capped at 64 MiB with chunk checks; higher layers may impose smal
 
 Idle uses suspend; the next submit starts the Machine automatically. Fly can cold-boot without a usable memory snapshot, so the dependable boundary is filesystem state rather than process memory. Check Runtime, conversation, and preview services separately; arbitrary background processes are not guaranteed to continue.
 
-Restore operates on the exact Machine under a lease to fence stale requests. It accepts an already started or suspended original Machine, not stopped/replacement compute or multiple Machines. Empty/ambiguous means the App exists with an unexpected resource structure requiring investigation.
+Restore selects the currently unique Machine in the owned App, acquires its lease, and rereads its state to fence stale requests. It accepts started or suspended, rejects stopped or multiple Machines, and does not create replacement compute. This step alone does not compare against a separately persisted original Machine ID. Command execution additionally requires the Machine operation metadata to match the App operation. Empty/ambiguous means the App exists with an unexpected resource structure requiring investigation. Do not manually replace its Machine.
 
 Use [idle and wake](../../build/idle-and-wake.md) to verify two-turn files/conversation with exact image/model records. Do not manually replace compute to hide recovery failures.
+
+## Read resource observations separately
+
+| Observation | What it establishes | Next action |
+| --- | --- | --- |
+| App exists, Machine list is empty | Partial resource ownership remains | Keep the App ID and reconcile or close that Session |
+| Unique Machine is suspended | Compute is paused, not deleted | Submit to the same Session; verify files and Runtime after wake |
+| Unique Machine is stopped | Not an accepted resume state | Investigate the original resource; do not replace it to hide failure |
+| Machine listing fails with 404 after App lookup succeeded | A failed child lookup, not confirmed App absence | Preserve uncertainty and inspect the App again |
+| Dedicated App lookup confirms 404 after close | The owned resource group is absent | Check platform cleanup completion and retained artifacts |
+
+The [November 18 MiniMax matrix](../../../../../testing/evidence/2026-11-18-minimax-matrix.md) records public OCI tasks on Fly Machines, including pinned OpenCode combinations. Its scope is native continuation, remote Tool, environment, artifacts and cleanup through both SDKs; it does not certify a fresh Web/preview or idle journey for each cell. Use the exact image/protocol/model entry in the linked combination records, rather than treating the image name as a compatibility guarantee.
 
 ## Cleanup and reconciliation
 
@@ -87,4 +101,4 @@ For fly_machine_not_ready, inspect unique Machine/state/ownership. For fly_resum
 
 This page is source-reviewed without new cloud execution. Historical scope is in the [execution matrix](../../../../../testing/execution-matrix.md) and [serverless ledger](../../../../../testing/evidence/2026-11-19-harness-serverless-matrix.json).
 
-Sources: [connector](../../../../../integrations/sandboxes/fly-machines.ts), [private proxy](../../../../../integrations/sandboxes/fly-machines-proxy.ts). Next: [Sandbox overview](../sandboxes.md), [OCI Harness](../harnesses/oci.md).
+Sources: [image lifecycle](../../../../harness-images.md), [connector](../../../../../integrations/sandboxes/fly-machines.ts), [private proxy](../../../../../integrations/sandboxes/fly-machines-proxy.ts). Next: [OCI Harness](../harnesses/oci.md), [idle and wake](../../build/idle-and-wake.md), [reconciliation](../../operate/reconciliation.md).

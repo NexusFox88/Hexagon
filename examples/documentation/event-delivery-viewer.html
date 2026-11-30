@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event delivery / &#20107;&#20214;&#25237;&#36882;</title>
+<style>body{font:16px system-ui;max-width:56rem;margin:2rem auto;padding:0 1rem}button{padding:.6rem;margin:.2rem}pre{white-space:pre-wrap;overflow-wrap:anywhere}li{margin:.5rem 0}</style>
+<h1>Event delivery / &#20107;&#20214;&#25237;&#36882;</h1>
+<p>Synthetic source, no cloud task. Disconnect, wait, then reconnect; the timeline catches up without duplicate rows.<br>&#27169;&#25311;&#20107;&#20214;&#65292;&#19981;&#25552;&#20132;&#20113;&#20219;&#21153;&#12290;&#26029;&#24320;&#21518;&#31561;&#24453;&#65292;&#20877;&#24674;&#22797;&#36830;&#25509;&#65307;&#26102;&#38388;&#32447;&#34917;&#40784;&#19988;&#19981;&#37325;&#22797;&#12290;</p>
+<button id="disconnect">Disconnect / &#26029;&#24320;</button>
+<button id="connect">Connect / &#24674;&#22797;&#36830;&#25509;</button>
+<button id="query">Query Run / &#26597;&#35810; Run</button>
+<pre id="status" role="status"></pre>
+<ol id="timeline"></ol>
+<script type="module">
+import {RunTimeline} from '/event-delivery.mjs';
+const status = document.querySelector('#status');
+const list = document.querySelector('#timeline');
+const run = await fetch('/run').then(response => response.json());
+const timeline = new RunTimeline(run.id);
+timeline.reconcileRun(run);
+let source;
+let retry;
+function render() {
+  status.textContent = JSON.stringify({run_id:timeline.runId, connection:timeline.connection, run_state:timeline.run.state, cursor:timeline.cursor, unique_rows:timeline.rows.size}, null, 2);
+}
+function disconnect() {
+  clearTimeout(retry);
+  source?.close();
+  timeline.connectionChanged('disconnected');
+  render();
+}
+function connect() {
+  clearTimeout(retry);
+  source?.close();
+  timeline.connectionChanged('connecting');
+  source = new EventSource('/events?after=' + encodeURIComponent(timeline.cursor));
+  source.onopen = () => { timeline.connectionChanged('connected'); render(); };
+  source.onerror = () => { source.close(); timeline.connectionChanged('reconnecting'); render(); retry = setTimeout(connect, 1000); };
+  source.onmessage = message => {
+    const envelope = JSON.parse(message.data);
+    if (timeline.apply(envelope)) {
+      const row = document.createElement('li');
+      row.textContent = JSON.stringify(envelope.event);
+      row.dataset.eventId = envelope.event.id;
+      list.append(row);
+    }
+    render();
+  };
+  render();
+}
+document.querySelector('#disconnect').onclick = disconnect;
+document.querySelector('#connect').onclick = connect;
+document.querySelector('#query').onclick = async () => {
+  timeline.reconcileRun(await fetch('/run').then(response => response.json()));
+  render();
+};
+connect();
+</script>
+</html>

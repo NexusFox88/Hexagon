@@ -17,3 +17,7 @@ it('keeps documentation build sections and compiled SDK while rejecting stale Py
   const audit=await inventory(root,true);expect(audit.files.map(f=>f.path)).toEqual(expect.arrayContaining(['docs/product/en/build/tools.md','sdk/typescript/dist/index.js']));expect(audit.findings).toEqual([{path:'sdk/python/build',code:'private_or_generated_directory'}]);
  }finally{await rm(root,{recursive:true,force:true});}
 });
+
+it('rejects test files accidentally copied into a production artifact',async()=>{
+ const root=await mkdtemp(join(tmpdir(),'hexagon-tests-'));try{await mkdir(join(root,'runtime'));await writeFile(join(root,'runtime/test_server.py'),'fixture');expect((await inventory(root,true)).findings).toContainEqual({path:'runtime/test_server.py',code:'test_file_in_artifact'});}finally{await rm(root,{recursive:true,force:true});}
+});

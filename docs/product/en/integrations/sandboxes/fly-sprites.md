@@ -2,6 +2,8 @@
 
 Sprites provides persistent workspaces, commands, and private access with provider-managed automatic standby. It is distinct from Fly Machines: the API provider is `sprites`, the resource is a Sprite, and Machines App/image/network configuration does not apply. This connector does not declare OCI or domain allowlists.
 
+> Version scope: [November 20, 2026 development snapshot](../../changelog.md#documentation-snapshot--november-20-2026).
+
 ## Configure and validate
 
 Prepare a Token authorized for the intended Sprite account and submit it as the connection credential. It stays in the control plane. The examples use a local management client; see [self-hosting](../../operate/self-host.md) for hosted initialization. SPRITES_TOKEN is this example's private configuration variable, not an environment value injected into the Agent.
@@ -78,3 +80,17 @@ For 401/403, check Token permissions. For allocation failures, check resource se
 This page is implementation-reviewed with no new cloud verification. Historical task/full-journey scope is in the [expanded matrix](../../../../../testing/evidence/2026-11-15-expanded-harness-matrix.md); recovery scope is in the [Harness serverless ledger](../../../../../testing/evidence/2026-11-19-harness-serverless-matrix.json). Neither historical unverified status nor historical success should be extended without checking current evidence.
 
 Sources: [Sprites connector](../../../../../integrations/sandboxes/sprites.ts), [private transport](../../../../../integrations/sandboxes/sprites-transport.ts). Next: [Sandbox comparison](../sandboxes.md), [persistence boundaries](../../concepts/persistence.md).
+
+## Separate first-turn, continuation and standby evidence
+
+| Question | Evidence to inspect |
+| --- | --- |
+| Did real Agent work execute through the registered connector? | The [expanded Harness matrix](../../../../../testing/evidence/2026-11-15-expanded-harness-matrix.md) records independent OpenCode, Pi and the example custom-package journeys through both SDKs, including files, private previews and cleanup. |
+| Did a later turn preserve file/conversation state? | The [serverless record](../../../../../testing/evidence/2026-11-19-harness-serverless-ui.md) and per-SDK matrix separately cover the provider-managed idle/next-task path. |
+| Was billable compute actually suspended? | The cited continuation results do not independently establish this state. Leave it unknown. |
+
+Early availability and transport probes in the expanded record predate the full connector journeys. Their limitations are historical findings, not a reason to erase later scoped passes or to mark every transport extension supported. The private execution transport and public preview contract are also different: reaching HTTP over the internal channel does not add browser WebSocket support.
+
+If a new turn can read its project but a preview fails, inspect the service process instead of replacing the Session. If Runtime has an interrupted invocation, investigate it before launching another process. Neither persistent files nor a sleeping resource authorizes safe replay of external side effects.
+
+Sources: [serverless contract](../../../../serverless-sessions.md). Next: [idle and wake](../../build/idle-and-wake.md), [Fly Machines as a separate integration](fly-machines.md), [reconciliation](../../operate/reconciliation.md).

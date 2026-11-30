@@ -7,7 +7,7 @@ export async function migrate(pool: pg.Pool) {
   await transaction(pool, async db => {
     await db.query('SELECT pg_advisory_xact_lock(734829101)');
     await db.query('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())');
-    const names = ['001-initial', '002-connection-lifecycle', '003-session-inputs', '004-runtime-bindings', '005-tool-calls', '006-artifact-content', '007-preview-grants', '008-harness-packages', '009-tool-resolution', '010-execution-environment', '011-managed-secrets', '012-application-oauth', '013-resource-review', '014-agent-revisions', '015-application-tokens', '016-direct-sessions', '017-harness-images', '018-oauth-refresh-attempts', '019-session-pause', '020-run-origin', '021-session-connection-revocations'];
+    const names = ['001-initial', '002-connection-lifecycle', '003-session-inputs', '004-runtime-bindings', '005-tool-calls', '006-artifact-content', '007-preview-grants', '008-harness-packages', '009-tool-resolution', '010-execution-environment', '011-managed-secrets', '012-application-oauth', '013-resource-review', '014-agent-revisions', '015-application-tokens', '016-direct-sessions', '017-harness-images', '018-oauth-refresh-attempts', '019-session-pause', '020-run-origin', '021-session-connection-revocations', '022-tool-execution'];
     await db.query('ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS checksum text');
     const appliedRows=(await db.query('SELECT name,checksum FROM schema_migrations')).rows;
     if(appliedRows.some(row=>!names.includes(row.name)))throw new Error('database_schema_newer_than_code');

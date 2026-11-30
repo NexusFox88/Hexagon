@@ -1,4 +1,5 @@
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
+import {redactJsonCredentials} from '../tools/redact.js';
 import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import {SSEClientTransport} from '@modelcontextprotocol/sdk/client/sse.js';
 import {Agent,ProxyAgent,fetch as secureFetch} from 'undici';
@@ -7,7 +8,7 @@ import ipaddr from 'ipaddr.js';
 import {createHash} from 'node:crypto';
 import {z} from 'zod';
 import {Ajv} from 'ajv';
-import {endpointInput} from '../../modules/access/policy.js';
+import {endpointInput} from './endpoint.js';
 import type {ConnectionAdapter} from '../../modules/connections/connections.js';
 import {ToolAuthenticationError} from '../tools/http-json.js';
 import {AppRequestError} from '../apps/registry.js';
@@ -24,13 +25,13 @@ export function mcpOperations(config:Record<string,unknown>){const c=remoteMcpCo
 /** Resolve at socket creation, rejecting private/mixed DNS answers; credentials are origin-bound. */
 export function publicDispatcher(){return new Agent({connect:{lookup:((host:string,options:any,done:any)=>lookup(host,{all:true,verbatim:true},(error,addresses)=>{if(error)return done(error);if(!addresses.length||addresses.some(a=>!ipaddr.isValid(a.address)||ipaddr.process(a.address).range()!=='unicast'))return done(new Error('mcp_private_address_denied'));if(options.all)done(null,addresses);else done(null,addresses[0]!.address,addresses[0]!.family);})) as any}});}
 /** Operators may delegate DNS enforcement to their explicitly trusted outbound proxy.
- * Same exact-host allowlist as credential egress; never derived from tool input. */
+ * Uses an exact-host allowlist; never derived from tool input. */
 export function mcpDispatcher(endpoint:string){
- const proxy=process.env.HEXAGON_ACCESS_EGRESS_PROXY_URL;
+ const proxy=process.env.HEXAGON_MCP_PROXY_URL;
  if(!proxy)return publicDispatcher();
- const hosts=(process.env.HEXAGON_ACCESS_EGRESS_HOSTS??'').split(',').map(h=>h.trim().toLowerCase());
+ const hosts=(process.env.HEXAGON_MCP_PROXY_HOSTS??'').split(',').map(h=>h.trim().toLowerCase());
  if(!hosts.includes(new URL(endpoint).hostname.toLowerCase()))return publicDispatcher();
- if(!['http:','https:'].includes(new URL(proxy).protocol))throw new Error('credential_egress_proxy_invalid');
+ if(!['http:','https:'].includes(new URL(proxy).protocol))throw new Error('mcp_egress_proxy_invalid');
  return new ProxyAgent(proxy);
 }
 export async function withMcp<T>(config:RemoteMcpConfig,credential:string,fn:(client:Client)=>Promise<T>,testFetch?:typeof fetch):Promise<T>{
@@ -70,7 +71,7 @@ export async function executeMcp(config:Record<string,unknown>,credential:string
   // Once tools/call begins, a transport failure has an unknown remote outcome.
   dispatched=true;
   const value=await client.callTool({name:tool.name,arguments:args},undefined,{timeout:30000});
-  let text=JSON.stringify(value);if(credential)text=text.replaceAll(JSON.stringify(credential).slice(1,-1),'[REDACTED]');return JSON.parse(text);
+  return redactJsonCredentials(value,[credential]);
  },testFetch);}catch(error){
   if(dispatched||error instanceof ToolAuthenticationError||error instanceof AppRequestError)throw error;
   // Reconnect once only before tools/call. Never replay an operation whose

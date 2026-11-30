@@ -9,7 +9,7 @@ it.skipIf(!process.env.TEST_DATABASE_URL)('fences unknown rotating refreshes, cl
  const pool=openDatabase(process.env.TEST_DATABASE_URL!),tenant='credential-'+randomUUID();const store=new SecretStore(pool,new SecretCipher(randomBytes(32))),connections=new Connections(pool,store,[]),oauth=new ApplicationOAuth(pool,store);
  try{
  await pool.query('INSERT INTO tenants(id,name) VALUES($1,$1)',[tenant]);
- const c=await connections.create(tenant,{kind:'tool',provider:'notion',name:'Account',config:{authentication:'oauth',operations:['read_page']}});
+ const c=await connections.create(tenant,{kind:'tool',execution:{location:'control_plane'},provider:'notion',name:'Account',config:{authentication:'oauth',operations:['read_page']}});
  await oauth.configure(tenant,'notion',{client_id:'original',client_secret:'private-client',redirect_uri:'http://127.0.0.1:8787/oauth/callback'});
  const envelope={type:'oauth_v1',client_id:'original',access_token:'private-access',refresh_token:'private-refresh',expires_at:1};const secret=await store.save(tenant,`connection:${c.id}`,JSON.stringify(envelope));
  await pool.query("UPDATE connections SET secret_id=$3,status='ready',enabled=true WHERE tenant_id=$1 AND id=$2",[tenant,c.id,secret]);
@@ -28,7 +28,7 @@ it.skipIf(!process.env.TEST_DATABASE_URL)('uses identical permission verificatio
  const pool=openDatabase(process.env.TEST_DATABASE_URL!),tenant='attio-'+randomUUID();const store=new SecretStore(pool,new SecretCipher(randomBytes(32))),connections=new Connections(pool,store,[]),oauth=new ApplicationOAuth(pool,store);
  try{
  await pool.query('INSERT INTO tenants(id,name) VALUES($1,$1)',[tenant]);
- const c=await connections.create(tenant,{kind:'tool',provider:'attio',name:'CRM',credential:'private-token',config:{operations:['create_record']}});
+ const c=await connections.create(tenant,{kind:'tool',execution:{location:'control_plane'},provider:'attio',name:'CRM',credential:'private-token',config:{operations:['create_record']}});
  const fetch=vi.fn().mockImplementation(async()=>new Response(JSON.stringify({active:true,workspace_id:'workspace-a',scope:'record_permission:read'})));vi.stubGlobal('fetch',fetch);
  expect(await connections.validate(tenant,c.id)).toMatchObject({status:'invalid',validation:{code:'app_permission_denied',permission_checks:[{state:'denied'}]}});
  await oauth.configure(tenant,'attio',{client_id:'client',client_secret:'secret',redirect_uri:'http://127.0.0.1:8787/oauth/callback'});const flow=await oauth.start(tenant,c.id);
@@ -40,7 +40,7 @@ it.skipIf(!process.env.TEST_DATABASE_URL).each(['hubspot','salesforce','attio'])
  const pool=openDatabase(process.env.TEST_DATABASE_URL!),tenant='crm-oauth-'+randomUUID();const store=new SecretStore(pool,new SecretCipher(randomBytes(32))),connections=new Connections(pool,store,[]),oauth=new ApplicationOAuth(pool,store);
  try{
  await pool.query('INSERT INTO tenants(id,name) VALUES($1,$1)',[tenant]);
- const config={authentication:'oauth',operations:[provider==='attio'?'list_records':'list_contacts'],...(provider==='salesforce'?{instance_url:'https://acme.my.salesforce.com'}:{})};const c=await connections.create(tenant,{kind:'tool',provider,name:provider,config});await oauth.configure(tenant,provider,{client_id:'crm-client',client_secret:'private-client',redirect_uri:'http://127.0.0.1:8787/oauth/callback'});const flow=await oauth.start(tenant,c.id);
+ const config={authentication:'oauth',operations:[provider==='attio'?'list_records':'list_contacts'],...(provider==='salesforce'?{instance_url:'https://acme.my.salesforce.com'}:{})};const c=await connections.create(tenant,{kind:'tool',execution:{location:'control_plane'},provider,name:provider,config});await oauth.configure(tenant,provider,{client_id:'crm-client',client_secret:'private-client',redirect_uri:'http://127.0.0.1:8787/oauth/callback'});const flow=await oauth.start(tenant,c.id);
  const transport=vi.fn().mockImplementation(async(url,init)=>{
   if(String(url).endsWith('/token')){expect(init.method).toBe('POST');expect(String(init.body)).toContain('grant_type=authorization_code');return new Response(JSON.stringify({access_token:'private-access',refresh_token:'private-refresh',token_type:'Bearer',expires_in:3600,...(provider==='salesforce'?{instance_url:'https://acme.my.salesforce.com'}:{})}));}
   return new Response(JSON.stringify(provider==='attio'?{active:true,workspace_id:'workspace',scope:'record_permission:read'}:provider==='hubspot'?{portalId:123}:{organization_id:'org',user_id:'user',queryable:true}));

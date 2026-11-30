@@ -2,11 +2,13 @@
 
 阅读本页可以沿一次 Run 找到对应实现。改变行为前先阅读[工程架构](../../../architecture.md)和[验收旅程](../../../../testing/acceptance.md)。用户旅程是接受标准，不能因当前代码缺少某步就删掉该要求。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
+
 ## 目录职责
 
 | 位置 | 责任 |
 | --- | --- |
-| `apps/control-plane` | HTTP 装配、管理 API、凭据入口与预览入口 |
+| `apps/control-plane` | HTTP 装配、管理 API 与预览入口 |
 | `apps/console` | 消费同一 API 的管理界面；双语言 catalog 与应用自有交互组件 |
 | `modules/execution` | Session/Run、输入、初始化、调度、结果解释 |
 | `modules/sandboxes` | 资源生命周期、操作记录、快照、暂停与清理 |
@@ -27,14 +29,56 @@
 4. **调度执行**：[worker.ts](../../../../modules/execution/worker.ts)持租约执行准备、原调用恢复、事件摄取和结果完成。旧 worker 不能在租约失效后更新新状态；客户端断开不取消任务。
 5. **云资源**：[connector 契约](../../../../modules/sandboxes/connector.ts)与[注册表](../../../../integrations/sandboxes/registry.ts)提供创建、检查、文件、命令和私有访问。具体 Provider 差异留在 adapter，不把供应商分支散落到通用 Run 编排。
 6. **Sandbox 进程**：[Runtime](../../../../runtime/server.py)监督 Harness 进程；[Harness 契约](../../../../modules/execution/harness.ts)定义安装、调用与结果。控制平面不执行上传的用户源码，Runtime 不持有云资源管理职责。
-7. **外部 Tool**：[tool_bridge.py](../../../../runtime/tool_bridge.py)衔接调用，[broker.ts](../../../../modules/tools/broker.ts)处理授权、审批、派发与持久结果。原始账户凭据留在控制平面；不确定副作用进入[reconciliation.ts](../../../../modules/tools/reconciliation.ts)。
+7. **外部 Tool**：[tool_bridge.py](../../../../runtime/tool_bridge.py)衔接调用，[broker.ts](../../../../modules/tools/broker.ts)处理授权、审批、派发与持久结果。普通 Tool 在 Sandbox 本地执行；只有明确选择的控制面例外依赖 broker。后者不确定副作用进入[reconciliation.ts](../../../../modules/tools/reconciliation.ts)。
 8. **完成与交付**：[Artifacts](../../../../modules/artifacts/artifacts.ts)保存交付文件；worker 检查实际结果和产物后推进终态。自然语言“已完成”不是执行成功证据。客户端查询持久结果，并单独关闭 Session 清理资源。
+
+## 运行时调用关系
+
+```mermaid
+flowchart TD
+  C[Console 或 Python / TypeScript SDK] --> A[管理 HTTP API]
+  A --> D[Session / Run 领域服务]
+  D --> DB[(PostgreSQL)]
+  W[Worker] -->|领取 lease 与持久调用意图| DB
+  W --> L[Sandbox lifecycle]
+  L --> P[Provider connector]
+  W --> H[Harness adapter]
+  W -->|私有 HTTP| R[Sandbox Runtime]
+  R --> HP[Harness 进程]
+  HP --> TB[Tool bridge / mailbox]
+  W -->|轮询 Tool 调用| R
+  W --> B[Tool broker]
+  B --> X[外部 Tool adapter]
+  B --> DB
+  W -->|摄取事件 捕获产物 写入终态| DB
+  A -->|读取持久事件与结果| DB
+```
+
+图表示运行时职责，不是所有模块的静态 import 图。 图中使用较短名称以避免类名单词被拆开：Worker 对应 `ExecutionWorker`，Sandbox lifecycle 对应 `SandboxLifecycle`，Provider connector 对应 `SandboxConnector` 及适配器，Tool broker 对应 `ToolBroker`。Provider adapter 操作云资源；Harness adapter 定义执行程序的安装与调用；Runtime 监督 Sandbox 内进程。Tool bridge 把调用交给 mailbox，再由控制平面 broker 处理授权、审批和外部派发，不是让 Harness 持有账户管理权限直接调用任意服务。
+
+Console 的[api helper](../../../../apps/console/app.js)向 `/v1` 发起请求。它的本地身份引导属于客户端认证，不构成第二套 Run 状态存储；改变 Console 展示不能替代领域层状态变更。
+
+## 从一个症状定位函数和测试
+
+| 要理解的行为 | 阅读入口 | 对应测试入口 |
+| --- | --- | --- |
+| 重复提交为什么返回原 Run | `Runs.submit` 中幂等查询、Session 锁和活动 Run 检查 | [runs.test.ts](../../../../modules/execution/runs.test.ts) |
+| 准备阶段中断后哪些步骤可重做 | `ExecutionWorker.execute` 与 Runtime binding 的准备 / 启动分支 | [worker-prepare.test.ts](../../../../modules/execution/worker-prepare.test.ts) |
+| 原调用如何固定而不重新生成 | `ExecutionWorker.invocation` 的持久 invocation 读取与写入 | [worker.test.ts](../../../../modules/execution/worker.test.ts) |
+| 模型文本、退出状态与产物如何形成结果 | worker 的 `drain` / `finish` 以及 `Artifacts.capture` | [worker-results.test.ts](../../../../modules/execution/worker-results.test.ts) |
+| 授权等待与审批怎样影响外部派发 | `ToolBroker.process` 和持久 Tool call 状态 | [broker.test.ts](../../../../modules/tools/broker.test.ts)、[cancellation.test.ts](../../../../modules/tools/cancellation.test.ts) |
+| 删除响应不明为何不能直接 closed | `SandboxLifecycle` 的原操作与资源确认路径 | [lifecycle.test.ts](../../../../modules/sandboxes/lifecycle.test.ts) |
+| Runtime 重启如何保护活动调用 | `runtime/server.py` 启动时的隔离与 invocation 身份检查 | [监督锁测试](../../../../testing/runtime-supervisor-lock.test.ts)、[工作区测试](../../../../testing/runtime-workspace-persistence.test.ts) |
+
+这些文件是阅读与验证入口，不表示仅运行它们即可覆盖所有变更。测试涉及数据库或进程时，按[测试指南](testing.md)准备前提并记录实际结果；真实 Provider / 模型旅程另行执行，不能由模拟测试推断通过。
+
+一个修改边界的反例：某个 Provider 需要特殊私有 HTTP 隧道，不应在 worker 中加入 `provider === ...` 的网络实现。先查看 connector 的私有访问契约、目标释放责任与对应 adapter，在这一边界表达差异，再检查 Runtime 和预览调用者是否正确释放资源。这样同一修复才能同时作用于执行与预览，而不形成两份供应商逻辑。
 
 ## 状态恢复从哪里看
 
 - Run 和调用恢复：execution/worker 与 runs；不要重放已开始但结果未知的操作。
 - 暂停、快照和资源删除：[lifecycle.ts](../../../../modules/sandboxes/lifecycle.ts)与[checkpoints.ts](../../../../modules/sandboxes/checkpoints.ts)。空闲、paused、closed 与云资源删除不是同一状态。
-- 凭据访问：[access-server.ts](../../../../apps/control-plane/access-server.ts)和 modules/access；不能把原始 key 注入 env 作为兼容性回退。
+- 凭据交付：[worker.ts](../../../../modules/execution/worker.ts)准备直连模型和 Sandbox 本地 Tool。原厂隔离按能力检查，guest 凭据交付要求显式选择；没有在线凭据代理。
 - 存储升级：[migrate.ts](../../../../modules/storage/migrate.ts)与编号 SQL；不要修改已应用迁移去伪装新 schema。
 
 ## 如何选修改位置
@@ -52,4 +96,4 @@
 
 本页基于当前文件结构与实现核对，不声称新增测试已通过。确定性验证与真实 Provider/模型验收分别记录，敏感资源标识留在本地私有证据。
 
-下一步：[执行架构](../concepts/execution-architecture.md)、[能力与证据](../concepts/capabilities-and-evidence.md)、[故障对账](../operate/reconciliation.md)。
+下一步：[Sandbox 连接器](sandbox-connectors.md)、[Harness 适配器](harness-adapters.md)、[Tool 与应用连接器](tool-connectors.md)。

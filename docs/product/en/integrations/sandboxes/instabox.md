@@ -2,6 +2,8 @@
 
 Instabox supplies files, commands, private access, and native suspend/resume. OCI, network allowlists, and native Org Secret integration are not declared. Account validation, allocation, task execution, and cleanup are separate checks.
 
+> Version scope: [November 20, 2026 development snapshot](../../changelog.md#documentation-snapshot--november-20-2026).
+
 ## Host and account prerequisites
 
 The control-plane host needs working OpenSSH `ssh` and `ssh-keygen` with ed25519 generation. Connection validation checks these prerequisites. Management HTTPS and SSH ingress must be reachable. Being able to start Hexagon on an OS does not establish verified SSH transport there.
@@ -62,6 +64,19 @@ Generic 429s, rate limits, transport failures, and operation polling failures do
 
 Repository history records intermittent Instabox management failures and unconfirmed creations. Historical successful journeys do not erase them. Current account state requires actual queries and original private records; the documentation does not claim no outstanding resources.
 
+## Record each acceptance stage
+
+| Stage | Record privately | Do not infer |
+| --- | --- | --- |
+| Account validation | Connection ID, validation result and timestamp | Machine quota, model success or SSH service health |
+| Real creation | Session, platform operation, returned machine and provider operation IDs | A timeout means no allocation |
+| Agent task | Run ID, actual test output, artifact hashes and required preview result | A running machine means the task succeeded |
+| Deletion | Original machine, deletion operation, terminal result and absence check | Paused compute or an accepted request means cleanup completed |
+
+The [November 16 recovery record](../../../../../testing/evidence/2026-11-16-instabox-p0.md) distinguishes three real-cloud cases: lost create response recovered the original tagged machine; interruption after saving the delete handle resumed polling that handle; loss of the delete response before saving it reused the same stable deletion idempotency key. These are provider-specific recovery paths implemented by the platform, not a general instruction for applications to resend remote effects. The source uses `hexagon-delete-<machine-id>` when no deletion handle is available; an existing handle is queried instead.
+
+That record also documents independent Python/TypeScript Pi 1.5.2 + SiliconFlow international tasks, serial allocation, and an actual worker crash during authorization. The earlier account's one-machine quota and the audit's resource-absence result are dated observations, not current account guarantees. Keep account validation, fault recovery and full task evidence separate.
+
 ## Diagnose and verify
 
 | Symptom | Check |
@@ -76,4 +91,4 @@ Repository history records intermittent Instabox management failures and unconfi
 
 For small quotas, serialize both SDK journeys without removing either. Completion includes real execution, file integrity, private access, two-turn recovery, confirmed deletion, and retained artifacts. This page is source-reviewed without new cloud execution. Consult the [execution matrix](../../../../../testing/execution-matrix.md) and [serverless ledger](../../../../../testing/evidence/2026-11-19-harness-serverless-matrix.json).
 
-Sources: [connector](../../../../../integrations/sandboxes/instabox.ts), [SSH transport](../../../../../integrations/sandboxes/instabox-transport.ts). Next: [reconciliation](../../operate/reconciliation.md), [troubleshooting](../../operate/troubleshooting.md).
+Sources: [Instabox engineering guide](../../../../instabox.md), [connector](../../../../../integrations/sandboxes/instabox.ts), [SSH transport](../../../../../integrations/sandboxes/instabox-transport.ts). Next: [reconciliation](../../operate/reconciliation.md), [troubleshooting](../../operate/troubleshooting.md), [verified combinations](../verified-combinations.md).

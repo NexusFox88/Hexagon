@@ -27,3 +27,9 @@ it.each([piAdapter,openCodeAdapter])('$definition.id preserves native instructio
  for(const request of [first,second])expect(JSON.stringify(request)).toContain('Cite evidence');
  expect(JSON.stringify(first)).toContain('Customer background');expect(JSON.stringify(second)).not.toContain('Customer background');
 });
+
+it('keeps initialization identity stable across persisted JSON key order',()=>{
+ const a={identity:{name:'Atlas',role:'Assistant'},output_schema:{type:'object',properties:{answer:{type:'string'}},required:['answer']}};
+ const b={output_schema:{required:['answer'],properties:{answer:{type:'string'}},type:'object'},identity:{role:'Assistant',name:'Atlas'}};
+ expect(compileInitialization(a)?.digest).toBe(compileInitialization(b)?.digest);
+});

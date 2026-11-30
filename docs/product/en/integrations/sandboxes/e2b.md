@@ -2,6 +2,8 @@
 
 Run a Harness in E2B while Hexagon manages tasks, private previews, and resource lifecycle. This page describes the current E2B connector. Use an account credential authorized to create and delete the target Sandboxes; the OCI path also needs Template build and deletion permissions.
 
+> Version scope: [November 20, 2026 development snapshot](../../changelog.md#documentation-snapshot--november-20-2026).
+
 ## Template and connection
 
 Prepare an E2B API key and an available template identifier. The connection schema contains only `template`, defaulting to `base`. Do not add undefined CPU or memory fields to config. Built-in Harnesses use this template; its configuration determines machine resources.
@@ -88,3 +90,15 @@ This page is implementation-reviewed; cloud tasks were not rerun. Historical bui
 Sources: [E2B connector](../../../../../integrations/sandboxes/e2b.ts), [image contract](../../../../harness-images.md). Next: [first task](../../start/first-session.md), [idle and wake](../../build/idle-and-wake.md), [cleanup reconciliation](../../operate/reconciliation.md).
 
 Later evidence: the [E2B OCI increment](../../../../../testing/evidence/2026-11-19-e2b-oci-preparation.md) records independent OpenCode Python/Chat and TypeScript/Messages journeys, byte-level recovery and template cleanup. It does not cover every SDK/protocol intersection; failed attempts remain recorded. See [reading combination evidence](../verified-combinations.md).
+
+## Keep three template/resource identities separate
+
+| Identity | Selected by | Cleanup responsibility |
+| --- | --- | --- |
+| User-configured template | Connection `config.template` for built-in Harnesses | Shared input; Session close does not delete this template. |
+| Session-owned prepared template | Registered public OCI Harness and its image-preparation operation | Confirm template/build receipt and delete the owned template after its compute is cleaned. |
+| Actual Sandbox | A particular compute creation operation | Confirm deletion separately; a ready template is not an allocated or cleaned Sandbox. |
+
+The `base` schema default is a name, not a verified memory specification. The [serverless record](../../../../../testing/evidence/2026-11-19-harness-serverless-ui.md) preserves an E2B/OpenCode failure on a 1 GiB base template and the subsequent selection of the configured 2 GiB template. For an OCI path, the connector's build request explicitly uses 2 CPUs and 4096 MiB; this does not change the resources of the built-in connection template.
+
+For domain enforcement, the [public API network record](../../../../../testing/evidence/2026-11-15-network-api-journey.md) compares allowed and denied requests inside real E2B resources. It uses a deterministic probe Harness and TypeScript, not a model-driven dual-SDK task. For built-in Web execution and browser access, use the [Web journey](../../../../../testing/evidence/2026-11-15-web-preview-journey.md) and [independent Python journey](../../../../../testing/evidence/2026-11-15-python-web-journey.md), preserving their dates and combinations. Do not relabel a later version or a new template as having passed those historical runs.

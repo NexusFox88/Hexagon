@@ -32,7 +32,7 @@ describe.skipIf(!url)('Worker recovery with persisted provider resource', () => 
     const processTool = vi.spyOn(ToolBroker.prototype, 'process');
     const connector: SandboxConnector = {
       inspect: interrupted || outcome === 'runtime-unreachable' ? vi.fn().mockResolvedValue({ id: 'existing-resource', state: 'running' }) : outcome === 'absent' ? vi.fn().mockResolvedValue(null) : vi.fn().mockRejectedValue(new Error('transport unavailable')),
-      ...(outcome==='interrupted'?{configureCredentialAccess:vi.fn().mockResolvedValue(undefined)}:{}),
+      ...(outcome==='interrupted'?{configureCredentialAccess:vi.fn().mockResolvedValue(undefined),keepAwakeForRun:vi.fn().mockResolvedValue(undefined)}:{}),
       preflight: outcome === 'prerequisite' ? vi.fn().mockRejectedValue(new SandboxPrerequisiteError()) : undefined,
       create: outcome === 'quota' ? vi.fn().mockRejectedValue(new SandboxCreationRejected()) : vi.fn(), findByOperation: vi.fn(), destroy: vi.fn(), execute: vi.fn(), write: vi.fn(), read: vi.fn(), preview: vi.fn(),
     };
@@ -60,7 +60,7 @@ describe.skipIf(!url)('Worker recovery with persisted provider resource', () => 
       if (interrupted || outcome === 'runtime-unreachable') {
         const runtimeSecret = await secrets.save(tenant, `runtime:${session}`, 'fixture-runtime-token');
         await pool.query("INSERT INTO session_runtimes(tenant_id,session_id,secret_id,state) VALUES($1,$2,$3,'ready')", [tenant, session, runtimeSecret]);
-        const invocationSecret = await secrets.save(tenant, `invocation:${run.id}`, JSON.stringify({ id: run.id, command: ['fixture'],credential_boundary:'external-v1',...(outcome==='interrupted'?{native_credential_access:[{base_url:'https://credentials.test/access/test',token:'delegated-test-grant'}]}:{}) }));
+        const invocationSecret = await secrets.save(tenant, `invocation:${run.id}`, JSON.stringify({ id: run.id, command: ['fixture'],credential_boundary:'direct-v1',...(outcome==='interrupted'?{native_credential_access:[{base_url:'https://model.test/v1',credential:'native-test-key',provider:'openai-compatible'}]}:{}) }));
         await pool.query('INSERT INTO run_invocations(tenant_id,run_id,secret_id) VALUES($1,$2,$3)', [tenant, run.id, invocationSecret]);
         if (outcome === 'interrupted-cancelling') await pool.query("UPDATE runs SET state='cancelling' WHERE tenant_id=$1 AND id=$2", [tenant, run.id]);
       }
@@ -90,6 +90,9 @@ describe.skipIf(!url)('Worker recovery with persisted provider resource', () => 
       expect(prepare).not.toHaveBeenCalled();expect(start).not.toHaveBeenCalled();
       if(outcome==='interrupted'){
         expect(connector.configureCredentialAccess).toHaveBeenCalledTimes(1);
+        expect(connector.keepAwakeForRun).toHaveBeenCalledWith('existing-resource',run.id,600);
+        const postIndex=request.mock.calls.findIndex(([method,path])=>method==='POST'&&path==='/runs');
+        expect(vi.mocked(connector.keepAwakeForRun!).mock.invocationCallOrder[0]).toBeLessThan(request.mock.invocationCallOrder[postIndex]!);
         const posted=request.mock.calls.find(([method,path])=>method==='POST'&&path==='/runs')?.[2];
         expect(posted).toBeDefined();expect(JSON.stringify(posted)).not.toContain('delegated-test-grant');expect(posted).not.toHaveProperty('native_credential_access');
       }

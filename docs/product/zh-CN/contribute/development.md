@@ -1,6 +1,8 @@
 # 搭建开发环境并完成第一个改动
 
-本教程帮助你启动控制平面，并完成一个不需要 Provider 或模型凭据的文档改动。Local 指控制平面的部署位置；真实执行仍使用云 Sandbox。项目代码采用 Apache-2.0。公共仓库及贡献入口尚未配置，请使用已取得的源码目录，不要把示例仓库地址当成真实入口。
+本教程帮助你启动控制平面，并完成一个不需要 Provider 或模型凭据的文档改动。Local 指控制平面的部署位置；真实执行仍使用云 Sandbox。项目代码采用 Apache-2.0。源码位于主仓库 [NexusFox88/Hexagon](https://github.com/NexusFox88/Hexagon)。
+
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
 
 ## 准备隔离的开发依赖
 
@@ -16,9 +18,13 @@ npm --prefix sdk/typescript run build
 export DATABASE_URL='postgres://hexagon@127.0.0.1:5432/hexagon_dev'
 export TEST_DATABASE_URL='postgres://hexagon@127.0.0.1:5432/hexagon_test'
 export HEXAGON_DATA_DIR="$PWD/.local/contributor-dev"
+export PORT=18787
+export PREVIEW_PORT=18788
 ```
 
 数据库 URL 只是示例，需替换为已创建的数据库及本机认证配置。这些命令不会安装 PostgreSQL 或创建数据库。不要把凭据写入待提交文件。虚拟环境中的打包工具供安装包验证使用；依赖安装可能访问软件包仓库。
+
+这两个端口分别隔离管理 API 和私有预览入口。确认端口可用，并为 start/status/stop 保持相同设置。无需凭据 listener 或隧道。仅改变数据目录不会隔离被重复使用的数据库。
 
 ## 启动并检查控制平面
 
@@ -28,7 +34,7 @@ npm run local -- start
 npm run local -- status
 ```
 
-托管启动器应用迁移，并在所选数据目录保存身份、加密材料、配置和日志。打开 `http://127.0.0.1:8787/console/`，通过启动器检查经过认证的健康状态，不能仅凭端口可连接判断就绪。`doctor` 也报告 cloudflared 和 OpenSSH 是否可用：临时开发凭据入口需要前者，Instabox 需要后者。准备执行云任务时，先按[安装指南](../start/install.md)配置 ingress。
+托管启动器应用迁移，并在所选数据目录保存身份、加密材料、配置和日志。打开 `http://127.0.0.1:18787/console/`，通过启动器检查经过认证的健康状态，不能仅凭端口可连接判断就绪。`doctor` 检查相关连接器需要的 Python 和 OpenSSH；模型执行不需要 cloudflared 或公开入口。
 
 检查开发 Console 不需要创建云连接。这个入门改动不启用实云测试。如果端口冲突或启动持续未就绪，先检查所选目录中的私有日志和进程身份，再决定下一步。开发实例与个人实例使用独立数据库和数据目录；并行运行时还需要不同端口。
 
@@ -55,6 +61,16 @@ npm run release:check
 ```
 
 前两个命令都依赖已经导出的 `TEST_DATABASE_URL`。`verify` 执行 TypeScript 检查和 Vitest；安装包验证在临时目录构建并消费 Python wheel 与 npm tarball。二者都不是实云验收。各自范围及启动、备份专项要求见[测试指南](testing.md)。发布审计命令只是检查，不代表发布授权。
+
+## 确认失败的是哪一步检查
+
+| 失败 | 继续之前检查并解决 |
+| --- | --- |
+| `TEST_DATABASE_URL is required` | 验证门禁在执行检查前已停止。在当前 shell 导出可丢弃测试库 URL；不能删除保护条件，也不能将这次运行记为通过。 |
+| 数据库连接被拒绝或认证失败 | 核对目标 PostgreSQL 服务、角色和数据库。安装 npm 依赖不会启动 PostgreSQL。 |
+| Python wheel 构建找不到 setuptools | 确认当前 Python 环境安装了上述构建工具；安装包验证使用 `--no-build-isolation`。 |
+| 服务进程存在但无法认证 | 核对该数据目录的进程身份、API 端口和私有日志。启动器有意拒绝向未经核对的进程发信号。 |
+| 源码检查通过但安装包消费失败 | 检查构建的 wheel / tarball 与独立消费测试；源码导入成功不能证明发布形态的 SDK 可用。 |
 
 ## 结束本地练习
 

@@ -11,11 +11,13 @@ const extension = `${root}/hexagon-extension.mjs`;
 export const piAdapter: HarnessAdapter = {
   definition: { id: 'pi', version: '1.5.2', capabilities: ['tools', 'conversation', 'initialization'], model_providers: ['anthropic-compatible', 'openai-compatible', 'openai-responses'] },
   async install(connector, sandbox) {
-    const version = await connector.execute(sandbox, `${node} ${cli} --version`, { timeout_seconds: 20 });
+    // Bootstrap probes include provider cold-start/transport time, not just
+    // local Node execution. Keep them bounded without a 20-second wake race.
+    const version = await connector.execute(sandbox, `${node} ${cli} --version`, { timeout_seconds: 60 });
     if (version.exit_code !== 0 || version.stdout.trim() !== '1.5.2') {
       // Prefer a compatible native Node supplied by the sandbox. npm's node
       // package is glibc-specific and its install script may be disabled on Alpine.
-      const host = await connector.execute(sandbox, `node -p 'Number(process.versions.node.split(".")[0]) >= 22'`, { timeout_seconds: 20 });
+      const host = await connector.execute(sandbox, `node -p 'Number(process.versions.node.split(".")[0]) >= 22'`, { timeout_seconds: 60 });
       const useHost = host.exit_code === 0 && host.stdout.trim() === 'true';
       const installed = await connector.execute(sandbox, `npm install --prefix ${root} ${useHost ? '' : 'node@22.19.0 '}@earendil-works/pi-coding-agent@1.5.2 --no-audit --no-fund`, { timeout_seconds: 240 });
       if (installed.exit_code !== 0) throw new Error('harness_install_failed');
@@ -26,10 +28,10 @@ fs.mkdirSync('${root}/node_modules/node/bin',{recursive:true});
 fs.rmSync('${node}',{force:true});
 fs.symlinkSync(process.execPath,'${node}');
 `));
-        const selected = await connector.execute(sandbox, `node ${root}/select-node.cjs`, { timeout_seconds: 20 });
+        const selected = await connector.execute(sandbox, `node ${root}/select-node.cjs`, { timeout_seconds: 60 });
         if (selected.exit_code !== 0) throw new Error('harness_node_selection_failed');
       }
-      const check = await connector.execute(sandbox, `${node} ${cli} --version`, { timeout_seconds: 20 });
+      const check = await connector.execute(sandbox, `${node} ${cli} --version`, { timeout_seconds: 60 });
       if (check.exit_code !== 0 || check.stdout.trim() !== '1.5.2') throw new Error('harness_version_mismatch');
     }
     await connector.write(sandbox, extension, await readFile(new URL('./pi-extension.mjs', import.meta.url)));

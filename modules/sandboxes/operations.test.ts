@@ -32,6 +32,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Cloud operation review',()=>{
    expect(ack).toMatchObject({state:'unknown',review_state:'acknowledged'});expect(ack.reviews).toHaveLength(3);
    expect((await pool.query('SELECT state FROM sessions WHERE tenant_id=$1',[tenant])).rows[0].state).toBe('open');
    await expect(lifecycle.provision(tenant,session,true)).rejects.toMatchObject({code:'resource_review_required'});
+   vi.mocked(connector.findByOperation).mockResolvedValue([{id:'candidate-a',state:'running'},{id:'candidate-b',state:'running'}]);
+   expect(await operations.review(tenant,first.id,{action:'reconcile'})).toMatchObject({state:'unknown',reason:'multiple_resources'});
+   expect((await pool.query('SELECT sandbox FROM sessions WHERE tenant_id=$1 AND id=$2',[tenant,session])).rows[0].sandbox).toBeNull();
+   expect(connector.create).toHaveBeenCalledTimes(1);
    vi.mocked(connector.findByOperation).mockResolvedValue([{id:'late-resource',state:'running'}]);
    expect(await operations.review(tenant,first.id,{action:'reconcile'})).toMatchObject({state:'completed',provider_resource_id:'late-resource'});
    expect(connector.create).toHaveBeenCalledTimes(1);

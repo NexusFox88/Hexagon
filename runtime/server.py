@@ -9,6 +9,7 @@ import base64
 import hmac
 import json
 import os
+import shutil
 import socket
 import signal
 import stat
@@ -197,8 +198,34 @@ class Runtime:
                     raise ValueError("tool_call_conflict")
                 return existing
             result = {"call": call, "state": "pending"}
-            self.save_tool(path, result)
+            if tool["binding"] in manifest.get("executors", {}):
+                result["state"] = "executing"
+                result["execution"] = "sandbox"
+                self.save_tool(path, result)
+                threading.Thread(target=self.execute_tool, args=(run_id, call, manifest["executors"][tool["binding"]]), daemon=True).start()
+            else:
+                self.save_tool(path, result)
             return result
+
+    def execute_tool(self, run_id, call, executor):
+        # Persisted executing calls never replay after a supervisor crash.
+        try:
+            candidates = ["/tmp/hexagon-runtime/node/bin/node", "/tmp/hexagon-pi/node_modules/node/bin/node", shutil.which("node")]
+            node = next((p for p in candidates if p and Path(p).exists()), None)
+            if not node:
+                raise ValueError("tool_node_unavailable")
+            self.event(run_id, "tool.sandbox.started", {"call_id": call["id"], "binding": call["binding"], "operation": call["operation"]})
+            child_env = {k: v for k, v in os.environ.items() if not k.startswith("HEXAGON_")}
+            completed = subprocess.run([node, str(Path(__file__).parent / "tool-executor.mjs")],
+                input=json.dumps({**executor, **call}), text=True, capture_output=True, timeout=120, env=child_env)
+            if completed.returncode != 0 or len(completed.stdout) > 2 * 1024 * 1024:
+                raise ValueError("tool_executor_failed")
+            result = json.loads(completed.stdout)
+        except Exception:
+            result = {"isError": True, "content": [{"type": "text", "text": "Tool execution failed or outcome unknown; do not blindly retry."}]}
+        with self.lock:
+            self.tool_result(run_id, {"id": call["id"], "result": result})
+            self.event(run_id, "tool.sandbox.completed", {"call_id": call["id"], "binding": call["binding"], "operation": call["operation"], "result": result})
 
     @staticmethod
     def save_tool(path, value):
@@ -445,7 +472,7 @@ def serve(runtime, token, port):
                     if self.command == "POST" and parts[2:] == ["tool-results"]:
                         return self.respond(200, runtime.tool_result(run_id, self.body()))
                     if self.command == "GET" and len(parts) == 2:
-                        return self.respond(200, runtime.state(run_id))
+                        return self.respond(200, {**runtime.state(run_id), "observed_at": time.time()})
                     if self.command == "GET" and parts[2:] == ["events"]:
                         cursor = int(parse_qs(parsed.query).get("after", ["0"])[0])
                         return self.respond(200, runtime.events(run_id, cursor))

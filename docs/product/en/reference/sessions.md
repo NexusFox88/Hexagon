@@ -1,6 +1,12 @@
+> Execution contract update (2026-11-29): Sessions and Agent definitions accept optional `output_schema`. Run output reports validation separately from execution state and retains the original answer. Preflight separates declared capabilities from scoped cloud observations. See [execution contracts and result recovery](../../../execution-result-contract.md) and [fresh verification evidence](../../../../testing/evidence/2026-11-29-execution-contracts.md).
+
+> Credential architecture update (2026-11-21): proxy/ingress instructions on this page are obsolete. Sandboxes call model endpoints directly. Use explicit `credential_mode` (`provider_native` or `sandbox`); see the repository `docs/secret-management.md`. Proxy-based historical results are not verification of the new contract.
+
 # Sessions HTTP contract
 
 A Session pins a working configuration and holds successive Runs. Creating one does not submit a task or prove that a cloud Sandbox can execute it. This page describes the source contract for creation, inspection, initial files and lifecycle operations. Paths include `/v1`; examples assume an authenticated backend and an origin in `HEXAGON_API_URL` without that prefix.
+
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
 
 ## Create and preflight
 
@@ -9,7 +15,7 @@ A Session pins a working configuration and holds successive Runs. Creating one d
 | `POST /v1/sessions/preflight` | 200, readiness object | Validates the proposed definition/bindings; does not insert a Session or provision its Sandbox |
 | `POST /v1/sessions` | 201, Session object | Saves pinned configuration, environment and bindings; execution begins through a separate Run submission |
 
-Both accept the same strict JSON body and allow owner/application tokens. Preflight also invokes configured credential-ingress readiness handling and checks tenant-owned connection state, secrets and compatibility. It is not a pure offline schema check, a capacity reservation, a model inference or a cloud execution receipt. A successful preflight does not reserve its checked configuration against later changes.
+Both accept the same strict JSON body and allow owner/application tokens. Preflight checks tenant-owned connection state, secrets and compatibility. It is not a pure offline schema check, a capacity reservation, a model inference or a cloud execution receipt. A successful preflight does not reserve its checked configuration against later changes.
 
 ### Request fields
 
@@ -26,14 +32,15 @@ Both accept the same strict JSON body and allow owner/application tokens. Prefli
 | `required_capabilities` | Optional array of strings; defaults to no additional required capability |
 | `tools` | Name → Tool connection UUID map; default `{}`. Direct names match `^[a-z][a-z0-9_]*$` |
 | `optional_tools` | Array of names from `tools`; default `[]`; direct Sessions only |
-| `connections` | Protected API alias → HTTP connection UUID map; default `{}`; aliases match `^[a-z][a-z0-9_]{0,63}$` |
+| `connections` | Retired compatibility field; only omitted or empty `{}` is accepted. Use named `tools` bindings. |
+| `credential_mode` | `provider_native` (default) requires implemented provider-native model isolation; `sandbox` explicitly permits the raw model credential in guest code. |
 | `variables` | Optional environment name → string map; preferred spelling |
 | `env` | Legacy environment map; default `{}`. Nonempty env together with variables is rejected |
 | `identity`, `instructions`, `context` | Optional direct-Session behavior fields, detailed below |
 
 Saved-Agent Sessions cannot override `identity`, `instructions`, `context`, `name`, `resources`, `network`, `required_capabilities` or nonempty `optional_tools`. They still require explicit Sandbox/model IDs and required Tool bindings; do not assume saved bindings are automatically supplied by this endpoint. Environment values overlay the saved Agent's defaults. An archived Agent cannot create new Sessions, including by selecting an older revision.
 
-Every declared Tool requires a binding, including optional-at-start Tools. Optional means readiness may be deferred, not that the binding may be omitted. Bound Sandbox/model and protected HTTP connections must be enabled and ready. Connections must belong to the tenant and match their expected kind. A saved Agent rejects undeclared Tool names and missing declared bindings.
+Every declared Tool requires a binding, including optional-at-start Tools. Optional means readiness may be deferred, not that the binding may be omitted. Bound Sandbox/model connections must be enabled and ready. Connections must belong to the tenant and match their expected kind. A saved Agent rejects undeclared Tool names and missing declared bindings.
 
 ### Initialization and environment
 
@@ -51,13 +58,14 @@ Environment names follow `^[A-Za-z_][A-Za-z0-9_]{0,127}$`. Reserved names includ
 
 ### Request example
 
-Save this as `session-request.json`, replacing the two example UUIDs with your verified connection IDs. The all-zero suffixes are placeholders, not provisioned resources:
+This example explicitly allows the model key inside the guest. Save it as `session-request.json`, replacing the two example UUIDs with your verified connection IDs. The all-zero suffixes are placeholders, not provisioned resources:
 
 ```json
 {
   "harness": {"id": "pi", "version": "1.5.2"},
   "sandbox_connection_id": "00000000-0000-4000-8000-000000000001",
   "model_connection_id": "00000000-0000-4000-8000-000000000002",
+  "credential_mode": "sandbox",
   "name": "Project review",
   "resources": {"idle_timeout_seconds": 60, "timeout_seconds": 600},
   "instructions": "Explain changes and report actual test results."
@@ -84,7 +92,7 @@ Creation does not accept the Run submission idempotency guarantee. If its respon
 
 Preflight returns `ready: true`, `combination`, `readiness: {status:"ready", checked_at}`, `lifecycle` and `connections`. Failure uses an error response rather than `{ready:false}`. `combination` is the resolved capability/protocol contract, not measured execution evidence.
 
-`lifecycle` includes `mode` (`serverless`, `provider_managed`, `retained`), `preservation` (`filesystem`, `memory`, `provider_managed`, `none`), `automatic_wake: true` and effective `idle_timeout_seconds` capped at timeout minus ten seconds. `connections` maps `model` and protected API aliases to `implementation`, `raw_secret_in_sandbox:false` and `delegated_token_in_sandbox`. Implementation is `external_proxy_with_native_auth` when native credential auth is declared, otherwise `external_proxy`. This map is not a list of Tool readiness statuses.
+`lifecycle` includes `mode` (`serverless`, `provider_managed`, `retained`), `preservation` (`filesystem`, `memory`, `provider_managed`, `none`), `automatic_wake: true`, `task_boundary_only: true`, `in_flight_suspend: false` and effective `idle_timeout_seconds` capped at timeout minus ten seconds. `connections.model` reports `implementation` (`provider_native` or `sandbox`), `raw_secret_in_sandbox` (true only for guest delivery) and `delegated_token_in_sandbox: false`. No model proxy or credential ingress is involved. `tool_execution` separately reports each Tool's location, credential mode, control-plane dependency and guest exposure. Local Tools do not advertise per-call approval.
 
 Creation returns `id`, nullable `agent_id`/`agent_revision`, `definition`, `env_names`, `state`, nullable `sandbox`, `created_at`, `updated_at`. Environment values are not returned. `definition` contains effective behavior/resources/network, resolved capabilities/combination, optional initialization digest and OCI image, pinned connection config/version, `tool_bindings`, `protected_api_bindings`, `message_policy:"reject_if_busy"`, lifecycle and credential boundary. Treat its evolving nested provider fields as versioned metadata, not a universal Sandbox schema.
 
@@ -168,10 +176,40 @@ curl --fail-with-body --silent --show-error --request POST \
 
 Explicit close rejects a nonterminal Run with `409 session_busy`: cancel/observe it first. Close persists intent and reconciles owned resources before confirming closure. `sandbox_creation_unconfirmed`, `sandbox_checkpoint_unconfirmed` or `sandbox_deletion_unconfirmed` require inspection of resource operations; a timeout/error is not evidence of absence. Repeating close on the same Session reconciles its resources; an already closed Session returns `{state:"closed"}`. Exported artifacts and historical Runs remain accessible; preview access is invalidated. See [resource reconciliation](../operate/reconciliation.md).
 
+### Lifecycle failure handling
+
+| Error | HTTP | Action |
+| --- | --- | --- |
+| `session_busy` | 409 | A new pause or explicit close cannot proceed with active work; observe it or explicitly cancel according to the intended task |
+| `sandbox_creation_unconfirmed` | 409 | A pending/unknown creation blocks a new pause/resume transition, or close cannot establish the original allocation; reconcile its existing operation |
+| `sandbox_lost` | 409 | Native pause/resume inspection found the exact resource absent; investigate loss rather than silently replacing the workspace |
+| `session_transition_pending` | 409 | The requested transition has not converged; query the same Session/resource before continuing |
+| `sandbox_expired` | 409 | The lifecycle cannot accept the effective resume deadline; inspect configuration and the existing operation |
+| `session_closed` | 409 | Closing/closed Sessions cannot pause or resume; historical reads remain separate |
+
+A lifecycle response is an observation of a specific transition, not a promise that the Harness is already healthy. After resume, native/provider-managed paths can leave Runtime in `restoring`; the next execution must establish readiness. Do not turn a lost-resource or unknown-operation error into an automatic replacement Session.
+
 ## Creation failures and related operations
 
 Malformed strict schemas return `400 invalid_request`. Common domain failures include `404 agent_not_found`, `404 agent_revision_not_found`, `409 agent_archived`, `404 connection_not_found`, `400 connection_kind_mismatch`, `409 connection_not_ready`, `409 tool_not_ready`, `400 missing_tool_binding`, `400 undeclared_tool_binding`, `400 ambiguous_variables` and `413 initialization_too_large`. Harness/model/network/capability incompatibility returns the corresponding compatibility reason with 400; credential readiness can fail before definition validation. Consult [errors](errors.md) rather than assuming every failure is a cloud quota problem.
 
-This page does not substitute for the remaining operation references: tenant-wide Session lists/activity, sensitive environment retrieval, current authorization, per-Session connection revocation and access/preview grants. Their route permissions remain in the [HTTP inventory](http.md); their behavior is described in [connection lifecycle](../build/connection-lifecycle.md), [private previews](../build/private-preview.md) and [initialization](../concepts/initialization.md).
+Related operation references cover: tenant-wide Session lists/activity, sensitive environment retrieval, current authorization, per-Session connection revocation and access/preview grants. Their route permissions remain in the [HTTP inventory](http.md); their behavior is described in [connection lifecycle](../build/connection-lifecycle.md), [private previews](../build/private-preview.md) and [initialization](../concepts/initialization.md).
 
 Sources: [Session schemas and operations](../../../../modules/execution/sessions.ts), [initialization](../../../../modules/execution/initialization.ts), [environment](../../../../modules/execution/environment.ts), [file inputs](../../../../modules/execution/inputs.ts), [lifecycle](../../../../modules/sandboxes/lifecycle.ts), [HTTP routes](../../../../apps/control-plane/server.ts). These are source-reviewed examples; no HTTP or cloud execution is claimed by this reference.
+
+Related endpoint contracts: [Session collections and activity](monitoring.md), [environment, authorization and proxy grants](session-access.md), [artifacts and browser preview grants](artifacts-previews.md). These routes return distinct projections and have separate permissions; do not reuse a single Session response schema for all of them.
+
+## Decide whether to repeat a request
+
+| Request whose response was lost | What to inspect | Repeat boundary |
+| --- | --- | --- |
+| Preflight | Current connection versions/readiness and the original body | It does not create a Session, but may invoke ingress recovery. Recheck readiness; do not treat the previous check as a reservation. |
+| Create Session | Your backend's creation record and tenant Session records | There is no create idempotency key here. A new POST can create a second Session; a matching name alone is not proof of identity. |
+| Upload files | Original Session's input metadata, including each path, decoded size and SHA-256 | Repeating the same bytes replaces those paths only while the initial-upload window is still open. Once any Run is submitted, do not retry this route to edit the workspace. |
+| Read Session / initialization / files | Original Session ID and current authorization | Read again with the same ID. Different responses at different times are not an atomic snapshot or evidence that creation must be repeated. |
+| Pause / resume | Current Session state, pause scope and original resource operations | Repeating the same target action can return the target state or reconcile the pending transition. Do not issue the opposite action just to escape a pending state. |
+| Close | Original Session and unresolved create/checkpoint/delete operations | Repeat close for that same Session according to reconciliation; do not delete its private identifiers while cleanup is uncertain. |
+
+For uploaded `notes.txt` containing the five bytes `hello`, the metadata has `size:5` and SHA-256 `2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824`. This is a calculated example, not a server response receipt. Upload returns the request's file order; listing sorts by path, so compare by path and digest rather than array position. Neither response represents later Agent edits inside the Sandbox.
+
+Schema validation, domain validation and actual execution are separate stages. For example, an unknown top-level field fails the strict request schema, a syntactically valid but unavailable Harness fails catalog resolution, and a valid ready Session can still fail later during cloud provisioning. `variables` together with a nonempty `env` is rejected by domain handling, not by the initial Session schema alone. Do not classify all of these as identical validation failures or claim an HTTP schema fixture verifies cloud readiness.

@@ -11,7 +11,7 @@ Local and hosted refer to the control plane. Real acceptance uses cloud sandboxe
 - Persist events before streaming them. Client disconnect does not cancel a Run.
 - Unknown remote operation outcomes require reconciliation, not blind retry.
 - Both Python and TypeScript SDKs must pass the full journey.
-- Do not make git commits or publish anything for this task.
+- Commit or publish only when explicitly requested by the user.
 
 ## Verification
 Use package.json scripts as they become implemented. Record real command results in testing/evidence; do not label planned tests as passed. Real provider and model tests are separate from deterministic simulations. Preserve resource IDs in local private evidence so failed cleanup can be retried.
@@ -26,3 +26,8 @@ Use package.json scripts as they become implemented. Record real command results
 - Keep non-documentation source, comments, configuration and example messages in English. Documentation and README files may be multilingual.
 - Store localized Chinese strings and intentional Unicode regression fixtures as Unicode escapes; preserve runtime localization and Unicode coverage.
 - Run `testing/source-language.test.ts` to enforce this boundary.
+
+## Marketing website ownership
+- The marketing website is maintained only in https://github.com/NexusFox88/Haxegon-Website. The original local checkout is `<website-checkout>`; on other devices, clone that repository into any directory.
+- The former `website/` directory has been removed from this product repository. Do not recreate it, copy website changes back here, or deploy this repository as the marketing website.
+- For website work, switch to the standalone repository and follow its `AGENTS.md` and `DEPLOYMENT.md`. Its `main` pushes automatically deploy to Cloudflare; the product Console and shared brand masters remain in this repository.

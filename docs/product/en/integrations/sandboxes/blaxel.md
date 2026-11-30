@@ -2,6 +2,8 @@
 
 Blaxel supplies files, commands, private preview, and provider-managed automatic standby. Use it for tasks that do not require Hexagon domain allowlists or OCI Harness execution; neither capability is currently declared by this connector.
 
+> Version scope: [November 20, 2026 development snapshot](../../changelog.md#documentation-snapshot--november-20-2026).
+
 ## Configure a connection
 
 Prepare the target workspace and an API key with appropriate access. Each connection stores its own workspace and credential instead of relying on process-global workspace settings. The API key stays in the control plane, not Sandbox environment.
@@ -64,6 +66,8 @@ Blaxel ingress uses IPv6. The connector prepares a bridge for IPv4-only user app
 
 The declared capability is automatic_standby, not platform-controlled pause_resume. The provider chooses standby timing. Neither DEPLOYED state nor a local idle timer establishes actual compute or billing state. Submit the next Run to the same Session; the platform checks and prepares Runtime. Arbitrary background commands are not treated as safely replayable services.
 
+Each active Run uses a bounded provider-native process `keepAlive` guard. The guard reads only local Runtime state, exits at Run completion, and has a provider-enforced timeout; it neither contacts the control plane nor holds the entire Session awake indefinitely. The persistent Runtime daemon itself does not request keep-alive. This follows the provider's [process lifecycle contract](https://docs.blaxel.ai/Sandboxes/Processes). A detached process without `keepAlive` can be suspended while it is still doing work.
+
 Verify file, conversation, and process continuity separately for each Harness. A successful request, elapsed wait, or successful single turn does not prove the idle journey. Keep unobservable billing state unknown; do not promise zero idle charges.
 
 ## Networking and cleanup
@@ -88,3 +92,11 @@ Timeouts, authentication failures, and network errors do not mean resource absen
 Complete a real task with response, file bytes, preview authorization, continuation, and confirmed compute/endpoint cleanup. Add independent recovery checks for standby-dependent applications. Historical [Blaxel evidence](../../../../../testing/evidence/2026-11-15-blaxel.md) and the [execution matrix](../../../../../testing/execution-matrix.md) retain dates and scope. No cloud task was rerun while writing this page.
 
 Sources: [connector](../../../../../integrations/sandboxes/blaxel.ts), [lifecycle strategies](../../../../serverless-sessions.md). Next: [idle and wake](../../build/idle-and-wake.md), [reconciliation](../../operate/reconciliation.md), [Sandbox overview](../sandboxes.md).
+
+## Treat preview allocation and compute as separate recovery work
+
+Two callers can request the same port while the preview endpoint is still being created. The connector uses the deterministic port name and can recover an already-created endpoint after a conflicting response. Do not create another Sandbox or make the endpoint public to recover this race. Retain the original Session, port and resource identity, then inspect that endpoint and its private access state.
+
+The [concurrent-preview investigation](../../../../../testing/evidence/2026-11-15-blaxel.md) preserves earlier failures and later successful independent-caller and overlapping dual-SDK journeys. Its final audit checked eight exact resources and their preview collections. It does not prove arbitrary concurrency or attribute every earlier 502 to the reproduced 409 race. During cleanup, a provider read failure leaves uncertainty; it is not evidence of endpoint absence.
+
+Use [Blaxel integration notes](../../../../blaxel.md) for connector context and [verified combinations](../verified-combinations.md) for task versus lifecycle evidence. Next: [private previews](../../build/private-preview.md), [resource reconciliation](../../operate/reconciliation.md), [verified combinations](../verified-combinations.md).

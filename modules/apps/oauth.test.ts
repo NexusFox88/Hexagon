@@ -9,7 +9,7 @@ it.skipIf(!process.env.TEST_DATABASE_URL)('persists tenant-scoped consent, rejec
  const pool=openDatabase(process.env.TEST_DATABASE_URL!);const tenant=`oauth-${randomUUID()}`;const secrets=new SecretStore(pool,new SecretCipher(randomBytes(32)));const connections=new Connections(pool,secrets,[]);const oauth=new ApplicationOAuth(pool,secrets);
  try{
  await pool.query('INSERT INTO tenants(id,name) VALUES($1,$1)',[tenant]);
- const c=await connections.create(tenant,{kind:'tool',provider:'notion',name:'Notion',config:{operations:['read_page']}});
+ const c=await connections.create(tenant,{kind:'tool',execution:{location:'control_plane'},provider:'notion',name:'Notion',config:{operations:['read_page']}});
  await oauth.configure(tenant,'notion',{client_id:'fixture-client',client_secret:'client-private',redirect_uri:'http://127.0.0.1:8787/oauth/callback'});
  await expect(oauth.configure(tenant,'notion',{client_id:'id',client_secret:'key',redirect_uri:'http://external.example/oauth/callback'})).rejects.toThrow();
  const cancelled=await oauth.start(tenant,c.id);await oauth.cancel(tenant,cancelled.id);

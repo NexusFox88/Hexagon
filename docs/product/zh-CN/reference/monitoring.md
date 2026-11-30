@@ -1,10 +1,12 @@
 # 监控与集合查询 HTTP 契约
 
-这些读取模型反映持久化控制平面状态，不是直接 Provider 检查、账单测量或模型执行成功证明。全部 `/v1` 路由要求认证和租户归属。Health、Session 列表/活动允许应用 Token；overview、pending、Fleet 要求 owner。
+这些读取模型反映持久化控制平面状态，不是直接 Provider 检查、账单测量或模型执行成功证明。全部 `/v1` 路由要求认证和租户归属。Health、Run 集合与 Session 列表/活动允许应用 Token；overview、pending、Fleet 要求 owner。
+
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
 
 ## 健康检查
 
-`GET /v1/health` 查询数据库，返回 process_id、布尔 active_runs、api/database 就绪、credentials、credential_access、execution。可选健康服务可能返回 not_configured。Credentials.state=unavailable 时返回 **503**，其他正常响应为 **200**；数据库异常进入服务器错误处理。必须检查字段，不能只看状态码：处理器不会把每一种 execution/access 降级情况都转换成 503。
+`GET /v1/health` 查询数据库，返回 process_id、布尔 active_runs、api/database 就绪、credentials、execution。可选健康服务可能返回 not_configured。Credentials.state=unavailable 时返回 **503**，其他正常响应为 **200**；数据库异常进入服务器错误处理。必须检查字段，不能只看状态码：处理器不会把每一种 execution 降级情况都转换成 503。
 
 ```sh
 curl --fail-with-body --silent --show-error \
@@ -86,4 +88,71 @@ curl --fail-with-body --silent --show-error \
 
 Closed Session 的 runtime_state 显示 stopped，其他使用持久绑定状态。Latest_run 含 id/state/updated_at，按创建时间倒序选取。资源操作包含 id、kind、state、provider_resource_id、reason（仅 unknown/rejected 时填入）、updated_at，按创建时间/ID 排列，无记录为空数组。它不是实时 Provider 轮询，不能证明所有远端资源不存在；200 个 Session 的上限也不能用于确认全局清理。
 
-查询值不合法返回 `400 invalid_request`；应用 Token 访问 owner 路由返回 `403 owner_token_required`；未认证返回 401。具体调查使用[资源操作](resource-operations.md)与 [Runs](runs.md)。来源：[查询实现](../../../../modules/execution/queries.ts)、[Fleet 投影](../../../../modules/execution/sessions.ts)、[HTTP 路由](../../../../apps/control-plane/server.ts)。示例经过源码审阅，本轮没有查询真实部署或执行监控验收。
+查询值不合法返回 `400 invalid_request`；应用 Token 访问 owner 路由返回 `403 owner_token_required`；未认证返回 401。具体调查使用[资源操作](resource-operations.md)与 [Runs](runs.md)。来源：[查询实现](../../../../modules/execution/queries.ts)、[Fleet 投影](../../../../modules/execution/sessions.ts)、[HTTP 路由](../../../../apps/control-plane/server.ts)。[监控契约审阅](../../../../testing/evidence/2026-11-20-monitoring-http-contract-review.json)通过当前处理器和真实 PostgreSQL，在新建并迁移的隔离 schema 中完成 36 项检查，覆盖角色、租户隔离、分页、search/state 语义、pending 分类、活动重叠、Fleet 上限与就绪响应。测试后已删除 schema。这些是受控的持久状态 fixture，不是云监控或网络传输验收。
+
+## SDK 示例：分别读取运维视图
+
+使用已初始化的 owner 客户端，因为 overview 和 pending 仅限 owner。这些函数只读，并保留各集合的响应外层，包括各自的 `next_offset`。仅定义函数不会请求接口。TypeScript 片段使用 SDK 初始化时导入的 `Hexagon`。
+
+```python
+def read_operations_page(client, session_offset=0, pending_offset=0):
+    return {
+        'overview': client.overview(),
+        'sessions': client.list_sessions(limit=25, offset=session_offset, state='open'),
+        'pending': client.pending(limit=25, offset=pending_offset),
+        'activity': client.session_activity('24h'),
+    }
+
+
+def read_authenticated_health(client):
+    return client.request('GET', '/health')
+```
+
+```typescript
+async function readOperationsPage(
+  client: Hexagon, sessionOffset = 0, pendingOffset = 0,
+) {
+  return {
+    overview: await client.overview(),
+    sessions: await client.listSessions({ limit: 25, offset: sessionOffset, state: 'open' }),
+    pending: await client.pending(25, pendingOffset),
+    activity: await client.sessionActivity('24h'),
+  };
+}
+
+async function readAuthenticatedHealth(client: Hexagon) {
+  return await client.request('GET', '/health');
+}
+```
+
+
+`read_operations_page` / `readOperationsPage` 返回四次独立查询的观察，不是一个一致快照。Session 页的 `next_offset` 用作下一次 `session_offset` / `sessionOffset`，pending 页的游标则单独用作 `pending_offset` / `pendingOffset`。null 表示对应集合已到本次观察的末尾；不要把 Session offset 用于 pending，也不要由单页推断租户总量。并发变化可能移动 offset 分页。
+
+示例只选 open Session，不包含所有未关闭 Session。overview 的未知操作计数可能包含已 acknowledged、因而不在 pending 队列中的操作；activity 类别也可能重叠，不能直接相加得到总资源数。pending 行用于提示调查：行动前读取对应审批、Tool 调用或资源操作，并重新核对当前状态。不要把这个只读函数扩展为自动批准循环。
+
+通用 `request` 接收 `/health`，SDK 会补 `/v1`；传 `/v1/health` 会重复前缀。成功时返回 JSON，health 的 503 会成为 SDK 异常，不会由该函数作为普通状态对象返回。200 中仍可能有降级的执行或访问状态。读取结果不证明实时 Provider 状态或全局资源清理。鉴权、角色、校验、网络和解码错误向调用方传播；组合函数在首次失败时停止，没有内置部分结果恢复。
+
+
+## 比较不同视图，不拼出虚假的总数
+
+考虑这样一组持久状态：A 为 open，存在 running Run；B 为 paused，存在 queued Run；C 为 open，没有活动 Run；D 已 closed，但其 completed Run 曾在最近一小时执行。另有两条 unknown 资源操作，其中一条已 acknowledged，另一条仍待检查。
+
+| 观察项 | 预期值 | 原因 |
+| --- | --- | --- |
+| Overview `open_sessions` | 2 | 只计 A、C；paused 的 B 不属于 open |
+| Activity `active_sessions` | 2 | A、B 存在非终态 Run |
+| Activity `idle_sessions` | 1 | C 为 open 且无活动任务 |
+| Activity `paused_sessions` | 1 | B 同时计入 paused 与 active |
+| 最后一个小时桶 | 3 | A/B 的执行与该区间重叠，D 已完成的 Run 也曾与该区间重叠 |
+| Overview `unknown_operations` | 2 | 包含已 acknowledged 项 |
+| Pending 中的 resource 行 | 1 | 排除已 acknowledged 项 |
+
+不要把 active、idle、paused 相加当作 Session 总数，也不要直接用历史桶与当前 active 数量比较。Acknowledgement 改变的是调查队列，不代表已消除记录中的不确定性或确认远程资源状态。决定动作前先读取底层记录。
+
+## 理解空结果与不健康响应
+
+- 集合查询的 `state` 是有长度限制的文本，不按 enum 校验。未知状态可以返回 `200` 与空列表，不能据此证明没有任务。相反，activity 的 `period=30d` 等非法值返回 `400 invalid_request`。
+- Search 是不区分大小写的字面子串匹配，`%`、`_` 在这里不是 SQL 通配符。使用 URL 编码，确保服务端收到预期文本。
+- 集合的 `next_offset: null` 只描述本次查询观察到的末尾。Fleet 没有下一页游标，最多返回 200 个 Session；这些观察都不能证明全局资源已清理。
+- 已关闭 Session 在 Fleet 中的 `runtime_state` 被投影为 `stopped`，Session 集合则暴露记录中的 Runtime binding 状态。字段不同前先确认各投影定义，不要将差异当作新的实时观察。
+- 凭据不可用时，Health 返回 `503`，响应体仍为包含 `credentials.state` 的健康对象，而不是通常的 `{error:{code}}`。`curl --fail-with-body` 返回失败时仍保留该响应体。当前 SDK 的通用 request 将它转换为 status 503、code `http_error` 的异常，上文 helper 不会返回其中的健康字段。独立 liveness 返回 `200` 不能抵消 readiness 失败。

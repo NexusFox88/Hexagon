@@ -14,7 +14,7 @@ const data = resolve('.local/startup', schema);
 const url = new URL(process.env.DATABASE_URL ?? 'postgres://hexagon@127.0.0.1:55432/hexagon');
 const admin = openDatabase(url.toString());
 url.searchParams.set('options', `-c search_path=${schema}`);
-const env = { ...process.env, DATABASE_URL: url.toString(), HEXAGON_DATA_DIR: data, HEXAGON_LOCAL_DISCOVERY_FILE:resolve(data,'discovery.json'), HOST: '127.0.0.1', PREVIEW_HOST: '127.0.0.1', HEXAGON_ACCESS_PORT:'0' };
+const env = { ...process.env, DATABASE_URL: url.toString(), HEXAGON_DATA_DIR: data, HEXAGON_LOCAL_DISCOVERY_FILE:resolve(data,'discovery.json'), HOST: '127.0.0.1', PREVIEW_HOST: '127.0.0.1' };
 const fixture = Fastify();
 const toolKey = randomBytes(32).toString('hex');
 fixture.get('/auth/check', async (req, reply) => req.headers.authorization === `Bearer ${toolKey}` ? { ok: true } : reply.code(401).send({ error: 'invalid' }));
@@ -36,7 +36,7 @@ async function start() {
   child = spawn(releaseRoot?process.execPath:'npm', releaseRoot?['apps/control-plane/main.js']:['run', 'dev'], { cwd:releaseRoot, env: { ...env, PORT: String(apiPort), PREVIEW_PORT: String(previewPort) }, detached: true, stdio: 'ignore' });
   closed = once(child, 'exit');
   const base = `http://127.0.0.1:${apiPort}`;
-  for (let i = 0; i < (process.env.HEXAGON_ACCESS_TUNNEL?700:100); i++) {
+  for (let i = 0; i < 100; i++) {
     if (child.exitCode !== null || child.signalCode !== null) throw new Error('startup_failed');
     try { if ((await fetch(`${base}/health/live`, { signal: AbortSignal.timeout(500) })).ok) return base; } catch {}
     await pause(100);
@@ -82,7 +82,7 @@ try {
   evidence.local_identity={console_bootstrap:true,owner_not_exposed:true,sdk_discovery:true};
   const before = await client.request('GET', '/health');
   check(before.database === 'ready' && before.credentials.state === 'ready' && before.execution.state === 'running', 'initial_health');
-  const connection = await client.createConnection({ kind: 'tool', provider: 'http-json', name: 'Restart credential verification', credential: toolKey, config: { base_url: toolBase, operations: {} } });
+  const connection = await client.createConnection({ kind: 'tool', provider: 'http-json', name: 'Restart credential verification', credential: toolKey, execution: { location: 'control_plane', credential_mode: 'provider_native' }, config: { base_url: toolBase, operations: {} } });
   check((await client.validateConnection(connection.id)).status === 'ready', 'initial_credential_validation');
   await client.updateConnection(connection.id, { enabled: true });
   const agent = await client.createAgent({ name: 'Persistent definition', harness: { id: 'opencode', version: '1.2.27' } });

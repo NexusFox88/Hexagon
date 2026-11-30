@@ -43,9 +43,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Per-invocation authorization re
         const row = await connections.create(tenant, { kind, name: kind, provider: 'fixture', credential: 'fixture' });
         await connections.validate(tenant, row.id); await connections.patch(tenant, row.id, { enabled: true }); ids[kind] = row.id;
       }
-      const tool = await connections.create(tenant, { kind: 'tool', name: 'Unconnected reports', provider: 'http-json', config: { base_url: target, operations: { write: { path: '/write', method: 'POST', description: 'Report write', approval: true } } } });
+      const tool = await connections.create(tenant, { kind:'tool',execution:{location:'control_plane'}, name: 'Unconnected reports', provider: 'http-json', config: { base_url: target, operations: { write: { path: '/write', method: 'POST', description: 'Report write', approval: true } } } });
       const before = await connections.get(tenant, tool.id);
-      const agent = await sessions.createAgent(tenant, { name: 'deny', harness: { id: 'fixture', version: '1' }, tools: [{ name: 'reports', required_at_start: false }] });
+      const agent = await sessions.createAgent(tenant, { credential_mode:'sandbox', name: 'deny', harness: { id: 'fixture', version: '1' }, tools: [{ name: 'reports', required_at_start: false }] });
       const session = await sessions.create(tenant, { agent_id: agent.id, sandbox_connection_id: ids.sandbox!, model_connection_id: ids.model!, tools: { reports: tool.id } });
       const run = await runs.submit(tenant, session.id, 'first', 'Write report');
       const lease = await runs.claim('deny-worker');

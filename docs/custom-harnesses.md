@@ -15,7 +15,7 @@ Use authenticated `POST /v1/harness-packages`, TypeScript `client.registerHarnes
   "protocol": "hexagon-json-v1",
   "interpreter": "python3",
   "entrypoint": "main.py",
-  "capabilities": ["conversation", "tools"],
+  "capabilities": ["conversation", "tools", "initialization"],
   "model_providers": ["anthropic-compatible"],
   "files": [{ "path": "main.py", "content": "<your source code>" }]
 }
@@ -25,13 +25,14 @@ Source packages allow Python 3 or Node as the entry interpreter, up to 32 UTF-8 
 
 The API returns the SHA-256 digest and the definition. Registrations belong to the authenticated tenant. Re-registering identical content is idempotent; changing any content under an existing id/version returns `harness_version_conflict`. Publish a new version to change behavior. Both catalog discovery and execution resolve the tenant's exact version. Packages survive control-plane restarts. There is no package deletion endpoint yet, so existing pinned Sessions retain their dependency.
 
-Select the returned id/version in an AgentDefinition, then create a Session and submit Runs through the usual API. Capabilities are author declarations; they enable compatibility checks but do not certify that arbitrary uploaded code fulfills the contract. Each deployment should validate the combinations it exposes.
+Select the returned id/version in an AgentDefinition, then create a Session and submit Runs through the usual API. Declare `initialization` only when the package consumes the supplied system/context contract; the working Python example below does. Older packages without this declaration reject identity/context requests before resource allocation. Register a new immutable version when updating such a package. Capabilities are author declarations; they enable compatibility checks but do not certify that arbitrary uploaded code fulfills the contract. Each deployment should validate the combinations it exposes.
 
 ## Runtime contract: hexagon-json-v1
 
 The program starts in the Session workspace and receives one JSON object on stdin, followed by EOF:
 
 - `protocol`, `run_id`, `input`.
+- `initialization`: compiled system instructions, first-turn context, output schema and identity digest. Apply system instructions on each turn and seed context only when creating the native conversation; retain history on continuation.
 - `model`: the user-configured `base_url` and `model` name. Call this endpoint directly.
 - `native_session`: omitted on the first Run; the previously completed result's opaque native identifier on follow-up Runs.
 - `artifact_directory`: workspace-relative export directory for this Run.
@@ -39,7 +40,7 @@ The program starts in the Session workspace and receives one JSON object on stdi
 
 `HEXAGON_MODEL_KEY` contains the model credential. `HEXAGON_TOOL_TOKEN` authorizes the Run-scoped local tool mailbox. Neither the provider account credential nor a control-plane API token is supplied. Runtime supervises the Harness process. Cancellation stops its process group and captured Linux descendants, including separate descendant process groups, before reporting termination; see the Runtime lifecycle boundary in architecture.md.
 
-For an external tool, POST to `http://127.0.0.1:8765/tools/<run_id>/call` with `Authorization: Bearer <HEXAGON_TOOL_TOKEN>` and `{ "id": "<UUID>", "name": "<declared name>", "arguments": {} }`. Poll/retry using the *same* id and arguments until `state` is `completed`; consume `result`, including `isError`. The control plane handles authorization and approval waits. Do not bypass this mailbox to call a bound credential Tool directly.
+For an external tool, POST to `http://127.0.0.1:8765/tools/<run_id>/call` with `Authorization: Bearer <HEXAGON_TOOL_TOKEN>` and `{ "id": "<UUID>", "name": "<declared name>", "arguments": {} }`. Poll/retry using the *same* id and arguments until `state` is `completed`; consume `result`, including `isError`. Ordinary preauthorized Tools execute through this Sandbox-local mailbox without contacting the control plane. Explicit control-plane broker Tools have an online dependency for dispatch and interactive authorization/approval; they are not part of the autonomous journey. Do not bypass the declared execution policy to call a bound credential Tool directly.
 
 Emit exactly one final JSON line on stdout:
 
@@ -51,7 +52,7 @@ Emit exactly one final JSON line on stdout:
 
 ## Working example
 
-`examples/harnesses/python-agent/main.py` is a small model-driven Agent loop: it calls the configured Anthropic-compatible model, exposes a shell tool within the Sandbox, connects declared external tools through the mailbox, and keeps conversation history inside the same Sandbox. It has bounded steps and generic failure output. It is an illustrative Harness, not an additional isolation boundary inside the Sandbox.
+`examples/harnesses/python-agent/main.py` is a small model-driven Agent loop: it calls the configured Anthropic-compatible model, exposes a shell tool within the Sandbox, connects declared external tools through the mailbox, and keeps conversation history inside the same Sandbox. It consumes initialization system/context, has bounded steps and generic failure output. Its history resides alongside the package under the managed `hexagon-packages` directory; providers with ephemeral `/tmp` preserve that directory under their configured persistent root. It is an illustrative Harness, not an additional isolation boundary inside the Sandbox.
 
 Real acceptance command:
 

@@ -2,6 +2,8 @@
 
 Acceptance comes from the [user journey](../../../../testing/journey-source.md), refined by the [acceptance ledger](../../../../testing/acceptance.md), including the later minimal Session entry. A saved Agent is optional. Do not reduce acceptance to what the current implementation or a convenient runner already covers.
 
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
+
 ## Choose the right level
 
 | Level | What it establishes | What it does not establish |
@@ -66,6 +68,34 @@ For the full Web task, use the fixed [filter application](../../../../testing/fi
 
 Keep separate branches for connection rotation/disable/delete, Tool refusal/expiration, worker and Runtime failure, cancellation races, uncertain create/delete outcomes, tenant isolation, and actual allowed/denied network probes. Exercise supported pause/resume or other capabilities explicitly. A conversation-only Harness cannot be credited with Tools or previews. A successful compatibility row does not silently cover these branches.
 
+## Read test outcomes, not just exit codes
+
+The current testing/tenant-boundaries.test.ts uses `describe.skipIf(!process.env.TEST_DATABASE_URL)`. Without database configuration it can exit 0 while reporting one skipped test: no tenant-isolation assertion ran. Full gates therefore reject a missing TEST_DATABASE_URL before starting their tests.
+
+The [2026-11-20 missing-database check](../../../../testing/evidence/2026-11-20-test-gates-docs.json) observed:
+
+| Command | Observation | Valid conclusion |
+| --- | --- | --- |
+| `npm run verify` | Exit 1 requiring TEST_DATABASE_URL | Gate rejected a missing prerequisite; no full regression pass or failure was established |
+| `npm run verify:packages` | Exit 1 requiring TEST_DATABASE_URL | Installed-artifact acceptance did not start; no SDK pass |
+| `npm test -- testing/tenant-boundaries.test.ts` | Exit 0 with one skipped test | Scenario unexecuted; no isolation pass |
+
+This check deliberately removed the child process's database variable, connected to no database and produced no cloud evidence. During normal acceptance, inspect executed/skipped counts, failures and actual assertions alongside exit status. Recording zero-execution output as passed silently removes required coverage.
+
+## Schema isolation has boundaries
+
+[Database setup](../../../../testing/database-setup.ts) creates a random hexagon_test_... schema in the configured database, migrates it and provides a connection with the matching search_path through test context. [Environment setup](../../../../testing/test-environment.ts) supplies that connection to tests. Normal teardown deletes the corresponding schema. This does not automatically isolate every external service, extension or database-level action; use a dedicated disposable database.
+
+A forcibly terminated process may not run teardown. Identify the original process and specific schema ownership before removing leftovers. Prefix-based bulk deletion is not ownership verification. Retain private failure records so cleanup cannot accidentally affect a development workspace.
+
+## Keep installed-artifact and source checks separate
+
+verify:packages checks its database prerequisite before packaging. It then builds a TypeScript tarball and Python wheel, installs them in independent temporary directories, and uses HEXAGON_TEST_TS_MODULE and HEXAGON_TEST_PYTHON_PATH to run selected API/SDK suites against installed artifacts. The script names specific test files; it does not automatically cover every SDK method.
+
+A repository import or TypeScript compile cannot prove that a distributed package includes all required files. A successful package import cannot prove a real-model journey. Record source checks, installed-package checks and real-cloud checks separately, linking package SHA-256, version and source revision/snapshot.
+
+The script writes the fixed path .local/evidence/sdk-packages.json, so a rerun replaces the current record there. Preserve earlier records needed for investigation and keep temporary consumer directories required by subsequent cloud runners. Failure can occur before a record is written or during build, installation or tests. An absent file or an old verified record cannot substitute for the current command's outcome.
+
 ## Evidence template
 
 This is an unexecuted template, not a passing report. Replace each placeholder with an observation and retain failed attempts.
@@ -89,10 +119,15 @@ failures: []
 not_tested: []
 cleanup:
   status: not_checked
-  provider_absence_confirmed_at: null
+  completion_basis: null
+  confirmed_at: null
+  associated_resources_checked: null
+  private_provider_receipt_reference: null
   unresolved_operation_count: null
   private_journal_reference: null
 ```
+
+Interpret `cleanup.status` independently from task success. Use `not_checked`, `pending`, `failed` or `confirmed` with the actual observations; these are report labels, not new API states. `completion_basis` names the Provider-specific condition: confirmed absence may suffice for one resource, while another requires a completed deletion receipt and associated-resource checks. `null` unresolved_operation_count means unknown, not zero. A failed model task can still have confirmed cleanup, and a successful reply can still leave cleanup pending. Keep each attempt's execution and cleanup conclusions separate.
 
 Public evidence in testing/evidence contains sanitized commands, timestamps, scope, assertions, failures and cleanup conclusions. Keep actual Session/Run/resource/operation IDs, provider receipts, endpoint identifiers and useful correlation data in access-controlled local evidence. Do not publish keys, raw prompts, request bodies or backups. Do not strip the private IDs needed to retry cleanup.
 

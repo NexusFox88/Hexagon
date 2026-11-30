@@ -2,9 +2,13 @@
 
 Connections describe tenant-owned Sandbox, model, Tool or protected HTTP services. Application tokens may list/read connections; creation, updates, validation, discovery, disconnect, dependency/usage queries and deletion require owner identity. Values in examples assume an API origin without `/v1` and a suitable backend token.
 
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
+
+Legacy `kind=http` records are read-only apart from renaming, disabling and deletion. Creation, validation, re-enabling and credential/configuration updates reject with `protected_http_retired_use_tools`. Use a named `http-json` Tool connection.
+
 ## Create and read
 
-`POST /v1/connections` accepts a strict object: required kind (`sandbox`, `model`, `tool`, `http`), nonempty provider, name (1–200 characters), optional config (object, default `{}`), optional credential (1–32,768 characters) or secret_id (managed Secret UUID). Credential and secret_id are mutually exclusive. The selected adapter parses config; the generic object schema is not proof that arbitrary provider fields are valid. A referenced managed Secret must exist and be enabled.
+`POST /v1/connections` accepts a strict object: required kind (`sandbox`, `model`, `tool`), nonempty provider, name (1–200 characters), optional config (object, default `{}`), optional credential (1–32,768 characters) or secret_id (managed Secret UUID). Credential and secret_id are mutually exclusive. The selected adapter parses config; the generic object schema is not proof that arbitrary provider fields are valid. A referenced managed Secret must exist and be enabled.
 
 Prepare `connection-create.json` using the provider-specific [integration guide](../integrations/choose.md). Keep credential-bearing files private. There is no universal JSON body that configures every provider.
 
@@ -114,4 +118,4 @@ curl --fail-with-body --silent --show-error --request DELETE \
 
 Deletion does not clean up a Session for you, delete a managed Secret or revoke Provider credentials. Repeated deletion returns `404 connection_not_found`. Other shared errors include `400 invalid_request`, `400 ambiguous_credential`, `400 unsupported_connection_provider`, and managed Secret errors. Inspect returned validation on HTTP 200 instead of equating transport success with readiness.
 
-Sources: [connections](../../../../modules/connections/connections.ts), [usage queries](../../../../modules/connections/usage.ts), [routes](../../../../apps/control-plane/server.ts). No live credentials, provider validation or connection mutations were performed in this documentation pass. OAuth authorization/status contracts are separate remaining reference work. Next: [connection workflow](../build/connection-lifecycle.md), [HTTP overview](http.md).
+Sources: [connections](../../../../modules/connections/connections.ts), [usage queries](../../../../modules/connections/usage.ts), [routes](../../../../apps/control-plane/server.ts). A [dedicated model-connection exercise](../../../../testing/evidence/2026-11-20-docs-credential-rotation-cloud.json) verified credential replacement, validation, explicit enablement and a new cloud Session, followed by cleanup. It did not rotate or revoke an upstream account key or verify every connection provider. For consent and flow-state responses, see the [OAuth contract](oauth.md). Next: [connection workflow](../build/connection-lifecycle.md), [HTTP overview](http.md).

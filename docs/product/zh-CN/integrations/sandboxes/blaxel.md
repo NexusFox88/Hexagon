@@ -2,6 +2,8 @@
 
 Blaxel 为 Hexagon 提供文件、命令和私有预览，以及 Provider 管理的自动 standby。适用于不要求 Hexagon 域名 allowlist 或 OCI Harness 的任务；这两项当前不在该连接器的能力声明中。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../../changelog.md#文档快照2026-年-11-月-20-日)。
+
 ## 配置连接
 
 准备目标 workspace 与有相应访问权限的 API key。每个连接独立保存 workspace 和凭据，不依赖进程全局工作区设置。API key 保留在控制平面，不放进 Sandbox 环境。
@@ -88,3 +90,15 @@ Provider 响应超时、鉴权失败或网络错误不等于资源不存在。�
 完成一次真实任务需核对回答、文件字节、预览授权、后续对话和关闭后的计算及端点清理。需要 standby 的应用增加独立恢复检查。历史 [Blaxel 证据](../../../../../testing/evidence/2026-11-15-blaxel.md)与[执行矩阵](../../../../../testing/execution-matrix.md)提供有日期和范围的记录，本页写作没有重新运行云任务。
 
 依据：[连接器](../../../../../integrations/sandboxes/blaxel.ts)、[生命周期策略](../../../../serverless-sessions.md)。下一步：[空闲与唤醒](../../build/idle-and-wake.md)、[清理对账](../../operate/reconciliation.md)、[Sandbox 总览](../sandboxes.md)。
+
+## 分别处理预览端点与计算资源恢复
+
+两个调用方可能在预览端点尚未创建完成时请求同一个端口。连接器使用确定性的端口名称，并可在冲突响应后找回已创建端点。不要通过新建另一个 Sandbox 或将端点改成公开来处理该竞态；保留原 Session、端口与资源身份，检查对应端点及其私有访问状态。
+
+[并发预览调查](../../../../../testing/evidence/2026-11-15-blaxel.md)保留早期失败，以及后续独立调用方、重叠双 SDK 旅程通过的结果。最后审计检查八个精确资源及其预览集合，但不证明任意并发负载，也没有把所有早期 502 都归因于复现的 409 竞态。清理中 Provider 读取失败仍是未知，不能作为端点不存在的证据。
+
+连接器背景见[Blaxel 集成说明](../../../../blaxel.md)，任务与生命周期证据见[已验证组合](../verified-combinations.md)。下一步：[私有预览](../../build/private-preview.md)、[资源对账](../../operate/reconciliation.md)、[已验证组合](../verified-combinations.md)。
+
+## Run 执行期间的原生保活
+
+每个执行中的 Run 使用供应商原生、具有超时上限的 `keepAlive` 进程。该辅助进程只读取 Sandbox 内 Runtime 状态，在 Run 结束时退出，不访问控制面，也不会让整个 Session 永久运行。常驻 Runtime 本身不请求保活。供应商的[进程生命周期文档](https://docs.blaxel.ai/Sandboxes/Processes)说明：普通后台进程不自动阻止休眠。完整验收以[当前自主执行矩阵](../../../../../testing/autonomous-execution-matrix.md)为准；实现原生保活并不等于所有 Harness 已通过验证。

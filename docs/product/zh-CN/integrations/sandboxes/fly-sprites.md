@@ -2,6 +2,8 @@
 
 Sprites 提供持久工作区、命令执行和私有访问，自动 standby 由 Provider 管理。它与 Fly Machines 是不同集成：API provider 为 `sprites`，资源是 Sprite，不使用 Machines 的 App、机器镜像和网络配置。当前 Sprites 连接器不声明 OCI 或网络 allowlist。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../../changelog.md#文档快照2026-年-11-月-20-日)。
+
 ## 配置与验证
 
 准备有目标 Sprite 账户访问权限的 Token，通过连接 credential 提交。Token 只保留在控制平面。下面使用本地管理客户端；hosted 初始化见[自托管](../../operate/self-host.md)。SPRITES_TOKEN 是本例读取的私有环境变量名，不是给 Agent 注入的变量。
@@ -78,3 +80,17 @@ Provider 的 standby 可能早于平台 idle_timeout。下一次提交仍使用�
 本页核对了配置与实现，未新增实云验证。历史单轮与完整旅程见[扩展矩阵](../../../../../testing/evidence/2026-11-15-expanded-harness-matrix.md)，恢复范围见[Harness serverless 矩阵](../../../../../testing/evidence/2026-11-19-harness-serverless-matrix.json)，不能将旧文档中的未验证状态或成功状态无限外推。
 
 依据：[Sprites 连接器](../../../../../integrations/sandboxes/sprites.ts)、[私有传输](../../../../../integrations/sandboxes/sprites-transport.ts)。下一步：[Sandbox 对比](../sandboxes.md)、[持久化边界](../../concepts/persistence.md)。
+
+## 分开判断单轮、接续与待机证据
+
+| 问题 | 应查看的证据 |
+| --- | --- |
+| 是否通过已注册连接器执行真实 Agent 工作 | [扩展 Harness 矩阵](../../../../../testing/evidence/2026-11-15-expanded-harness-matrix.md)记录 OpenCode、Pi 与示例自定义包的双 SDK 独立旅程，包括文件、私有预览和清理。 |
+| 后续任务是否保留文件和对话 | [Serverless 记录](../../../../../testing/evidence/2026-11-19-harness-serverless-ui.md)及逐 SDK 矩阵另行覆盖 Provider 管理的空闲与下一任务路径。 |
+| 计费计算是否实际暂停 | 上述接续结果未独立确定该状态，应保留为未知。 |
+
+扩展记录中的早期可用性和传输探针发生在完整连接器旅程之前。其限制是历史发现，不能据此抹去后续限定范围的通过结果，也不能把所有传输扩展标成支持。内部私有执行通道与公开预览契约同样不同：内部通道能传 HTTP，不会增加浏览器 WebSocket 支持。
+
+如果新一轮能读取项目而预览失败，先检查服务进程，不直接替换 Session。Runtime 存在中断 invocation 时，启动其他进程前先调查。文件持久化或资源睡眠都不构成安全重放外部副作用的授权。
+
+依据：[Serverless 契约](../../../../serverless-sessions.md)。下一步：[空闲与唤醒](../../build/idle-and-wake.md)、[独立的 Fly Machines 集成](fly-machines.md)、[资源对账](../../operate/reconciliation.md)。

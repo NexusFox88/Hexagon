@@ -2,6 +2,8 @@
 
 Use this page to maintain a source Harness using `hexagon-json-v1`. Prefer [OCI images](oci.md) for new integrations so the interpreter and dependencies have an explicit environment. Registration stores tenant-owned data; the control plane never imports or executes your source. Installation and execution happen in the cloud Sandbox.
 
+> Version scope: [November 20, 2026 development snapshot](../../changelog.md#documentation-snapshot--november-20-2026).
+
 ## Prerequisites and format
 
 Use a management client, validated and enabled Sandbox/model connections, and a Sandbox with `python3` or `node`. The current source-package schema only accepts `model_providers: ["anthropic-compatible"]`. Changing a declaration does not add Chat Completions or Responses support.
@@ -30,7 +32,9 @@ definition = dict(
     sandbox_connection_id=sandbox_connection_id,
     model_connection_id=model_connection_id,
 )
-client.preflight_session(**definition)
+check = client.preflight_session(**definition)
+if not check['ready']:
+    raise RuntimeError('Review compatibility before creating the Session')
 # Persist create intent using the first-Session tutorial before provisioning.
 ```
 
@@ -50,7 +54,8 @@ const definition = {
   sandbox_connection_id: sandboxConnectionId,
   model_connection_id: modelConnectionId,
 };
-await client.preflightSession(definition);
+const check = await client.preflightSession(definition);
+if (!check.ready) throw new Error('Review compatibility before creating the Session');
 // Persist create intent using the first-Session tutorial before provisioning.
 ```
 
@@ -62,9 +67,9 @@ Registering identical canonical content within the tenant is idempotent. Changed
 
 Runtime starts the entrypoint in the Session workspace and supplies one JSON object on stdin followed by EOF. It contains protocol, run_id, input, initialization, model, native_session, artifact_directory, and tools; native_session may be absent initially. Your Harness stores its own history and uses the returned opaque native_session to recover it on subsequent Runs.
 
-Use the supplied `model.base_url` and `model.model`, not a hardcoded service URL. The current worker supplies `HEXAGON_MODEL_KEY` as delegated access to the protected model path; the original model account key stays in the control plane. `HEXAGON_TOOL_TOKEN` authorizes only this Run's local Tool mailbox. Never log these values, add them to model context, or export them as artifacts.
+Use the supplied `model.base_url` and `model.model`, not a hardcoded service URL. The worker supplies `HEXAGON_MODEL_KEY` as the real upstream key in explicit guest mode, or a placeholder in provider-native mode. The model URL is the actual upstream. `HEXAGON_TOOL_TOKEN` authorizes only this Run's local Tool mailbox. Never log these values, add them to model context, or export them as artifacts.
 
-Call remote Tools at `http://127.0.0.1:8765/tools/<run_id>/call` with Authorization `Bearer <HEXAGON_TOOL_TOKEN>` and JSON `{"id":"<UUID>","name":"<declared name>","arguments":{}}`. Poll the same logical call with the same id and arguments until state is completed, then process result and isError. The control plane manages authorization and approval waits. Generating another UUID can create a new operation; it is not a safe retry for an unknown external side effect. Do not bypass the mailbox to obtain bound Tool credentials.
+Call remote Tools at `http://127.0.0.1:8765/tools/<run_id>/call` with Authorization `Bearer <HEXAGON_TOOL_TOKEN>` and JSON `{"id":"<UUID>","name":"<declared name>","arguments":{}}`. Poll the same logical call with the same id and arguments until state is completed, then process result and isError. Runtime executes ordinary Sandbox-local Tools; only explicitly selected control-plane exceptions use online authorization and approval waits. Generating another UUID can create a new operation; it is not a safe retry for an unknown external side effect. Do not bypass the mailbox to obtain bound Tool credentials.
 
 ## Final output and failure
 
@@ -78,10 +83,32 @@ text must be nonempty; native_session is optional and must contain 1–512 chara
 
 Runtime owns processes and cancellation. Disconnecting an event client does not cancel execution, and cancellation does not retract an external Tool write. Do not hide interruptions or model failures behind infinite retries.
 
+## Upgrade without changing existing work
+
+Treat each package id/version as immutable. The server canonicalizes the file order and capability set for its content digest; changing executable content or other definition fields under the same version is a conflict, not an update. Register the changed package under a new version, then select it for a new Session. Do not edit an existing Session's installed source to simulate a version upgrade.
+
+The package API validates the source layout and content bounds, not dependency availability or model behavior. Check the interpreter, actual imports, direct model access, final-result parser and conversation history independently. A script that prints a success-shaped JSON result without doing the work is not a valid acceptance fixture.
+
+When the program fails, return the contract's supported failure fields and a nonzero exit where appropriate; do not attach arbitrary diagnostic keys to the strict final-result object. Emit sanitized ordinary diagnostic logs separately. Preserve the original invocation and investigate Tool side effects before restarting after interruption.
+
+## Read result failures correctly
+
+| Program output | Required interpretation |
+| --- | --- |
+| Ordinary logs only, exit 0 | Missing final record; fail |
+| Two valid final records | Ambiguous completion; fail |
+| One final record with `failed: true` | Report the program's failure |
+| Success-shaped record but nonzero process exit | Execution failed; do not promote the record |
+| One valid successful record, exit 0 | Parser success only; still verify actual work and artifact export |
+
+These cases exercise the result contract, not the model. The local package tests also corrupt uploaded bytes and require installation to fail. The database-backed version test covers identical-content registration, changed-content conflicts, registry reconstruction and tenant isolation; it must actually run against a test database before claiming those persistence checks passed. The initial review ran local result/integrity checks and skipped the unconfigured database case. The later [combined evidence review](../../../../../testing/evidence/2026-11-20-docs-harness-reuse.json) records isolated PostgreSQL execution: all four selected files and 16 tests passed, including package-version persistence checks; the temporary schema was removed. The compatibility API remains supported; this page assigns no deprecation or removal date.
+
 ## Completion checks
 
 Verify two conversation turns, an actual Tool, initialization if declared, artifacts, failed results, cancellation, and confirmed cloud cleanup. Run the whole journey independently with Python and TypeScript clients; a Harness written in Python does not replace Python SDK validation. Retain exact versions, digest, combination, and scope.
 
-This page was reviewed against the registration schema, SDK methods, delegated worker credential path, and sample source. No cloud task was rerun for this documentation change; a newly registered package is not thereby accepted.
+This page was reviewed against the registration schema, SDK methods, direct worker credential path, and sample source. No cloud task was rerun for this documentation change; a newly registered package is not thereby accepted.
 
-Sources: [package implementation](../../../../../modules/execution/harness-packages.ts), [worker](../../../../../modules/execution/worker.ts). Next: [choose a Harness](../harnesses.md), [recovery](../../build/recovery.md), [artifacts](../../build/artifacts.md).
+The [combined Harness evidence review](../../../../../testing/evidence/2026-11-20-docs-harness-reuse.json) separates the historical full custom-package journey from current immutable-version and strict-result checks. The current Python example adds optional initialization context/system handling to the retained source; older cloud evidence is reused only for the unchanged path without those options. It does not certify the new package digest or optional initialization behavior as freshly cloud-tested.
+
+Sources: [source-package contract](../../../../custom-harnesses.md), [package implementation](../../../../../modules/execution/harness-packages.ts), [worker](../../../../../modules/execution/worker.ts). Next: [Harness adapters](../../contribute/harness-adapters.md), [OCI registration](oci.md), [HTTP API](../../reference/http.md).

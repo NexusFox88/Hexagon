@@ -41,7 +41,11 @@ it.skipIf(!process.env.TEST_DATABASE_URL)('pause is tenant-scoped, idle-only, fe
  await expect(lifecycle.pause(tenant,id,'sandbox')).rejects.toMatchObject({code:'session_transition_pending'});
  await expect(lifecycle.pause(tenant,id,'sandbox')).rejects.toMatchObject({code:'session_transition_pending'});
  expect(pause).toHaveBeenCalledTimes(2);
- state='paused';await lifecycle.pause(tenant,id,'sandbox');expect(pause).toHaveBeenCalledTimes(2);
+ connector.reconcilePause=vi.fn().mockRejectedValueOnce(Error('uncertain')).mockImplementation(async()=>{state='paused';});
+ await expect(lifecycle.pause(tenant,id,'sandbox')).rejects.toMatchObject({code:'session_transition_pending'});
+ await lifecycle.pause(tenant,id,'sandbox');expect(pause).toHaveBeenCalledTimes(2);
+ expect(connector.reconcilePause).toHaveBeenCalledTimes(2);
+
  // A connector-specific fenced reconciliation can recover a wake that never took effect.
  resume.mockImplementationOnce(async()=>{throw Error('lost_wake_response');});
  await expect(lifecycle.resume(tenant,id)).rejects.toMatchObject({code:'session_transition_pending'});

@@ -2,11 +2,30 @@
 
 Use application Tokens for configured execution and owner identities for administration. These identities belong to control-plane tenants; they are not automatically product users or team roles.
 
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
+
 Local Console/SDK access uses protected discovery. Remote clients use explicit URLs and Tokens. Do not distribute discovery files or owner Tokens to browsers.
 
-Application Tokens can read allowed task resources, create Sessions, submit/cancel Runs, upload initial files, close Sessions, and use permitted preview/access operations. They can create Agents but cannot infer permission to revise/archive them. Connection CRUD, Secrets, Token management, approval decisions, Tool refusal/reconciliation, and other management routes require appropriate owner access. See the exact [route allowlist](../../../../modules/credentials/application-tokens.ts).
+Application Tokens can read allowed task resources, create Sessions, submit/cancel Runs, upload initial files, close Sessions, and use permitted preview/access operations. They can create Agents but cannot infer permission to revise/archive them. Connection creation, updates and deletion, Secrets, Token management, approval decisions, Tool refusal/reconciliation, and other management routes require appropriate owner access. See the exact [route allowlist](../../../../modules/credentials/application-tokens.ts).
 
 Applications must still authorize business ownership within a shared tenant. A Session ID is not authorization, and an application Token is not inherently scoped to a single Session.
+
+## Representative route boundaries
+
+These examples describe the application-role route gate. Passing that gate still requires resource ownership, valid inputs and the operation's state checks. IDs below are placeholders, not authority to access another user's work.
+
+| Request | Application role | Additional meaning |
+| --- | --- | --- |
+| `GET /v1/connections` | Allowed | Read metadata; not permission to change credentials |
+| `POST /v1/connections` | Denied | Owner-managed configuration |
+| `POST /v1/agents` | Allowed | Agent creation does not grant revision/archive permission |
+| `POST /v1/sessions` | Allowed | Bound resources must belong to the tenant and meet preflight rules |
+| `POST /v1/sessions/<id>/runs` | Allowed | Application still enforces its own business-user ownership |
+| `GET /v1/runs/<id>/approvals` | Allowed | Observe a pending decision |
+| `POST /v1/approvals/<id>/decision` | Denied | Observation is not decision authority |
+| `POST /v1/tokens` | Denied | Cannot mint additional application credentials |
+
+For an isolated acceptance check, issue a disposable application Token, use it for authenticated health and a permitted task, then verify that Token creation and approval decisions return 403. Revoke it and repeat an authenticated request; it must fail. Use a second test tenant to check foreign resource lookup/binding, separately from two application users sharing one tenant. Do not use an owner Token for those negative checks. This is a procedure, not a claim that those database-backed cases ran in this documentation update.
 
 ## Issue a Token
 
@@ -32,10 +51,14 @@ For application-managed overlap, create a separate Token, deploy and verify it, 
 
 `revoke_token` / `revokeToken` revokes an application Token. last_used_at helps investigate usage but does not prove every client has migrated.
 
+## If a rotation response is lost
+
+The transaction may have revoked the old Token even though your client did not receive the replacement plaintext. Do not assume the old value remains valid or repeatedly rotate the old ID. Use an independent owner identity to inspect Token metadata and establish which IDs remain active. The lost plaintext cannot be recovered from the list: issue a separate replacement, deploy it, and revoke any unused active replacement by its ID. Record only identifiers/status in the incident log, never plaintext values. Revoking an application Token controls subsequent authentication; it is not a command to cancel an already running Run.
+
 ## Diagnose and verify
 
 For 401, inspect format, expiry/revocation, and the intended control plane. A 403 `owner_token_required` means management permission is required, not necessarily an incorrect credential.
 
 Verify allowed execution, denied administration, rejection of the old rotated Token, preserved expiry, and failed authentication after revocation. Also verify business-user isolation and cross-tenant read/binding denial.
 
-Sources: [Tokens](../../../../modules/credentials/application-tokens.ts), [authentication](../../../../modules/credentials/api-auth.ts). Next: [credentials](credentials.md), [backend integration](../build/backend-integration.md).
+Sources: [Tokens](../../../../modules/credentials/application-tokens.ts), [authentication](../../../../modules/credentials/api-auth.ts). Next: [backend integration](../build/backend-integration.md), [security boundaries](../concepts/security-boundaries.md), [HTTP API](../reference/http.md).

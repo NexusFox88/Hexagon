@@ -1,6 +1,10 @@
+> 执行契约更新（2026-11-29）：Session 与 Agent 定义支持可选的 `output_schema`。Run 将输出校验与执行状态分开记录，并保留原始回答；preflight 区分声明能力和限定范围的云端验证。参见[执行契约与结果恢复](../../../execution-result-contract.md)和[本次验收记录](../../../../testing/evidence/2026-11-29-execution-contracts.md)。
+
 # Runs HTTP 契约
 
-使用这些接口向 Session 提交一个任务、恢复查询结果、观察持久事件并请求取消。以下路径均包含 `/v1`。Owner 和应用 Token 可以访问这些路由，但仍须通过租户归属和状态检查。本文描述当前源码契约，不代表本轮已经完成 HTTP 或实云验收。
+使用这些接口向 Session 提交一个任务、恢复查询结果、观察持久事件并请求取消。以下路径均包含 `/v1`。Owner 和应用 Token 可以访问这些路由，但仍须通过租户归属和状态检查。本文描述当前源码契约。下文限定范围的 HTTP 检查使用隔离数据库验证提交、观察与取消接口，不代表完成模型或实云执行验收。
+
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
 
 ## 提交 Run
 
@@ -45,6 +49,11 @@ curl --fail-with-body --silent --show-error \
 
 新键允许的 Session 状态是 `open`、`paused`、`pausing`、`resuming`，由 worker 执行唤醒或对账。同一 Session 只允许一个非终态 Run，繁忙时拒绝提交，不会自动排到当前任务之后。Sandbox 和模型连接仍需启用、ready 且未删除；引用的上下文文件在接受任务前核对上传内容。Run 与初始 `run.queued` 事件在同一事务提交。
 
+[提交接口 HTTP 记录](../../../../testing/evidence/2026-11-20-run-submission-http-review.json)包含真实本机 HTTP 与 PostgreSQL 上的 27 项检查。两个并发相同提交返回同一 Run，且只产生一条 queued 事件；两个不同键竞争空闲 Session 时，一个被接受，另一个返回 `session_busy`。Session 关闭且连接禁用后，匹配的重放仍以 HTTP 202 返回原已完成 Run。这些观察验证提交事务，不证明 worker 执行或全部并发交错情况。
+
+输入同时受两层限制。例如，40,001 个 `界` 符合 100,000 个 JavaScript 码元的限制，但占 120,003 个 UTF-8 字节，即使没有额外上下文也会返回 `413 input_too_large`。提交记录应保留精确的目标文本，不能在重试时静默截断。上下文文件与编译后上下文分支仍须满足上述独立要求，不在这份 HTTP 记录的验证范围内。
+
+
 | 失败 | 状态码 | 处理动作 |
 | --- | --- | --- |
 | UUID、请求体或请求头不合法 | 400，`invalid_request` | 修正校验错误后提交 |
@@ -61,6 +70,23 @@ curl --fail-with-body --silent --show-error \
 | 合计 UTF-8 字节数过大 | 413，`input_too_large` | 缩减输入和上下文，不能只按字符计数 |
 
 响应丢失不同于上表中的明确错误。使用相同请求体和幂等键重发原提交以恢复 Run，不要为网络重试生成新键。通用响应形状见[错误参考](errors.md)。
+
+## 恢复提交，避免创建第二个任务
+
+提交 handler 对**新 Run 和匹配的重放都返回 202**。因此重放响应中的状态可以已经是 `completed`、`failed` 或 `cancelled`。不能仅凭 HTTP 状态码判断本次是否创建任务；应将返回的 Run ID 与持久化提交记录关联，再判断当前状态。
+
+| 观察到的情况 | 下一步发送或查询什么 | 必须保留什么 |
+| --- | --- | --- |
+| 收到提交响应前超时或断线 | 用保存的键和请求体重发原 POST | 租户、Session、键、精确 input 和 origin |
+| 匹配的重放返回终态 Run | 读取该 Run 的结果和导出；只有明确要执行新任务时才重新提交 | 原 Run ID 与业务请求的关联 |
+| 新键返回 `session_busy` | 观察活动 Run；它到达终态后，如果任务仍需要执行，再重试待提交请求 | 待提交请求的键和请求体，不持续生成新键 |
+| `idempotency_conflict` | 找回原提交记录，调查差异 | 原请求；只换键可能产生不需要的新任务 |
+| 轮换凭据后重放 | 使用当前有效、能访问同一租户和 Session 的 Token | 原提交身份；重放不会重写最初的执行 principal |
+| 取消响应丢失 | GET 同一个 Run；若仍活动且仍需取消，再次请求取消 | Run ID；取消没有 `Idempotency-Key` 要求 |
+
+幂等判断基于解析后的请求值，不是 JSON 文件的原始字节。JSON 缩进和属性排列不会创建新任务；省略 `origin` 与传 `{}` 等价。输入文本原样保存，因此给 `input` 增加结尾换行会改变请求。`origin.request_id` 是参与哈希的关联元数据，**不能替代请求头中的幂等键**；保持键不变而修改它会冲突。实际恢复时保持已保存请求不变，避免依赖归一化细节。
+
+查找范围是租户和 Session，不是某个应用用户或 Token。同租户重放不能证明你的应用终端用户拥有该任务；后端转发请求前仍须检查业务用户映射。提交去重也不保证外部 Tool 写入恰好执行一次；外部结果不确定时遵循 [Tool 对账契约](../build/recovery.md)。
 
 ## Run 响应对象
 
@@ -90,6 +116,50 @@ curl --fail-with-body --silent --show-error \
 ```
 
 成功返回 **200**。不存在或其他租户的 Run 返回 `404 run_not_found`。
+
+## 公开响应示例与解读
+
+以下响应由真实 GET handler 配合确定性数据库 fixture 生成。ID、时间和 assistant 问候语都是示意，不是模型执行回执。[handler 检查](../../../../testing/evidence/2026-11-20-runs-http-reference-review.json)还覆盖缺失 Run、无效 UUID 和未提供身份的响应。
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000010",
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "state": "completed",
+  "input": "Return a short greeting.",
+  "output": {
+    "role": "assistant",
+    "text": "Hello.",
+    "artifacts": []
+  },
+  "error": null,
+  "created_at": "2026-11-20T00:00:00.000Z",
+  "updated_at": "2026-11-20T00:00:02.000Z",
+  "origin": {
+    "request_id": "example-request"
+  },
+  "execution_identity": {
+    "tenant_id": "example-tenant",
+    "session_id": "00000000-0000-4000-8000-000000000001",
+    "agent_id": null,
+    "agent_revision": null,
+    "principal": {
+      "key_id": "example-key-id",
+      "role": "application"
+    }
+  }
+}
+```
+
+需要结合字段判断：
+
+- `state: completed` 表示该 Run 结束，不会关闭父 Session。
+- `output.artifacts: []` 是这个 fixture 的结果，不是导出文件，也不证明工作区任意文件可下载；已记录的导出应查询产物端点。
+- 直接创建的 Session 可以有 `agent_id: null`、`agent_revision: null`，不能要求每个 Run 都有模板。
+- `origin.request_id` 是调用方元数据，`execution_identity.principal` 是持久化的认证上下文；二者都不是可复用凭据。
+- 响应不包含 `Idempotency-Key`、请求哈希、租约或 Runtime cursor。保留自己的原始提交记录，GET 无法为你找回幂等键。
+
+非终态响应的 `error` 可以包含恢复诊断；应按 `state` 判断终态，不只看 `error` 或 `output` 是否存在。轮询与新事件发生竞争时，继续观察原 Run，不另行制造一次提交。
 
 ## 两种不同的 Run 列表契约
 
@@ -127,9 +197,21 @@ curl --fail-with-body --silent --show-error --get \
   "$HEXAGON_API_URL/v1/runs"
 ```
 
+## 选择正确的分页游标
+
+| 读取内容 | 如何继续 | 结束条件的含义 |
+| --- | --- | --- |
+| 租户范围的 Run 摘要 | 将返回的数字 `next_offset` 作为 `offset`，为 `null` 时停止 | 到达当前变化中集合的末尾，不代表获得一致的导出快照 |
+| 一个 Session 内的完整 Run | 将最后一行的 `created_at` 作为 `before`；服务端严格查询早于该时间的记录 | 空页结束扫描，但页边界具有相同时间戳的记录可能遗漏 |
+| 一个 Run 的持久事件 | 将最后成功处理的字符串事件 ID 作为 `after` | 空页只说明暂时追平；读取 Run 状态，并在观察到终态后再次排空事件 |
+
+这些游标不能混用。例如，101 个 Run 共享同一时间戳时，Session 列表可能先返回 100 条，再以该时间戳作为 `before` 得到空页。相对地，501 条持久事件可以先读取 500 条，再使用最后一个事件 ID 读取剩余一条。提交任务时保存业务请求和 Run ID，不要依赖事后扫描列表重建完整业务账本。
+
 ## 查询或订阅持久事件
 
 `GET /v1/runs/{id}/events?after=0` 返回 **200** 和 `{ "events": [...] }`。每项包含字符串 `id`、字符串 `type`、JSON `data` 和 `created_at`。`after` 默认 `"0"`，只能包含十进制数字，且不包含游标对应事件。每页最多 500 项，按序号递增。保存最后处理的 ID，序号有间隔是正常情况；继续查询至无返回项，Run 仍活动时继续观察。没有事件不等于完成。
+
+将服务端返回的游标作为十进制字符串保存，并与对应 Run 关联。初次从 `"0"` 开始；不要转换为 JavaScript `Number`、自行加一或从时间戳推导 ID。当前查询使用 PostgreSQL 有符号 64 位序列范围，而请求校验仅要求字符串全部为数字。超出范围的数字游标在 JSON 事件接口上目前返回 `500 internal_error`，不能保证返回明确的 400 参数错误。发现游标损坏时从持久化检查点恢复，不要反复重试同一个超大值。
 
 ```sh
 curl --fail-with-body --silent --show-error --get \
@@ -160,5 +242,17 @@ curl --fail-with-body --silent --show-error --request POST \
 ```
 
 queued Run 变为 `cancelled`，其他非终态 Run 变为 `cancelling`。待处理审批在同一事务过期，并持久化相应状态事件。已终态或已 cancelling 的 Run 返回当前对象，不重复产生取消转换。继续查询到终态；此操作不承诺立即终止进程、撤销已派发 Tool 写入或清理 Session 资源。工作结束后另行关闭 Session。Run 不存在或属于其他租户时返回 `404 run_not_found`。
+
+### 取消可能与完成发生竞争
+
+返回对象反映获取 Run 锁时观察到的状态。若完成先提交，取消返回 `completed`，不会把结果改为 `cancelled`。若在 queued 时取得锁，则返回 `cancelled`；其他活动状态会请求转入 `cancelling`，还需要等待 worker 收尾。200 说明取消端点处理了请求，不保证最终状态一定为 `cancelled`。
+
+对 `cancelling` 或终态 Run 重复取消不会追加另一个取消事件；这条直接返回路径也不会重新执行待处理审批清理。审批过期、进程收尾、外部写入对账和 Session 关闭各有自己的契约，不能仅凭取消的 HTTP 状态推断它们全部完成。
+
+## 验证范围
+
+[Run 观察接口 HTTP 检查记录](../../../../testing/evidence/2026-11-20-run-observation-http-contract-review.json) 包含 40 项检查：使用当前服务端、本机 HTTP、真实 PostgreSQL 和已迁移的隔离 schema，覆盖两个列表接口、单 Run 查询、JSON 事件、SSE 与取消。检查包括租户边界、应用 Token 访问、分页、游标优先级、真实客户端断开与重连，以及取消的状态、事件和审批事务。检查结束后已移除临时 schema。
+
+该检查中的 Run 完成由受控数据库状态变更产生，没有运行模型、Harness 或取消 worker，没有验证浏览器与代理，也没有提交真实任务。单独的实云执行旅程见[首个 Session 教程](../start/first-session.md)；上述 HTTP 检查不会扩大教程中已验证的 Provider 和模型范围。
 
 来源：[HTTP 路由与公开投影](../../../../apps/control-plane/server.ts)、[提交、事件和取消](../../../../modules/execution/runs.ts)、[集合查询](../../../../modules/execution/queries.ts)。下一步：[HTTP 总览](http.md)、[事件参考](events-and-states.md)、[故障恢复](../build/recovery.md)。

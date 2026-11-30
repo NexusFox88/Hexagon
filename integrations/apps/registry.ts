@@ -1,4 +1,5 @@
 import {crmApps,salesforceOrigin} from './crm.js';
+import {redactJsonCredentials} from '../tools/redact.js';
 import {larkApplications} from './lark.js';
 import {z} from 'zod';
 import type {ConnectionAdapter} from '../../modules/connections/connections.js';
@@ -52,7 +53,7 @@ export async function applicationRequest(app:AppDefinition,credential:string,spe
 export function redactApplicationResult(app:AppDefinition,credential:string,result:unknown){
  const parts=[credential];
  if(app.credential_fields){try{const parsed=JSON.parse(credential);for(const field of app.credential_fields)if(typeof parsed[field.name]==='string')parts.push(parsed[field.name]);}catch{/* Invalid credential is handled before dispatch. */}}
- let text=JSON.stringify(result);for(const part of parts.filter(Boolean).sort((a,b)=>b.length-a.length))text=text.replaceAll(JSON.stringify(part).slice(1,-1),'[REDACTED]').replaceAll(encodeURIComponent(part),'[REDACTED]');return JSON.parse(text);
+ return redactJsonCredentials(result,parts);
 }
 export type PermissionCheck={operation:string;state:'verified'|'denied'|'unknown';basis:'scope'|'read_probe'|'object_metadata'|'not_tested'};
 export class ApplicationVerificationError extends Error {

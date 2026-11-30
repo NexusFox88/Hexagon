@@ -2,6 +2,8 @@
 
 当你需要云 Sandbox、OCI 镜像、域名出站限制或文件系统快照恢复时，可选择 Modal。应用继续使用相同 Session / Run API；底层镜像构建、资源创建和恢复由控制平面管理。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../../changelog.md#文档快照2026-年-11-月-20-日)。
+
 ## 账户与配置
 
 准备同一 Modal 工作区的 Token ID / Token Secret，账户需要列举、创建、执行、终止 Sandbox 以及相关镜像操作权限。验证只列举 Sandbox，不证明构建和分配权限全部可用。凭据作为 JSON 字符串提交并由控制平面保管，不放入 Agent 环境。
@@ -98,3 +100,13 @@ close 终止当前 Session 计算资源并处理其跟踪的快照。共享 Moda
 本页已核对连接器、注册证据和快照清理路径；未重新运行实云任务。历史失败记录不能被后续成功覆盖，精确恢复范围见[Harness serverless 矩阵](../../../../../testing/evidence/2026-11-19-harness-serverless-matrix.json)。
 
 依据：[Modal 连接器](../../../../../integrations/sandboxes/modal.ts)、[快照操作](../../../../../modules/sandboxes/checkpoints.ts)、[清理生命周期](../../../../../modules/sandboxes/lifecycle.ts)。下一步：[OCI Harness](../harnesses/oci.md)、[资源对账](../../operate/reconciliation.md)。
+
+## 检查一次快照恢复
+
+等待空闲前，记录 Session S、首个 Sandbox A 及 checkpoint 操作。完成 snapshot/recreate 后，重新查询 S 取得当前 Sandbox B，不继续把 A 当作执行目标。第二个 Run 仍属于 S；分别核对文件字节和原生对话身份。即使 B 执行成功，也应保留 snapshot ID，直到其清理得到确认。
+
+使用 SQLite 保存 Harness 历史时，仅检查文件存在尤其不足。[11 月 19 日 serverless 记录](../../../../../testing/evidence/2026-11-19-harness-serverless-ui.md)记录 Modal/OpenClaw 在文件系统恢复后最初出现的文件身份错误，以及限定范围的 copy-up 修复。最初失败仍保留为失败；后续接续通过不代表任意数据库或运行中进程都被保留。应查看矩阵中的精确 Harness/SDK 行，以及文件与原生会话检查。
+
+该快照路径不承诺保留任意镜像的 UID、运行中的 HTTP 进程、活跃 socket 或任意内存。按实际 digest 检查执行身份；确认恢复的工作区和原 invocation 状态后再重建必要服务，不通过盲目启动另一个 Harness 掩盖恢复歧义。
+
+补充依据：[Modal 集成说明](../../../../modal.md)、[镜像契约](../../../../harness-images.md)。下一步：[OCI 注册](../harnesses/oci.md)、[空闲与唤醒](../../build/idle-and-wake.md)、[资源对账](../../operate/reconciliation.md)。

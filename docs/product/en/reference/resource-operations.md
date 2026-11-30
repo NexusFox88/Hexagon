@@ -2,6 +2,8 @@
 
 Use these owner-only endpoints to inspect cloud resource operations whose outcome may be uncertain. They are available when the lifecycle service is configured. Every lookup is tenant-scoped. An acknowledgement records a review decision; it is not proof that a cloud resource is absent or that cleanup succeeded.
 
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
+
 Examples use an owner token in `HEXAGON_API_TOKEN` and the control-plane origin without `/v1` in `HEXAGON_API_URL`. Resource identifiers belong in private recovery records, not public reports. Missing authentication returns 401; an application token returns `403 owner_token_required`.
 
 ## List operations
@@ -83,4 +85,33 @@ Malformed bodies return `400 invalid_request`; unknown/foreign operation returns
 
 Acknowledgement does not change unknown into completed/deleted, and reopening does not guarantee an automatic attempt has already run. Keep unresolved IDs until actual cleanup can be confirmed. See [reconciliation procedure](../operate/reconciliation.md) for investigation and Provider checks.
 
-Sources: [operation queries/review dispatch](../../../../modules/sandboxes/operations.ts), [route parameters](../../../../apps/control-plane/server.ts), [lifecycle reconciliation](../../../../modules/sandboxes/lifecycle.ts). Source and schema review do not establish fresh cloud recovery acceptance. Next: [HTTP inventory](http.md), [Session lifecycle](sessions.md).
+Sources: [operation queries/review dispatch](../../../../modules/sandboxes/operations.ts), [route parameters](../../../../apps/control-plane/server.ts), [lifecycle reconciliation](../../../../modules/sandboxes/lifecycle.ts). Source and schema review do not establish fresh cloud recovery acceptance.
+
+## Follow one unresolved operation through review
+
+Assume an operation starts with `state: unknown`, `review_state: automatic` and no reviews. The following sequence describes review records; it does not assert any Provider outcome:
+
+| Request | Recorded result | What remains unresolved |
+| --- | --- | --- |
+| acknowledge | First review appended, review_state acknowledged, next_check_at cleared | Operation state remains unknown; no lifecycle callback runs |
+| acknowledge again | Another review appended, still acknowledged | Even the same Idempotency-Key header does not deduplicate this action |
+| reopen | Another review appended, automatic scheduling restored | No synchronous lifecycle callback runs; the worker may act later |
+| reconcile | Another review commits before the selected lifecycle callback | Callback completion alone does not guarantee that state changed from unknown |
+
+`attempt_count` tracks lifecycle attempts and is not a review count. Acknowledge/reopen do not themselves increment it. The latest 50 reviews are a bounded history, so absence of an older note from the detail response does not prove that no such review was ever recorded. Keep your own private operation/action intent and distinguish it from a receipt.
+
+## Handle the response without automatic replay
+
+| Response | Client interpretation | Next step |
+| --- | --- | --- |
+| `200`, state still unknown | Review was accepted, outcome remains uncertain | Inspect current operation/Session and Provider evidence; retain identifiers |
+| `200` with reconciliation_error | Review committed; immediate lifecycle work reported a domain error | Display that error and inspect state; do not classify the operation as resolved |
+| `409 resource_operation_not_pending` | Current operation state is not eligible for review | Read the operation again; do not invent a new operation or retry a different action blindly |
+| `500 internal_error` | The request failed, but a preceding review transaction may have committed | Read reviews and current state before another mutation |
+| Lost response | No confirmed response, regardless of whether the server committed | Recover the same operation's records; never infer no resource or no review from a transport failure |
+
+The SDK raises on non-success HTTP responses, but a `200` with `reconciliation_error` is a normal returned object. Inspect that field and `state` after the SDK call. See the [application recovery procedure](../operate/reconciliation.md) for the operational decision path.
+
+The [route/transaction review](../../../../testing/evidence/2026-11-20-resource-review-http-contract-review.json) passed 30 current-source handler checks with real PostgreSQL in an isolated schema, including eight controlled lifecycle dispatches. It verified pagination/projections, tenant/role rejection, review eligibility, duplicate review behavior, commit-before-dispatch ordering, dispatch precedence, error responses and the 50-review limit. Lifecycle callbacks were stubs; these results do not claim a successful cloud reconciliation. The temporary schema was removed.
+
+Next: [HTTP inventory](http.md), [Session lifecycle](sessions.md).

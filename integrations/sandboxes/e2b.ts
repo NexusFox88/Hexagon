@@ -87,6 +87,13 @@ export class E2BConnector implements SandboxConnector {
     catch (error) { if (error instanceof NotFoundError) return null; throw error; }
   }
   async pause(id:string) { await Sandbox.pause(id,this.options()); this.connections.delete(id); }
+  async reconcilePause(id:string) {
+    const actual=await this.inspect(id);
+    if(actual?.state==='paused'){this.connections.delete(id);return;}
+    // E2B pause is idempotent for this exact ID (already-paused returns false).
+    // Never create replacement compute or treat inspection failure as running.
+    if(actual?.state==='running')await this.pause(id);
+  }
   async resume(id:string,timeoutSeconds=300) { const sandbox=await Sandbox.connect(id,{...this.options(),timeoutMs:timeoutSeconds*1000});this.connections.set(id,Promise.resolve(sandbox)); }
   async destroy(id: string) { await Sandbox.kill(id, this.options()); this.connections.delete(id); }
   async execute(id: string, command: string, options: { timeout_seconds?: number; background?: boolean } = {}) {

@@ -1,6 +1,10 @@
+> Execution contract update (2026-11-29): Sessions and Agent definitions accept optional `output_schema`. Run output reports validation separately from execution state and retains the original answer. Preflight separates declared capabilities from scoped cloud observations. See [execution contracts and result recovery](../../../execution-result-contract.md) and [fresh verification evidence](../../../../testing/evidence/2026-11-29-execution-contracts.md).
+
 # Runs HTTP contract
 
-Use these operations to submit one task to a Session, recover its result, observe persisted events and request cancellation. All paths below include `/v1`. Owner and application tokens may use these routes, subject to tenant ownership and state checks. This reference describes the current source contract, not a fresh HTTP or cloud acceptance run.
+Use these operations to submit one task to a Session, recover its result, observe persisted events and request cancellation. All paths below include `/v1`. Owner and application tokens may use these routes, subject to tenant ownership and state checks. This reference describes the current source contract. The scoped HTTP reviews below cover submission, observation and cancellation using an isolated database; they do not establish model or cloud execution.
+
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
 
 ## Submit a Run
 
@@ -45,6 +49,11 @@ The lookup key is tenant + Session + key. The stored request hash covers the sub
 
 For a new key, accepted Session states are `open`, `paused`, `pausing` and `resuming`; the worker handles wake/reconciliation. Only one nonterminal Run may exist per Session. Busy submission is rejected rather than queued behind it. Both bound Sandbox and model connections must still be enabled, ready and not deleted. Context-file references are checked against uploaded bytes before acceptance. The Run and initial `run.queued` event commit together.
 
+The [submission HTTP record](../../../../testing/evidence/2026-11-20-run-submission-http-review.json) checks 27 cases over real loopback HTTP and PostgreSQL. Two concurrent identical submissions returned one Run with one queued event; two different keys competing for an idle Session produced one accepted Run and one `session_busy`. A matching replay after Session closure and connection disablement still returned the original completed Run with HTTP 202. These observations exercise the submission transaction, not worker execution or all possible concurrency schedules.
+
+Input limits apply at two levels. For example, 40,001 copies of `界` fit the 100,000 JavaScript code-unit limit but occupy 120,003 UTF-8 bytes and fail with `413 input_too_large` even without extra context. Keep the exact intended text in your submission record; do not silently truncate it during retry. Context-file and compiled-context branches have their own requirements above and are outside this particular HTTP record.
+
+
 | Failure | Status | Response action |
 | --- | --- | --- |
 | Malformed UUID/body/header | 400, `invalid_request` | Correct validation errors before resubmitting |
@@ -61,6 +70,23 @@ For a new key, accepted Session states are `open`, `paused`, `pausing` and `resu
 | Combined UTF-8 input/context too large | 413, `input_too_large` | Reduce input/context, not just character count |
 
 A lost response is different from any confirmed error above. Repeat the original submit with the same body/key to recover its Run. Do not generate a fresh key as a transport retry. See the common [error envelope](errors.md).
+
+## Recover a submission without creating another task
+
+The submit handler returns **202 for both a new Run and a matching replay**. A replay can therefore return `state: completed`, `failed` or `cancelled`. HTTP status alone cannot tell you whether this request created work; compare the returned Run ID with your durable submission record and interpret its current state.
+
+| What you observe | What to send or query next | What you must preserve |
+| --- | --- | --- |
+| Timeout or connection loss before receiving a submit response | Repeat the original POST with its saved key and body | Tenant, Session, key, exact input and origin |
+| Matching replay returns a terminal Run | Consume that Run's result and exports; submit again only for an intentional new task | Original Run ID and its business-request association |
+| `session_busy` for a new key | Observe the active Run; when it becomes terminal, retry this intended submission if still wanted | The pending request's key and body; do not continually generate keys |
+| `idempotency_conflict` | Recover your original submission record and investigate the mismatch | The original request; changing only the key can create unwanted work |
+| Replay after credentials rotate | Authenticate with a currently valid token authorized for the same tenant and Session | Stored submission identity; the replay does not rewrite the original execution principal |
+| Cancellation response is lost | GET the same Run, then repeat cancellation if it is still active and cancellation is wanted | The Run ID; cancellation has no `Idempotency-Key` requirement |
+
+Idempotency is defined on parsed request values, not raw JSON-file bytes. JSON indentation and property order do not create a new task; omitted `origin` and `{}` are equivalent. Input text is preserved, so adding a trailing newline to `input` changes the request. An `origin.request_id` is hashed correlation metadata, **not a substitute for the header key**. Changing that field while keeping the key conflicts. Keep the saved request unchanged to avoid depending on normalization details.
+
+The lookup is scoped to tenant and Session, not to an individual application user or token. A same-tenant replay does not establish your application's end-user ownership: enforce that mapping in your backend before forwarding requests. Submission deduplication also does not guarantee exactly-once execution of an external Tool write; uncertain external outcomes follow the [Tool reconciliation contract](../build/recovery.md).
 
 ## Run response
 
@@ -90,6 +116,50 @@ curl --fail-with-body --silent --show-error \
 ```
 
 Success is **200**. A missing/foreign Run returns `404 run_not_found`.
+
+## Example public response and interpretation
+
+The following response was produced by the actual GET handler using a deterministic database fixture. The IDs, timestamps and assistant greeting are illustrative; this is not a model execution receipt. The [handler check](../../../../testing/evidence/2026-11-20-runs-http-reference-review.json) also covered missing Run, invalid UUID and missing identity responses.
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000010",
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "state": "completed",
+  "input": "Return a short greeting.",
+  "output": {
+    "role": "assistant",
+    "text": "Hello.",
+    "artifacts": []
+  },
+  "error": null,
+  "created_at": "2026-11-20T00:00:00.000Z",
+  "updated_at": "2026-11-20T00:00:02.000Z",
+  "origin": {
+    "request_id": "example-request"
+  },
+  "execution_identity": {
+    "tenant_id": "example-tenant",
+    "session_id": "00000000-0000-4000-8000-000000000001",
+    "agent_id": null,
+    "agent_revision": null,
+    "principal": {
+      "key_id": "example-key-id",
+      "role": "application"
+    }
+  }
+}
+```
+
+Interpret the fields together:
+
+- `state: completed` settles this Run; it does not close the parent Session.
+- `output.artifacts: []` describes this fixture's result. It is not an exported file or evidence that arbitrary workspace files are downloadable; use the artifact endpoint for recorded exports.
+- `agent_id: null` and `agent_revision: null` are valid for direct Sessions; do not require every Run to have a template.
+- `origin.request_id` is caller metadata, whereas `execution_identity.principal` is the stored authenticated context. Neither is a reusable credential.
+- The response omits `Idempotency-Key`, request hash, lease and Runtime cursor. Keep your original submission record; GET cannot reconstruct its key for you.
+
+A nonterminal response can contain recovery diagnostics in `error`; classify terminality from `state`, not from the presence of `error` or `output` alone. If polling races a new event, continue observing the same Run rather than manufacturing a new submission.
 
 ## List Runs: two different contracts
 
@@ -127,9 +197,21 @@ curl --fail-with-body --silent --show-error --get \
   "$HEXAGON_API_URL/v1/runs"
 ```
 
+## Choose the correct pagination cursor
+
+| What you are reading | Continuation | What completion means |
+| --- | --- | --- |
+| Tenant-wide Run summaries | Pass the returned numeric `next_offset` as `offset`; stop when it is `null` | End of this changing collection, not a consistent export snapshot |
+| Full Runs in one Session | Pass the last row’s `created_at` as `before`; the server uses a strict earlier-than comparison | An empty page ends the scan, but equal timestamps at the boundary can leave rows unseen |
+| Persisted events for one Run | Pass the last successfully processed string event ID as `after` | An empty page means caught up for now; read Run state and drain again after observing a terminal state |
+
+These cursors are not interchangeable. For example, 101 Runs sharing a timestamp can yield a 100-row Session page followed by an empty page when that timestamp is used as `before`. By contrast, 501 persisted events are read as a 500-entry page and then one entry using the last event ID. Save application request and Run IDs when submitting work; do not depend on a later collection scan to reconstruct a complete business ledger.
+
 ## Read or stream persisted events
 
 `GET /v1/runs/{id}/events?after=0` returns **200** and `{ "events": [...] }`. Each entry contains string `id`, string `type`, JSON `data` and `created_at`. `after` defaults to `"0"`, must contain only decimal digits and is exclusive. A page contains at most 500 entries ordered by increasing sequence. Save the last processed ID; gaps are valid. Query again until no entries remain, and continue if the Run is active. Absence of events alone is not completion.
+
+Keep each server-returned cursor as a decimal string associated with its Run. Start with `"0"`; do not convert IDs to JavaScript `Number`, increment them yourself or derive them from timestamps. The current query uses PostgreSQL’s signed 64-bit sequence range even though request validation accepts any digits-only string. A numeric cursor outside that range currently produces `500 internal_error` on the JSON events endpoint; it is not guaranteed to produce a clean 400 validation error. Correct a corrupt cursor from your durable checkpoint instead of repeatedly retrying the same oversized value.
 
 ```sh
 curl --fail-with-body --silent --show-error --get \
@@ -160,5 +242,17 @@ curl --fail-with-body --silent --show-error --request POST \
 ```
 
 A queued Run becomes `cancelled`; another nonterminal Run becomes `cancelling`. Pending approvals expire in the same transaction, and the corresponding state event is persisted. Already terminal or cancelling Runs return their current representation without another cancellation transition. Continue querying until terminal. This operation does not promise immediate process termination, rollback of dispatched Tool writes or Session resource cleanup. Close the Session separately when finished. Missing/foreign Run returns `404 run_not_found`.
+
+### Cancellation can race completion
+
+The returned object is the state observed under the Run lock. If completion committed first, cancellation returns `completed`; it does not convert the result to `cancelled`. If cancellation acquired the lock while queued, it returns `cancelled`; for another active state it requests `cancelling`, and you must wait for worker settlement. A 200 response confirms that the cancellation endpoint handled your request, not that the final state must be `cancelled`.
+
+Repeated cancellation of a `cancelling` or terminal Run does not append another cancellation event. It also does not re-run cleanup of pending approvals on that early-return path. Treat approval expiry, process settlement, external write reconciliation and Session closure as their respective contracts; do not infer them all from the cancellation HTTP status.
+
+## Verification scope
+
+The [Run observation HTTP review](../../../../testing/evidence/2026-11-20-run-observation-http-contract-review.json) records 40 checks using the current server over loopback HTTP, real PostgreSQL and an isolated migrated schema. It covers the two list routes, single-Run retrieval, JSON events, SSE and cancellation: tenant boundaries, application-token access, pagination, cursor precedence, a real client disconnect and reconnect, and cancellation state/event/approval transactions. The temporary schema was removed afterward.
+
+Run completion in that review was a controlled database transition. It did not run a model, Harness or cancellation worker, exercise a browser/proxy, or submit a real task. Use the [first Session tutorial](../start/first-session.md) for the separate cloud execution journey; these HTTP checks do not extend its verified provider/model scope.
 
 Sources: [HTTP routes and public projection](../../../../apps/control-plane/server.ts), [submission/events/cancellation](../../../../modules/execution/runs.ts), [collection queries](../../../../modules/execution/queries.ts). Next: [HTTP inventory](http.md), [events](events-and-states.md), [recovery](../build/recovery.md).

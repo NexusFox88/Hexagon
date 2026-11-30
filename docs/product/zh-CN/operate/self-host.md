@@ -2,11 +2,13 @@
 
 Hexagon 可以由你运行控制平面、数据库和访问入口，并使用你自己的云 Sandbox 与模型账户。当前仓库提供源码启动和本地编译分发；这里不假设已有公开 Docker 镜像、Helm chart 或托管 SaaS 开通流程。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
+
 ## 选择部署方式
 
-单用户可信本机使用 local 模式与受管理启动器，参阅[本地工作区](local-workspace.md)。网络部署使用 hosted 模式，显式提供身份、存储和稳定凭据入口。不要通过把 local 管理服务直接绑定公网来替代 hosted 身份设置。
+单用户可信本机使用 local 模式与受管理启动器，参阅[本地工作区](local-workspace.md)。网络部署使用 hosted 模式，显式提供身份和存储。不要通过把 local 管理服务直接绑定公网来替代 hosted 身份设置。
 
-一个部署需要：Node 22.19+、PostgreSQL、对应加密密钥、管理 API/Console、worker、独立预览入口和独立凭据 listener。当前 main 入口组装 API 与 worker，不要求凭空启动一个不存在的独立 worker 命令。
+一个部署需要：Node 22.19+、PostgreSQL、对应加密密钥、管理 API/Console、worker、按需启用的独立预览入口。当前 main 入口组装 API 与 worker，不要求凭空启动一个不存在的独立 worker 命令。
 
 ## 源码与编译分发
 
@@ -26,8 +28,6 @@ npm run build:local -- /absolute/new-release-directory
 | DATABASE_URL | 独立配置且已迁移的数据库 |
 | HEXAGON_MASTER_KEY | 与已有加密数据匹配的规范 base64 编码 32-byte 密钥 |
 | HEXAGON_BOOTSTRAP_TOKEN | 数据库中已有 owner 身份的有效 Token |
-| HEXAGON_ACCESS_URL | 稳定 HTTPS origin，无 userinfo、query、fragment 或额外路径 |
-| HEXAGON_ACCESS_TUNNEL | hosted 不允许临时 tunnel |
 
 通过部署环境的私有配置机制提供上述值，不将真实值写入 shell 历史或示例。`HEXAGON_BOOTSTRAP_TOKEN` 不是任意字符串：入口会查询数据库确认 owner 身份。当前 hosted 不提供完整组织 / 登录开通服务，需要先完成受支持的身份迁移或部署方身份准备；空数据库加一个随机 Token 不能直接启动成功。
 
@@ -39,10 +39,22 @@ npm run db:migrate
 npm run dev
 ```
 
-`npm run dev` 是前台入口，不自动提供服务管理、TLS 或备份。由部署环境管理进程退出、重启和日志，保留数据库与密钥。公开服务前配置[独立入口](networking.md)，并用明确 URL / Token 连接 SDK。
+`npm run dev` 是前台入口，不自动提供服务管理、TLS 或备份。由部署环境管理进程退出、重启和日志，保留数据库与密钥。公开服务前配置管理鉴权和[出站网络](networking.md)，并用明确 URL / Token 连接 SDK。
+
+## 按依赖顺序启动和检查
+
+1. 准备目标数据库、匹配的加密密钥与已有 owner 身份；提供服务前，先对该目标运行迁移。
+2. 验证控制平面对供应商 API 和私有 Runtime 通道的出站访问。Sandbox 直连模型和本地 Tool 上游，无需反向访问控制平面。
+3. 由部署的进程监督器启动入口。检查鉴权健康响应中的数据库与 worker 状态，不只看端口监听。
+4. 配置并验证 Sandbox/模型连接，分别用两套 SDK 运行要求的云任务；另外检查预览与保留产物。
+5. 结束活动工作并确认云清理后，重启同一部署，验证保留记录与凭据解密；升级前保存备份与恢复记录。
+
+[本地编译发行包验收](../../../../testing/evidence/2026-11-18-local-beta-delivery.md)实际覆盖了仅生产依赖安装、独立云任务、工作区恢复及恢复后的任务，证明一条具体的 local 模式部署路径。它不证明 hosted 身份初始化服务、hosted 生产拓扑、多副本或 Kubernetes 部署已验收。hosted 前提校验只是较窄的配置契约；正式接受该拓扑前，仍需对应部署的实际证据。
 
 ## 部署验收
 
-依次验证数据库迁移、身份鉴权、API 与 worker、云 Sandbox 到凭据入口、模型任务、私有预览、产物留存和清理。重启后确认记录与密钥解密可用。多副本、高可用和负载容量必须按实际部署额外测试，不能仅从数据库 lease 推导出所有拓扑已验收。
+依次验证数据库迁移、身份鉴权、API 与 worker、云 Sandbox 直连模型与 Tool、模型任务、私有预览、产物留存和清理。重启后确认记录与密钥解密可用。多副本、高可用和负载容量必须按实际部署额外测试，不能仅从数据库 lease 推导出所有拓扑已验收。
 
 计划升级先关闭工作、备份匹配数据库和密钥。商业 SaaS 组织、计费与托管运营不是本模式自动提供的能力。依据：[模式校验](../../../../modules/deployment/mode.ts)、[入口](../../../../apps/control-plane/main.ts)、[分发说明](../../../local-installation.md)。
+
+下一步：[网络](networking.md)、[身份与 Token](access-control.md)、[监控](observability.md)。

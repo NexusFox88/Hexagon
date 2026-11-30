@@ -19,6 +19,7 @@ export async function inventory(root:string,artifact=false){
    await walk(file);continue;
   }
   if(privateName.test(path)&&!path.endsWith('.env.example')){findings.push({path,code:'private_filename'});continue;}
+  if(artifact&&(/(?:^|\/)test_[^/]+\.py$/.test(path)||path.includes('.test.'))){findings.push({path,code:'test_file_in_artifact'});continue;}
   if(path.endsWith('.pyc')){if(artifact)findings.push({path,code:'python_cache'});continue;}
   const bytes=await readFile(file);if(suspicious.some(pattern=>pattern.test(bytes.toString('utf8'))))findings.push({path,code:'possible_credential'});
   files.push({path,sha256:createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length});

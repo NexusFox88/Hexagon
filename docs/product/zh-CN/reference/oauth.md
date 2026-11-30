@@ -2,6 +2,8 @@
 
 六个管理路由均要求 owner 认证和租户归属。OAuth 同意与单次操作审批不同；授权 flow 不是 Run，取消它不会撤销已有 Provider 账户或撤回外部操作。示例使用 owner Token 和不带 `/v1` 的 API origin。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
+
 ## 应用目录
 
 `GET /v1/applications` 返回 **200**、`{applications,oauth_clients}`。应用项包含 id/name/category、credential_url、oauth 支持布尔值、credential_fields、verification_may_charge、evidence 和 operations。操作项包含 name、description、write、input_schema、required_scopes。Evidence 表示声明的实现/验证范围，不是你的账户实时就绪状态。

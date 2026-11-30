@@ -1,7 +1,4 @@
 import { checkCredentialIsolation } from './check-credential-isolation.js';
-import { openAccessTunnel } from './access-tunnel.js';
-import { createAccessServer } from '../apps/control-plane/access-server.js';
-import { ConnectionAccess } from '../modules/access/access.js';
 import { modalConfig } from '../integrations/sandboxes/modal.js';
 import { blaxelConfig } from '../integrations/sandboxes/blaxel.js';
 import { vercelTestConfig } from './vercel-test-config.js';
@@ -43,16 +40,6 @@ import { openCodeAdapter } from '../integrations/harnesses/opencode.js';
 import { localTestCredential } from './local-test-credentials.js';
 import { Hexagon } from '../sdk/typescript/index.js';
 
-const httpAccessSmoke=process.env.HEXAGON_HTTP_ACCESS_SMOKE==='1';
-if(httpAccessSmoke&&process.env.HEXAGON_HARNESS!=='custom')throw new Error('http_access_probe_requires_custom_harness');
-const protectedHttpProbe=`import os,json,urllib.request
-binding=json.loads(os.environ['HEXAGON_CONNECTIONS'])['catalog']
-request=urllib.request.Request(binding['base_url']+'/v1/models',headers=binding['headers'])
-with urllib.request.urlopen(request,timeout=60) as response:
- assert response.status==200
- assert isinstance(json.load(response).get('data'),list)
-print('protected-http-probe-passed',flush=True)
-`;
 const serialSdks = process.env.HEXAGON_SERIAL_SDKS === '1';
 if (serialSdks && (process.env.HEXAGON_WEB_SMOKE !== '1' || process.env.HEXAGON_BOTH_SDKS !== '1' || ['HEXAGON_ACTIVE_CANCEL','HEXAGON_CONNECTION_LIFECYCLE','HEXAGON_RESOURCE_FAULTS'].some(key=>process.env[key]==='1'))) throw new Error('serial_sdk_requires_plain_dual_web_journey');
 const environmentSmoke = process.env.HEXAGON_ENV_SMOKE === '1';
@@ -106,7 +93,6 @@ await writeFile(`.local/evidence/${tenant}.key`, encryptionKey, { mode: 0o600 })
 const save = () => writeFile(file, JSON.stringify(evidence, null, 2), { mode: 0o600 });
 await save();
 let base = '';
-let accessTunnel:Awaited<ReturnType<typeof openAccessTunnel>>|undefined;
 const webSmoke = process.env.HEXAGON_WEB_SMOKE === '1';
 const denyAuthorization = process.env.HEXAGON_GUI_DENY_AUTH === '1';
 const toolSmoke = webSmoke || denyAuthorization || process.env.HEXAGON_TOOL_SMOKE === '1';
@@ -259,10 +245,6 @@ async function waitRun(id: string) {
 try {
   await pool.query('INSERT INTO tenants(id,name) VALUES($1,$1)', [tenant]);
   await pool.query("INSERT INTO api_keys(digest,tenant_id,label) VALUES($1,$2,'test')", [tokenDigest(token), tenant]);
-  if(process.env.HTTPS_PROXY && process.env.HEXAGON_MODEL==='siliconflow'){process.env.HEXAGON_ACCESS_EGRESS_PROXY_URL=process.env.HTTPS_PROXY;process.env.HEXAGON_ACCESS_EGRESS_HOSTS='api.siliconflow.com';}
-  accessTunnel=await openAccessTunnel(createAccessServer(new ConnectionAccess(pool,secrets),undefined,async entry=>{(evidence.access_requests??=[]).push(entry);await save();}));
-  process.env.HEXAGON_ACCESS_URL=accessTunnel.origin;
-  evidence.credential_access={implementation:connections.adapter('sandbox',provider).capabilities.includes('native_credential_auth')?'external_proxy_with_native_auth':'external_proxy',origin:accessTunnel.origin};await save();
   base = await app.listen({ host: '127.0.0.1', port: 0 });
   previewOrigin.port = Number(new URL(await previewApp.listen({ host: '127.0.0.1', port: 0 })).port);
   evidence.stage = 'build_template'; await save();
@@ -276,16 +258,11 @@ try {
   evidence.model = modelConfig; await save();
   const modelSecret=await api('POST','/secrets',{name:'Acceptance model credential',value:await localTestCredential(siliconflow ? 'siliconflow_api_key_polygala' : 'MINIMAX_ANTHROPIC_API_KEY','shell')});
   const model = await setupConnection( { kind: 'model', provider: process.env.HEXAGON_MODEL_PROTOCOL==='openai-compatible'?'openai-compatible':'anthropic-compatible', name: 'API test model', config: modelConfig, secret_id:modelSecret.id });
-  const httpBindings:Record<string,string>={};
-  if(httpAccessSmoke){
-    const http=await setupConnection({kind:'http',provider:'http',name:'Protected model catalog',secret_id:modelSecret.id,config:{endpoint:'https://api.siliconflow.com',authentication:{type:'bearer'},access:{rules:[{methods:['GET'],path:'/v1/models'}]}}});
-    httpBindings.catalog=http.id;
-  }
   const toolBindings: Record<string, string> = {};
   if (toolSmoke) {
     const toolBase = await toolFixture.listen({ host: '127.0.0.1', port: 0 });
-    const requirements = await setupConnection( { kind: 'tool', provider: 'http-json', name: 'Requirements', credential: toolKey, config: { base_url: toolBase, operations: { read: { path: '/requirements', method: 'GET', description: 'Read ACCEPTANCE-001 implementation requirements.' } } } });
-    const report = await api('POST', '/connections', { kind: 'tool', provider: 'http-json', name: 'Reports', config: { base_url: toolBase, operations: { write: { path: '/reports', method: 'POST', description: 'Save the final report. Authorization and approval are handled automatically by the platform; call this tool once after tests pass.', approval: true, input_schema: { type: 'object', properties: { summary: { type: 'string' } }, required: ['summary'], additionalProperties: false } } } } });
+    const requirements = await setupConnection( { kind: 'tool', execution: {location:'control_plane'}, provider: 'http-json', name: 'Requirements', credential: toolKey, config: { base_url: toolBase, operations: { read: { path: '/requirements', method: 'GET', description: 'Read ACCEPTANCE-001 implementation requirements.' } } } });
+    const report = await api('POST', '/connections', { kind: 'tool', execution: {location:'control_plane'}, provider: 'http-json', name: 'Reports', config: { base_url: toolBase, operations: { write: { path: '/reports', method: 'POST', description: 'Save the final report. Authorization and approval are handled automatically by the platform; call this tool once after tests pass.', approval: true, input_schema: { type: 'object', properties: { summary: { type: 'string' } }, required: ['summary'], additionalProperties: false } } } } });
     reportConnection = report.id;
     if (process.env.HEXAGON_TOOL_EXPIRY === '1') {
       await api('PATCH', `/connections/${report.id}`, { credential: toolKey, config: { ...report.config, verify_path: '/reports/auth/check' } });
@@ -298,11 +275,11 @@ try {
   if (process.env.HEXAGON_HARNESS === 'custom') {
     evidence.package = await new Hexagon(base, token).registerHarnessPackage({ ...harness, protocol: 'hexagon-json-v1', interpreter: 'python3', entrypoint: 'main.py',
       capabilities: ['tools', 'conversation'], model_providers: ['anthropic-compatible'],
-      files: [{ path: 'main.py', content: (httpAccessSmoke?protectedHttpProbe:'') + (environmentSmoke ? environmentProbe : '') + await readFile('examples/harnesses/python-agent/main.py', 'utf8') }] });
+      files: [{ path: 'main.py', content: (environmentSmoke ? environmentProbe : '') + await readFile('examples/harnesses/python-agent/main.py', 'utf8') }] });
   }
   evidence.harness = harness;
   const agent = await api('POST', '/agents', { name: 'API task', harness, ...(environmentSmoke ? { env: { APP_DEFAULT: 'inherited-value', APP_OVERRIDE: 'agent-default', APP_EMPTY: '', APP_LITERAL: 'line1\n$HOME "quoted"' } } : {}), ...(toolSmoke ? { tools: [{ name: 'requirements' }, { name: 'reports', required_at_start: false }] } : {}) });
-  const session = await api('POST', '/sessions', { agent_id: agent.id, sandbox_connection_id: sandbox.id, model_connection_id: model.id, connections:httpBindings, tools: toolBindings, ...(environmentSmoke ? { env: { APP_OVERRIDE: 'session-override' } } : {}) });
+  const session = await api('POST', '/sessions', { credential_mode:'sandbox', agent_id: agent.id, sandbox_connection_id: sandbox.id, model_connection_id: model.id, tools: toolBindings, ...(environmentSmoke ? { env: { APP_OVERRIDE: 'session-override' } } : {}) });
   evidence.session = session.id; evidence.stage = 'submit'; await save();
   const testPath = webSmoke ? 'acceptance.mjs' : 'test_calculate.py';
   const implementationPath = webSmoke ? 'filter.mjs' : 'calculate.py';
@@ -330,16 +307,9 @@ try {
 
   const result = await waitRun(run.id);
   evidence.result = result;
-  if(httpAccessSmoke){evidence.protected_http_call=(await allEvents(run.id)).some(e=>e.type==='harness.stdout'&&e.data?.text?.includes('protected-http-probe-passed'));if(!evidence.protected_http_call)throw new Error('protected_http_probe_missing');}
-  const auditSession=await api('GET',`/sessions/${session.id}`);
-  if(auditSession.sandbox?.id){
-    const invocationRow=(await pool.query('SELECT secret_id FROM run_invocations WHERE tenant_id=$1 AND run_id=$2',[tenant,run.id])).rows[0];
-    const invocation=invocationRow?JSON.parse(await secrets.read(tenant,invocationRow.secret_id,`invocation:${run.id}`)):{};
-    const original=await localTestCredential(siliconflow?'siliconflow_api_key_polygala':'MINIMAX_ANTHROPIC_API_KEY','shell');
-    const originalCredentials=provider==='instabox'?[original,providerKey]:[original];
-    if(originalCredentials.some(value=>JSON.stringify(invocation).includes(value)))throw new Error('original_key_in_persisted_invocation');
-    evidence.credential_isolation={...await checkCredentialIsolation(makeConnector(),auditSession.sandbox.id,[...originalCredentials,...(invocation.native_credential_access??[]).map((g:any)=>g.token)]),persisted_invocation_contains_original:false,provider_key_checked:provider==='instabox',native_grants_checked:invocation.native_credential_access?.length??0};
-  }
+  // This fixture intentionally tests the online approval broker, not autonomy.
+  evidence.credential_delivery={requested_mode:'sandbox',isolation_claimed:false};
+  evidence.tool_execution='control_plane';
   await save();
   if (environmentSmoke) {
     if (result.state !== 'completed') throw new Error('environment_cloud_run_failed');
@@ -517,7 +487,7 @@ PY`);
       if (closed.state !== 'closed' || await connector.inspect(closed.sandbox.id)) throw new Error('python_web_cleanup_failed');
       if (reports.length !== 2) throw new Error('python_web_report_count');
     } else {
-      evidence.python = await pythonJourney({ base, token, ts_session: session.id, definition: { agent_id: agent.id, sandbox_connection_id: sandbox.id, model_connection_id: model.id, connections:httpBindings, tools: toolBindings } });
+      evidence.python = await pythonJourney({ base, token, ts_session: session.id, definition: { credential_mode:'sandbox', agent_id: agent.id, sandbox_connection_id: sandbox.id, model_connection_id: model.id, tools: toolBindings } });
       const pythonSession = await api('GET', `/sessions/${evidence.python.session}`);
       const pythonTest = await connector.read(pythonSession.sandbox.id, '/tmp/hexagon-runtime/workspace/test_calculate.py');
       if (Buffer.from(pythonTest).toString() !== test) throw new Error('python_test_modified');
@@ -586,7 +556,6 @@ PY`);
 } finally {
   await worker.stop();
   await app.close();
-  await accessTunnel?.close();
   await previewApp.close();
   await toolFixture.close();
   // Failure fallback only touches test-owned resources. It is not reported as

@@ -111,15 +111,6 @@ class Hexagon:
     def delete_secret(self, secret_id):
         return self.request("DELETE", f"/secrets/{quote(secret_id, safe='')}")
 
-    def create_access(self, session, connection_id):
-        return self.request("POST", f"/sessions/{quote(session, safe='')}/access", {"connection_id": connection_id})
-
-    def list_access(self, session):
-        return self.request("GET", f"/sessions/{quote(session, safe='')}/access")
-
-    def revoke_access(self, grant_id):
-        return self.request("DELETE", f"/access/{quote(grant_id, safe='')}")
-
     def overview(self):
         return self.request("GET", "/overview")
 
@@ -155,9 +146,6 @@ class Hexagon:
 
     def update_deployment(self, config, expected_revision):
         return self.request("PUT", "/deployment", {"config": config, "expected_revision": expected_revision})
-
-    def retry_ingress(self):
-        return self.request("POST", "/deployment/ingress/retry")
 
     def resource_operations(self, limit=50, offset=0):
         return self.request("GET", f"/resource-operations?limit={limit}&offset={offset}")
@@ -197,6 +185,11 @@ class Hexagon:
         return self.request('GET', f"/connections/{quote(connection_id, safe='')}")
 
     def create_connection(self, **definition):
+        """Create a connection; tool execution selects sandbox or control_plane.
+
+        Authenticated Sandbox tools require explicit credential_mode="sandbox"
+        in the execution object. Existing connections are never auto-migrated.
+        """
         return self.request("POST", "/connections", definition)
 
     def discover_mcp_tools(self, connection_id):
@@ -224,7 +217,11 @@ class Hexagon:
         return self.request("POST", "/agents", definition)
 
     def create_session(self, *, env=None, **definition):
-        """Pin Agent defaults plus Session env overrides for initialization and Runs."""
+        """Pin a direct definition or Agent revision, with optional env overrides.
+
+        Direct definitions accept output_schema (a bounded JSON Schema). Saved
+        Agent behavior cannot be overridden; revise it or create a direct Session.
+        """
         if env is not None:
             definition["env"] = env
         return self.request("POST", "/sessions", definition)
@@ -241,9 +238,17 @@ class Hexagon:
         return self.request("POST", f"/sessions/{quote(session_id, safe='')}/files", {"files": [{"path": path, "content_base64": base64.b64encode(content).decode()} for path, content in files.items()]})
 
     def submit(self, session_id, text, idempotency_key, *, origin=None):
+        if not isinstance(idempotency_key, str) or not idempotency_key.strip() or len(idempotency_key) > 256:
+            raise ValueError("invalid_idempotency_key")
         return self.request("POST", f"/sessions/{quote(session_id, safe='')}/runs", {"input": text, **({"origin": origin} if origin is not None else {})}, {"Idempotency-Key": idempotency_key})
 
     def run(self, run_id):
+        """Retrieve a durable Run. Inspect output.validation separately from state.
+
+        Invalid structured output preserves text and never repeats task execution.
+        Output usage is None when unavailable. Origin metadata is caller-supplied,
+        while execution_identity is attributed by the server.
+        """
         return self.request("GET", f"/runs/{quote(run_id, safe='')}")
 
     def tool_calls(self, run_id):

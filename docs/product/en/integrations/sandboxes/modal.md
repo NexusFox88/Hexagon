@@ -2,6 +2,8 @@
 
 Choose Modal for cloud Sandboxes, OCI images, domain egress restrictions, or filesystem snapshot recovery. Applications retain the same Session / Run API; the control plane manages image preparation, allocation, and restoration.
 
+> Version scope: [November 20, 2026 development snapshot](../../changelog.md#documentation-snapshot--november-20-2026).
+
 ## Account and configuration
 
 Prepare a Token ID and Token Secret from the intended Modal workspace. The account needs Sandbox listing, creation, execution, termination, and relevant image permissions. Validation only lists Sandboxes; it does not establish every build/allocation permission. Submit credentials as a JSON string retained in the control plane, never in Agent environment.
@@ -98,3 +100,13 @@ Close terminates current Session compute and handles its tracked snapshots. Shar
 This page was reviewed against the connector, registration evidence, and snapshot cleanup. No cloud task was rerun. Later success does not erase failed historical attempts. Consult the [Harness serverless matrix](../../../../../testing/evidence/2026-11-19-harness-serverless-matrix.json) for exact recovery scope.
 
 Sources: [Modal connector](../../../../../integrations/sandboxes/modal.ts), [checkpoint operations](../../../../../modules/sandboxes/checkpoints.ts), [cleanup lifecycle](../../../../../modules/sandboxes/lifecycle.ts). Next: [OCI Harness](../harnesses/oci.md), [reconciliation](../../operate/reconciliation.md).
+
+## Inspect one snapshot restoration
+
+Record Session S, first Sandbox A and its checkpoint operation before waiting for idle. After snapshot/recreate, query S again for current Sandbox B rather than continuing to address A. The second Run remains attached to S; verify the file bytes and native conversation identity independently. Keep the snapshot ID until its cleanup is confirmed, even after B executes successfully.
+
+For an application using SQLite-backed Harness history, file existence alone is particularly weak evidence. The [November 19 serverless record](../../../../../testing/evidence/2026-11-19-harness-serverless-ui.md) documents Modal/OpenClaw's initial file-identity failure after filesystem restore and the bounded copy-up repair. Both initial failures remain failures; subsequent continuation checks do not imply arbitrary databases or running processes are preserved. Use the matrix's exact Harness/SDK row and the recorded file/native-session checks.
+
+This snapshot path does not promise to preserve the UID of every image, a running HTTP process, a live socket or arbitrary memory. Inspect actual execution identity for your digest; reestablish services only after confirming the restored workspace and original invocation state. Do not blindly start another Harness to compensate for ambiguous recovery.
+
+Additional sources: [Modal integration notes](../../../../modal.md), [image contract](../../../../harness-images.md). Next: [OCI registration](../harnesses/oci.md), [idle and wake](../../build/idle-and-wake.md), [resource reconciliation](../../operate/reconciliation.md).

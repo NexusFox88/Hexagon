@@ -1,8 +1,21 @@
 # Hexagon 是什么
 
-Hexagon 为应用提供一个可自托管的 Agent 控制平面。应用提交任务，Hexagon 管理云执行资源、运行状态、工具调用、事件与产物，让应用能够围绕长期存在的工作上下文构建自己的产品体验。
+Hexagon 为应用提供一个开源、可自托管的 Agent 控制平面。应用提交任务，Hexagon 管理云执行资源、运行状态、工具调用、事件与产物，让应用能够围绕长期存在的工作上下文构建自己的产品体验。
+
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
 
 当你需要判断 Hexagon 在系统中的位置，或第一次看到 Session、Run、Harness 等术语时，阅读本页。
+
+## 应用能得到的四个结果
+
+| 结果 | 用户或应用能观察到什么 | 需要保留的边界 |
+| --- | --- | --- |
+| 将请求变为持久工作 | 提交任务后取得 Run ID，之后仍可查询状态、事件和导出文件 | 后端仍负责业务授权及请求与 Run 的映射 |
+| 选择执行组合 | 通过共同应用 API 选择 Sandbox、Harness、模型与 Tools，并查看预检和有范围的验证 | 统一接口不代表所有组合等价或全部支持 |
+| 管理跨连接的任务生命周期 | 在同一 Session 继续工作，处理授权／审批、重连、取消并确认清理 | 断线不等于取消；未知外部结果需要对账 |
+| 在明确的信任边界内运行 | 自己运行控制平面、配置账户，了解原始凭据与委托权限的使用位置 | 自托管控制平面不会把云端任务执行移到你的电脑 |
+
+**Harness** 是运行 Agent 循环的引擎：理解任务、与模型交互并选择执行步骤。Hexagon 提供围绕它的任务与资源生命周期。Console 用于配置和调查这些过程；应用通常通过 Python SDK、TypeScript SDK 或 HTTP API 接入。
 
 ## 从一个项目任务理解它
 
@@ -36,12 +49,11 @@ flowchart LR
   App[应用 / SDK] --> CP[Hexagon 控制平面]
   Console[Console] --> CP
   CP --> DB[(PostgreSQL)]
-  CP --> Sandbox[云 Sandbox：Runtime + Harness]
-  Sandbox --> Access[受保护的模型与工具访问]
-  Access --> Services[模型端点 / 外部服务]
+  CP --> Sandbox["云 Sandbox<br/>Runtime + Harness"]
+  Sandbox --> Services[模型端点 / 外部服务]
 ```
 
-图中展示责任关系，具体调用通道由连接类型决定。Provider 管理凭据保留在控制平面；受保护模型和工具凭据通过限定范围的访问机制使用。你主动放入 Session `env` 或 `variables` 的值可被 Sandbox 内代码读取。
+普通模型与 Tool 请求在 Sandbox 内直接访问上游。Sandbox 管理凭据保留在控制面；模型原生隔离取决于供应商实现，明确选择 guest 交付的模型和 Tool 凭据可被 guest 读取。控制面执行的 Tool 是需要在线的显式例外。Session 的 env/variables 同样可被 guest 读取。
 
 ## 三个核心对象
 

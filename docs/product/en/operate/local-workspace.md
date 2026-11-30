@@ -2,7 +2,9 @@
 
 A local workspace contains deployment configuration, private identity, and encryption keys. PostgreSQL contains tasks and connection records. Recovery requires the matching components together.
 
-Complete [installation](../../../local-installation.md), then run these commands from the repository root with the same DATABASE_URL and HEXAGON_DATA_DIR as the original deployment.
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
+
+Complete [installation](../start/install.md), then run these commands from the repository root with the same DATABASE_URL and HEXAGON_DATA_DIR as the original deployment.
 
 ```sh
 npm run local -- doctor
@@ -16,12 +18,25 @@ The default data directory is `.local/control-plane`. Keep an explicit HEXAGON_D
 
 Do not copy owner Tokens to frontend code. Console and SDKs have separate local discovery mechanisms. A new browser credential after restart does not imply lost database history.
 
+## Keep workspace selection consistent
+
+A different data directory alone is not a complete isolated deployment. For two concurrent workspaces, use separate PostgreSQL targets, private data directories, API ports, preview ports and credential-listener ports; give each its own ingress routing. The launcher probes `127.0.0.1` using `PORT` and the selected directory's owner file. Running status/stop with a different port or directory can inspect the wrong service or fail authentication. Carry the same environment into every lifecycle command.
+
+| Item | Must remain paired across restart |
+| --- | --- |
+| `DATABASE_URL` | Existing task/connection records and schema |
+| `HEXAGON_DATA_DIR` | Matching owner identity, encryption key and saved settings |
+| `PORT` | Launcher health/identity checks and SDK API address |
+| `PREVIEW_PORT` | The deployment's separate listeners and corresponding routing |
+
+Do not run two launchers against one data directory, copy another workspace's owner file to bypass authentication, or delete a directory to resolve an unknown cloud operation. Multiple workspaces are explicit deployments, not a built-in multi-workspace switcher or a high-availability topology.
+
 ## Save configuration
 
-Use Console Settings → Network & ingress, or a credential-free configuration file:
+Use Console Settings → Network, or a credential-free configuration file:
 
 ```json
-{"no_proxy":[],"ingress":{"mode":"cloudflare"}}
+{"no_proxy":[]}
 ```
 
 ```sh
@@ -45,4 +60,6 @@ Cloud deadlines cannot be enforced on schedule while the control plane is down. 
 
 Verify restart retains Sessions, connections, artifacts, and usable credentials, followed by a test task with confirmed cleanup. A listening management port alone is insufficient. See [backup/restore](../../../local-installation.md#backup-upgrade-and-restore).
 
-Sources: [launcher](../../../../tooling/local.ts), [settings](../../../../modules/deployment/settings.ts). Next: [networking](networking.md), [self-hosting](self-host.md).
+Sources: [launcher](../../../../tooling/local.ts), [settings](../../../../modules/deployment/settings.ts). Next: [networking](networking.md), [reconciliation](reconciliation.md), [backup and restore](backup-restore.md).
+
+The [November 18 local distribution drill](../../../../testing/evidence/2026-11-18-local-beta-delivery.md) records independent cloud tasks followed by stopped-workspace backup, restoration, retained Sessions/connections and decryption, then new cloud tasks. This is dated local-mode evidence, not a new restart of your current service.

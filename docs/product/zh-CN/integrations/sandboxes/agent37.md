@@ -2,6 +2,8 @@
 
 Agent37 连接器使用云实例执行 Harness，支持文件、命令、私有预览和文件系统级 stop/start 恢复。当前不声明 OCI 镜像或网络 allowlist；如果任务依赖这两项，先看 [Sandbox 能力总览](../sandboxes.md)。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../../changelog.md#文档快照2026-年-11-月-20-日)。
+
 ## 配置与资源规格
 
 准备目标账户的 API key，连接 config 只有 region，接受 us / eu，默认 us。当前连接器固定使用 agent37-base 模板，并向 Provider 请求 `{cpu: 2, memory: 4, disk: 4}`，不允许通过 config 覆盖这些字段。实际资源与账户配额仍需在创建后核对，不能把固定请求写成任意规格可选。
@@ -60,6 +62,14 @@ Provider 可能保留 `/health` 路由，不能用它代替 Hexagon Runtime 自�
 
 验证恢复时在第一轮写入工作区文件并记录对话测试值，第二轮核对文件内容、实际工具输出和先前对话；需要预览时复核服务。可以将临时目录的测试文件作为反例，但不要依赖它继续存在。双 SDK 分别验证，参见[空闲与唤醒](../../build/idle-and-wake.md)。
 
+## 一个具体的持久化验证
+
+在专用测试 Session 中，让第一轮在任务工作区写入 `retention-check.txt`，内容为 `agent37-retained-1`，并在 `/tmp/hexagon-retention-check.txt` 写入另一个标记。从实际命令输出记录工作区路径和文件哈希。确认空闲暂停后，向同一 Session 提交下一轮：读取两个路径，不重建文件，明确报告缺失路径，并比对工作区文件字节与哈希。这是建议执行的验证练习，不是本次新增的执行记录。只有受管理工作区标记属于必须保留的结果；`/tmp` 用于说明任意路径不能承担持久化保证。结束后关闭并确认删除。
+
+健康诊断时，Hexagon 使用 `/_hexagon/health` 并检查 Runtime readiness/protocol。11 月 15 日的历史探测发现 Provider `/health` 返回自己的未鉴权 `{ok:true}`，因此该路由成功不能证明 Runtime 鉴权或就绪。不能为了让探测通过而把 Runtime 检查改为这个较短的路由。
+
+[保留的真实供应商记录](../../../../../testing/evidence/2026-11-20-docs-provider-recovery-reuse.json)提供了实际反例：早期探针写入 `/tmp/hexagon-cache-probe`，观察暂停与启动后，读取返回“No such file or directory”。该次尝试仍标为**失败**，且已确认清理。后续独立 Python 与 TypeScript OpenCode 空闲／唤醒旅程保留了受管理工作区和原生对话，并完成关闭。这是不同历史观察的组合，不是本次新执行的双路径练习。旧进程探针也丢失了 PID 文件，因此不能据此认定原进程是否存活。
+
 ## 关闭与故障处理
 
 期限由控制平面持久管理；停掉本地服务不会自动证明云实例已清理。close 删除实例并轮询直到确认不存在。仅 stop、暂停状态或删除请求受理都不够。恢复或删除响应不确定时，保留原资源与 operation 记录。
@@ -78,4 +88,4 @@ Provider 可能保留 `/health` 路由，不能用它代替 Hexagon Runtime 自�
 
 本页基于当前实现，未新增云测试。历史 [Agent37 证据](../../../../../testing/evidence/2026-11-15-agent37.md)与[serverless 矩阵](../../../../../testing/evidence/2026-11-19-harness-serverless-matrix.json)分别说明原始旅程和恢复范围，不能由单轮成功外推所有 Harness 的恢复。
 
-依据：[连接器](../../../../../integrations/sandboxes/agent37.ts)、[生命周期策略](../../../../serverless-sessions.md)。下一步：[持久化边界](../../concepts/persistence.md)、[清理对账](../../operate/reconciliation.md)。
+依据：[连接器](../../../../../integrations/sandboxes/agent37.ts)、[生命周期策略](../../../../serverless-sessions.md)。下一步：[持久化边界](../../concepts/persistence.md)、[空闲与唤醒](../../build/idle-and-wake.md)、[故障排查](../../operate/troubleshooting.md)。

@@ -2,6 +2,8 @@
 
 Use this guide when building an application on Hexagon. It is product integration documentation, not repository AGENTS.md instructions. Repository instructions still govern edits, tests, credentials and publication in your checkout. This Markdown file is the reading entry point; it does not imply an available hosted documentation endpoint or a separate machine API.
 
+> Version scope: [November 20, 2026 development snapshot](changelog.md#documentation-snapshot--november-20-2026).
+
 ## Read in execution order
 
 | Step | Read and establish | Persist or verify |
@@ -17,6 +19,36 @@ Use this guide when building an application on Hexagon. It is product integratio
 | 9. Recovery and cleanup | [Recovery](build/recovery.md), [reconciliation](operate/reconciliation.md) | Original operation/resource IDs, externally checked outcomes and confirmed Session closure |
 
 Do not assume an SDK package version certifies every server build. Check the running catalog and the installed SDK's actual signatures. For exact requests while the dedicated references are still being completed, use the checked-in [TypeScript SDK](../../../sdk/typescript/index.ts), [Python SDK](../../../sdk/python/hexagon/__init__.py) and [HTTP implementation](../../../apps/control-plane/server.ts). These are source references, not promises of an OpenAPI endpoint.
+
+## Select the contract before constructing a call
+
+Use the exact resource reference for parameters, authorization, response shape and side effects. The guides explain how to assemble those calls into an application; they are not a substitute for the contract.
+
+| Intended action | Contract to read | Decision to preserve |
+| --- | --- | --- |
+| Configure/validate execution prerequisites | [Connections](reference/connections.md), [Harness registration](reference/harness-registration.md) | Connection readiness, selected version and actual capability support |
+| Preflight, create, upload or close | [Sessions](reference/sessions.md) | Creation intent, pinned definition and cleanup outcome |
+| Submit, query or cancel a task | [Runs](reference/runs.md) | Same input/origin/key for retries; cancellation is explicit |
+| Observe progress | [Events and states](reference/events-and-states.md) | Public event cursor differs from Runtime cursor; unknown events cannot invent state transitions |
+| Decide a Tool action | [Approvals and Tool calls](reference/approvals-tools.md) | Account authorization, operation approval and outcome reconciliation remain distinct |
+| Deliver files or previews | [Artifacts and previews](reference/artifacts-previews.md) | Artifact integrity and preview authorization have separate lifecycles |
+| Investigate resource uncertainty | [Resource operations](reference/resource-operations.md) | Original operation/resource identity and review state; acknowledgement is not completion |
+| Translate calls to SDK code | [Python](reference/python.md), [TypeScript](reference/typescript.md), [errors](reference/errors.md) | Actual method signatures, error handling and language-specific byte/cursor types |
+
+Begin at the [HTTP reference index](reference/http.md) when you cannot identify the resource. These are version-sensitive repository references; verify them against the checked-out source when changing contracts. Do not derive an endpoint by guessing from an SDK method name.
+
+## Journal facts must survive a process restart
+
+Treat the following as application data requirements, not a new Hexagon JSON schema:
+
+- The original submission contains Session ID, exact input, exact origin and the stable idempotency key. Keep it before the network call so a lost response can be recovered.
+- Run ID and a decimal-string event cursor identify accepted work and observation progress. Save each event and its advanced cursor atomically; an in-memory map does not survive a worker restart.
+- Keep creation/closure intent separate from confirmed results. An operation ID, remote resource ID and unresolved outcome are evidence to reconcile, not instructions to repeat the mutation.
+- Keep authorization material out of the ordinary journal. If a preview URL must be retained, use private storage with appropriate access controls; that URL can itself grant access.
+
+For example, a journal holding Run R and committed event cursor `104` after a client crash means “observe R after 104,” not “resubmit the task.” A journal holding only a Session-creation intent means “investigate whether creation succeeded,” not “allocate another Session.” Different missing fields imply different recovery actions.
+
+Repository development rules remain in [AGENTS.md](../../../AGENTS.md); this integration guide does not replace them. Continue with [combination selection](integrations/choose.md), the [HTTP index](reference/http.md) or [reconciliation](operate/reconciliation.md).
 
 ## Integration algorithm with a durable journal
 

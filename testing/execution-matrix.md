@@ -1,3 +1,5 @@
+> Historical acceptance: the combinations below were exercised before Sandbox-local Tool execution replaced the universal credential proxy. They do not certify disconnected execution or current pause/wake behavior. Current revalidation is recorded in `autonomous-execution-matrix.md`; missing evidence means unverified.
+
 # Execution combination acceptance matrix
 
 This is an evidence map, not a replacement for the source journey or the acceptance ledger. The public catalog lists registered adapters and capabilities; it does not imply every combination has passed. A new combination uses a new Session with pinned versions and resource bindings. Unknown/unverified rows stay open.

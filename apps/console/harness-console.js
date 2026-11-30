@@ -42,8 +42,9 @@ function detail(h,isTemplate=false){
  const pairs=[['ui.oci_identifier',h.id],['ui.oci_version',h.version],['ui.oci_protocol',h.protocol??'—'],['ui.oci_image',h.image?.reference??'—']];
  for(const [key,value]of pairs){body.append(copy(node('label'),key));code(body,value);}
  body.append(copy(node('label'),'ui.harness_model_protocols'),node('p',(h.model_providers??[]).join(' · ')),copy(node('label'),'ui.harness_verification'),node('p',t(h.verification?.length?'ui.harness_verified':'ui.harness_unverified'),'hint'));
+ if(h.verification?.length)body.append(copy(node('p',undefined,'hint'),'ui.harness_evidence_scope'));
  for(const v of h.verification??[]){
-  body.append(node('p',`${v.sandbox_provider} · ${v.model_provider} · ${v.model} · ${v.clients.join(' / ')}`,'hint'));
+  body.append(node('p',`${v.checked_at} · ${v.sandbox_provider} · ${v.model_provider} · ${v.model} · ${v.clients.join(' / ')}`,'hint'));
   body.append(node('p',v.scenarios.map(s=>scenarioLabels[s]?t(scenarioLabels[s]):s).join(' · '),'hint'));
  }
  if(h.image){

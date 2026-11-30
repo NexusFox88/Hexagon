@@ -7,6 +7,8 @@ export const agent37Config = z.object({ region: z.enum(['us', 'eu']).default('us
 const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 const segment = (id: string) => { if (!/^[a-zA-Z0-9-]+$/.test(id)) throw new Error('invalid_agent37_id'); return id; };
 const pause = () => new Promise(resolve => setTimeout(resolve, 500));
+// Base64 and shell quoting must fit the provider's single-argument exec limit.
+const fileChunkBytes = 32 * 1024;
 class Agent37Error extends Error { constructor(readonly status: number) { super(`agent37_http_${status}`); } }
 type Instance = { id: string; name?: string; status: string; metadata?: Record<string, string>; resources?: { memory?: number }; public_ports?: unknown[] };
 
@@ -82,8 +84,8 @@ export class Agent37Connector implements SandboxConnector {
     const destination = this.path(path), temporary = this.path(`${path}.hexagon-${randomUUID()}`);
     await this.python(id, `import os\np=${temporary}\nos.makedirs(os.path.dirname(p),exist_ok=True)\nf=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)\nos.close(f)`);
     try {
-      for (let offset = 0; offset < bytes.length; offset += 128 * 1024) {
-        const chunk = Buffer.from(bytes.subarray(offset, offset + 128 * 1024)).toString('base64');
+      for (let offset = 0; offset < bytes.length; offset += fileChunkBytes) {
+        const chunk = Buffer.from(bytes.subarray(offset, offset + fileChunkBytes)).toString('base64');
         await this.python(id, `import base64\nwith open(${temporary},'ab') as f:f.write(base64.b64decode('${chunk}'))`);
       }
       await this.python(id, `import os\nos.replace(${temporary},${destination})`);
@@ -97,8 +99,8 @@ export class Agent37Connector implements SandboxConnector {
     const size = Number((await this.python(id, `import os\nprint(os.path.getsize(${quoted}))`)).trim());
     if (!Number.isSafeInteger(size) || size < 0 || size > 64 * 1024 * 1024) throw new Error('agent37_file_size_unsupported');
     const chunks: Buffer[] = [];
-    for (let offset = 0; offset < size; offset += 128 * 1024) {
-      const length = Math.min(128 * 1024, size - offset);
+    for (let offset = 0; offset < size; offset += fileChunkBytes) {
+      const length = Math.min(fileChunkBytes, size - offset);
       const encoded = await this.python(id, `import base64\nwith open(${quoted},'rb') as f:\n f.seek(${offset})\n print(base64.b64encode(f.read(${length})).decode())`);
       const chunk = Buffer.from(encoded.trim(), 'base64');
       if (chunk.length !== length) throw new Error('agent37_file_read_incomplete');

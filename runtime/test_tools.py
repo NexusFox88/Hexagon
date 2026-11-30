@@ -36,6 +36,11 @@ class ToolBridgeTests(unittest.TestCase):
                         time.sleep(.03)
                 definitions = [{'name': 'reports__write', 'binding': 'reports', 'operation': 'write', 'description': 'Save report', 'inputSchema': {'type': 'object'}}]
                 request('POST', '/runs', {'id': 'tools-run', 'command': [sys.executable, '-c', 'import time; time.sleep(60)'], 'tools': {'token': scoped, 'definitions': definitions}})
+                before_observation = time.time()
+                observed = request('GET', '/runs/tools-run')
+                self.assertGreaterEqual(observed['observed_at'], before_observation)
+                self.assertLessEqual(observed['observed_at'], time.time())
+                self.assertNotIn('observed_at', json.loads((Path(root) / 'runs/tools-run/state.json').read_text()))
                 with self.assertRaises(urllib.error.HTTPError) as rejected:
                     request('GET', '/runs/tools-run/tools', credential=scoped)
                 self.assertEqual(rejected.exception.code, 401)

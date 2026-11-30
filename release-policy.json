@@ -1,11 +1,12 @@
 {
-  "stage": "developer-preview-preparation",
+  "stage": "open-source",
   "project_license": "Apache-2.0",
   "private_security_contact": null,
   "third_party_review_complete": false,
   "artifact_review_complete": false,
-  "clean_install_evidence": null,
-  "cloud_journey_evidence": null,
+  "clean_install_evidence": "testing/evidence/2026-11-30-release-readiness-journey.md",
+  "cloud_journey_evidence": "testing/evidence/2026-11-30-release-readiness-journey.md",
   "repository_and_package_ownership_confirmed": false,
-  "publication_approved": false
+  "publication_approved": false,
+  "scope": "distribution-and-package-publication"
 }

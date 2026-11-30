@@ -25,10 +25,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Execution combination preflight
     const secrets = new SecretStore(pool, new SecretCipher(randomBytes(32)));
     // Keep the actual config schemas and declared capabilities; credential checks
     // are controlled here because this test must stop before cloud execution.
-    const validate = async () => ({ operations: ['controlled_validation'] });
+    const validate = async () => ({ operations: ['controlled_validation'], scope: ['read'] });
     const connections = new Connections(pool, secrets, [e2bConnection, instaboxConnection, anthropicModelConnection, httpToolConnection].map(a => ({ ...a, validate })).concat([
       { kind: 'model', provider: 'incompatible-fixture', config: z.object({}), capabilities: [], validate },
-      { kind: 'tool', provider: 'no-approval-fixture', config: z.object({}), capabilities: [], validate },
+      { kind:'tool', provider: 'no-approval-fixture', config: z.object({}), capabilities: [], validate },
     ]));
     const registry = new HarnessRegistry([openCodeAdapter, piAdapter, { ...openCodeAdapter, definition: { id: 'conversation-only', version: '1', capabilities: ['conversation'], model_providers: ['anthropic-compatible'] } }]);
     const sessions = new Sessions(pool, connections, registry);
@@ -50,8 +50,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Execution combination preflight
       expect(catalog.connections.find((c: any) => c.provider === 'instabox').capabilities).not.toContain('network_allowlist');
       expect(catalog.connections.find((c: any) => c.provider === 'http-json').capabilities).toContain('approval');
       async function ready(kind: string, provider: string, config: unknown = {}) {
-        const row = await client.createConnection({ kind, provider, name: provider, config, credential: 'controlled-fixture' });
-        await client.validateConnection(row.id); return client.updateConnection(row.id, { enabled: true });
+        const row = await client.createConnection({ execution:{location:'control_plane'}, kind, provider, name: provider, config, credential: 'controlled-fixture' });
+        expect((await client.validateConnection(row.id)).validation).toMatchObject({verification_scope:'control_plane',sandbox_execution:'not_checked',scope:['read']}); return client.updateConnection(row.id, { enabled: true });
       }
       const sandbox = await ready('sandbox', 'e2b', { template: 'pinned-template' });
       const alternate = await ready('sandbox', 'instabox');
@@ -59,7 +59,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Execution combination preflight
       const incompatible = await ready('model', 'incompatible-fixture');
       const tool = await ready('tool', 'http-json', { base_url: 'https://tool.example.test', operations: { read: { method: 'GET', path: '/read', description: 'Read' } } });
       const unapprovedTool = await ready('tool', 'no-approval-fixture');
-      const definition = { name: 'Preflight', harness: { id: 'opencode', version: '1.2.27' }, required_capabilities: ['files', 'commands', 'preview', 'conversation', 'tools', 'approval'], tools: [{ name: 'report' }], resources: { timeout_seconds: 180 }, network: { mode: 'allowlist' as const, allowed_hosts: ['model.example.test', 'tool.example.test', new URL(process.env.HEXAGON_ACCESS_URL!).hostname] } };
+      const definition = { credential_mode:'sandbox' as const, name: 'Preflight', harness: { id: 'opencode', version: '1.2.27' }, required_capabilities: ['files', 'commands', 'preview', 'conversation', 'tools', 'approval'], tools: [{ name: 'report' }], resources: { timeout_seconds: 180 }, network: { mode: 'allowlist' as const, allowed_hosts: ['model.example.test', 'tool.example.test'] } };
       const agent = await client.createAgent(definition);
       const input = { agent_id: agent.id, sandbox_connection_id: sandbox.id, model_connection_id: model.id, tools: { report: tool.id } };
       await expect(client.createAgent({ ...definition, harness: { id: 'opencode', version: 'unknown' } })).rejects.toMatchObject({ code: 'unsupported_harness' });
@@ -72,10 +72,19 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Execution combination preflight
       const missing = await client.createAgent({ ...definition, required_capabilities: ['snapshot'] });
       await expect(client.createSession({ ...input, agent_id: missing.id })).rejects.toMatchObject({ code: 'missing_capability' });
       expect((await client.request('GET', '/sessions')).sessions).toEqual([]);
-      const blocked = await client.createAgent({...definition,network:{mode:'allowlist',allowed_hosts:['model.example.test']}});
-      await expect(client.preflightSession({...input,agent_id:blocked.id})).rejects.toMatchObject({code:'credential_proxy_not_allowed_by_network_policy'});
+      const blocked = await client.createAgent({...definition,network:{mode:'allowlist',allowed_hosts:['tool.example.test']}});
+      await expect(client.preflightSession({...input,agent_id:blocked.id})).rejects.toMatchObject({code:'model_host_not_allowed_by_network_policy'});
+      await expect(client.preflightSession({...input,credential_mode:'provider_native'})).rejects.toMatchObject({code:'native_credential_isolation_unsupported'});
+      await expect(client.createAgent({...definition,bindings:{sandbox_connection_id:sandbox.id,model_connection_id:model.id,tools:{report:tool.id},connections:{legacy:tool.id}}})).rejects.toMatchObject({code:'protected_http_retired_use_tools'});
+      await expect(client.preflightSession({...input,connections:{legacy:tool.id}})).rejects.toMatchObject({code:'protected_http_retired_use_tools'});
+      const localTool=await client.createConnection({kind:'tool',provider:'http-json',name:'Local tool',config:{base_url:'https://tool.example.test',operations:{read:{method:'GET',path:'/read',description:'Read'}}},credential:'controlled-fixture',execution:{location:'sandbox',credential_mode:'sandbox'}});
+      await client.validateConnection(localTool.id);await client.updateConnection(localTool.id,{enabled:true});
+      await expect(client.preflightSession({...input,tools:{report:localTool.id}})).rejects.toMatchObject({code:'missing_capability'});
+      const localPreflight=await client.preflightSession({credential_mode:'sandbox',harness:definition.harness,sandbox_connection_id:sandbox.id,model_connection_id:model.id,tools:{report:localTool.id}});
+      expect(localPreflight.combination.capabilities).not.toContain('approval');
+      expect(localPreflight.tool_execution).toMatchObject({report:{control_plane_required:false}});
       const preflight = await client.preflightSession(input);
-      expect(preflight).toMatchObject({ready:true,readiness:{status:'ready'},combination:{schema_version:1,compatibility:{status:'supported',reasons:[]},verification:{status:'unverified',evidence:[]}}});
+      expect(preflight).toMatchObject({ready:true,readiness:{status:'ready',scope:'configuration',cloud_execution:'not_checked'},combination:{schema_version:1,compatibility:{status:'supported',reasons:[]},verification:{status:'unverified',evidence:[]}}});
       expect(Number.isFinite(Date.parse(preflight.readiness.checked_at))).toBe(true);
       expect((await client.listSessions()).sessions).toEqual([]);
       const session = await client.createSession(input);
@@ -123,7 +132,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Execution combination preflight
       expect((await pool.query('SELECT count(*)::int AS count FROM resource_operations WHERE tenant_id=$1', [tenant])).rows[0].count).toBe(0);
       await client.close(session.id);
       // Direct sessions pin execution parameters without creating an Agent resource.
-      const directInput={harness:definition.harness,sandbox_connection_id:alternate.id,model_connection_id:model.id,name:'Direct conversation',tools:{report:tool.id},optional_tools:['report']};
+      const directInput={credential_mode:'sandbox' as const,harness:definition.harness,sandbox_connection_id:alternate.id,model_connection_id:model.id,name:'Direct conversation',tools:{report:tool.id},optional_tools:['report']};
       const agentCount=(await client.listAgents()).agents.length;
       expect(await client.preflightSession(directInput)).toMatchObject({ready:true});
       await expect(client.createSession({...directInput,agent_id:copy.id})).rejects.toMatchObject({code:'invalid_request'});

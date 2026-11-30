@@ -1,341 +1,645 @@
 {
-  "scope": "All 82 planned assets, both languages; draft is not completed acceptance",
+  "scope": "82 assets in both languages: 81 reviewed / I19 draft pending real authorized OAuth evidence. Reviewed is not published or overall complete.",
   "items": [
     {
       "id": "E01",
       "title": "\u6587\u6863\u9996\u9875",
       "target": "/",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "Six-block bilingual homepage, literal first-session source excerpt, task and role paths, deployment diagram and evidence links; full project tutorial draft linked; its real-cloud acceptance remains pending, no fabricated result or publication claim. Editorial/render acceptance pending."
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual homepage/README semantic review; literal excerpt and current example hashes match dated dual-SDK evidence. Local targets checked. Clean-checkout and rendered/publication acceptance remain open.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-entry-changelog-review.json",
+        "testing/evidence/2026-11-20-homepage-readme-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "E02",
       "title": "\u4ed3\u5e93 README",
       "target": "README.md",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "Revised both root READMEs against existing entry docs, license and release policy; source setup, actual example links and boundaries preserved; clean-checkout journey and editorial review pending."
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Canonical remote clone and entry targets verified; six install/SDK sources matched existing isolated install, existing independent S04 cloud evidence reused. README images loaded, screenshot-original link clicked, badges state license/client languages rather than unsupported CI passes.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-homepage-readme-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "E03",
       "title": "\u7f16\u7a0b Agent \u96c6\u6210\u9605\u8bfb\u6307\u5357",
       "target": "/agents",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "Linked existing sources and product guides; durable journal pseudocode includes stable submission key, committed event cursor, unknown-result and cleanup branches. No hosted machine endpoint or executed workflow claimed; editorial acceptance pending."
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Reviewed full integration order, durable pseudocode and unknown-outcome branches. Added exact resource contract map and journal interpretation in both languages. Structure passed; no hosted endpoint/publication or executable-pseudocode claim.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-agent-reading-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "E04",
       "title": "\u66f4\u65b0\u8bb0\u5f55\u4e0e\u5347\u7ea7\u63d0\u793a",
       "target": "/changelog",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "Release policy and dated evidence reviewed; source changes separated from publication and documentation changes; actual migration impact linked; no fresh operational acceptance claimed."
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Reviewed dated changes against source/evidence, migration 016 and local build metadata. Added scoped November 20 dual-SDK tutorial verification checkpoints; example hashes match recorded executions. Task-book content reviewed; no new cloud/migration/render acceptance or publication.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-entry-changelog-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "S01",
       "title": "Hexagon \u662f\u4ec0\u4e48",
       "target": "/start/overview",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "bilingual content aligned; launcher and installation sources reviewed; clean installation/cloud not rerun"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Reviewed positioning, four observable outcomes, filter-feature journey, Harness definition and Console/SDK responsibilities. Added outcome/boundary table in both languages. Structural checks passed; current page visual verification remains open. Current bilingual diagram desktop review and narrow-container checks completed in local Mermaid preview; final-site rendering remains separate.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-overview-review.json",
+        "testing/evidence/2026-11-20-current-diagram-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "S02",
       "title": "\u9002\u7528\u573a\u666f\u3001\u9009\u62e9\u4f9d\u636e\u4e0e\u4ea7\u54c1\u8fb9\u754c",
       "target": "/start/use-cases",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "bilingual content aligned; launcher and installation sources reviewed; clean installation/cloud not rerun"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Expanded three concrete user scenarios and responsibility-based adoption comparison, explicit memory/protocol/preview boundaries and required next steps. Bilingual task-book content reviewed; final structural check passed after correcting self-host links. No benchmark or new runtime test claimed.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-use-cases-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "S03",
       "title": "\u5b89\u88c5\u5e76\u542f\u52a8\u672c\u5730\u63a7\u5236\u5e73\u9762",
       "target": "/start/install",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "bilingual content aligned; launcher and installation sources reviewed; clean installation/cloud not rerun"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Fresh current source copy without node_modules, new data directory/database: npm ci, doctor/start/status, Python install, TypeScript build, both SDK discovery, restart/config retention and stop passed. Existing host prerequisites and unconfigured ingress explicitly recorded; no clean-OS claim.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-installation-content-review.json",
+        "testing/evidence/2026-11-20-docs-bilingual-worked-change-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "S04",
       "title": "\u521b\u5efa\u4f60\u7684\u7b2c\u4e00\u4e2a Agent Session",
       "target": "/start/first-session",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed; example syntax/types and fake-SDK success/rerun guards passed; real cloud pending"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Fresh independent Python/TypeScript first-session programs passed on Vercel / built-in Pi 1.5.2 / configured Messages DeepSeek-V4-Flash endpoint: completion, artifact integrity/content, closed Session, completed deletion record, retained byte equality. Exact-combination scope only; overall article review remains draft. Tutorial content reviewed against current program hashes and existing independent cloud receipts. Initial project fixture reproduced expected failure; observe/export semantics corrected and contract links added. No new cloud run.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-first-session-docs-cloud.json",
+        "testing/evidence/2026-11-20-tutorial-content-review.json",
+        "testing/evidence/2026-11-20-first-session-answer-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "S05",
       "title": "\u7406\u89e3\u521a\u624d\u53d1\u751f\u7684\u4e8b",
       "target": "/start/what-happened",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed; example syntax/types and fake-SDK success/rerun guards passed; real cloud pending"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Aligned tutorial explanation to both current example programs and hash-matched cloud record. Added output/journal mapping, exact retention-check scope and short successful-path sequence. Structural checks passed; diagram visual review remains pending. Current bilingual diagram desktop review and narrow-container checks completed in local Mermaid preview; final-site rendering remains separate.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-what-happened-review.json",
+        "testing/evidence/2026-11-20-current-diagram-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "S06",
       "title": "\u5b8c\u6210\u4e00\u4e2a\u771f\u5b9e\u9879\u76ee\u4efb\u52a1",
       "target": "/start/project-task",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "Bilingual staged project tutorial, shared immutable test fixture, independent Python/TypeScript programs and saved journals. Local syntax/type and baseline checks only; real-cloud tests, event review, browser behavior, cleanup and retention acceptance remain pending."
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Fresh independent Python and TypeScript two-turn cloud/project/browser journeys passed on Vercel/Pi 1.5.2/configured Messages DeepSeek-V4-Flash: four completed Runs, unchanged fixed tests and native execution receipts, six exports per Run, filtering/Reset browser checks, post-close preview denial, completed deletion records and artifact retention. External authorization/approval excluded; article-level completion still subject to review. Tutorial content reviewed against current program hashes and existing independent cloud receipts. Initial project fixture reproduced expected failure; observe/export semantics corrected and contract links added. No new cloud run.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-project-docs-cloud.json",
+        "testing/evidence/2026-11-20-tutorial-content-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "B01",
       "title": "\u5c06 Agent \u63a5\u5165\u4f60\u7684\u540e\u7aef",
       "target": "/build/backend-integration",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed against Run submission, input upload and SDK contracts; cloud acceptance pending"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Existing durable SQLite backend CLI closes submit/query/artifact/cleanup loop with 14 offline assertions, including restart and same intent. Exact same-key Run creation additionally verified by real HTTP/PostgreSQL record. Service-owned credentials and user mapping are explicit; production auth platform is outside original scope.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-backend-intents-example.json",
+        "testing/evidence/2026-11-20-backend-guide-review.json",
+        "testing/evidence/2026-11-20-current-diagram-review.json",
+        "testing/evidence/2026-11-20-backend-artifact-delivery-review.json",
+        "testing/evidence/2026-11-20-backend-cleanup-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch1.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "B02",
       "title": "\u7ed9\u4efb\u52a1\u63d0\u4f9b\u6587\u4ef6\u4e0e\u4e0a\u4e0b\u6587",
       "target": "/build/project-context",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed against Run submission, input upload and SDK contracts; cloud acceptance pending"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual upload/context task-book review with worked invalid-path/base64/aggregate examples. Actual schema and aggregate rejection branch passed locally; unchanged full project programs match dated dual-SDK cloud evidence. No new cloud/database transaction or global rendering acceptance.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-project-context-editorial.json",
+        "testing/evidence/2026-11-20-project-input-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "B03",
       "title": "\u5728\u540c\u4e00\u4e2a Session \u4e2d\u8fde\u7eed\u5de5\u4f5c",
       "target": "/build/multi-turn",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed against Run submission, input upload and SDK contracts; cloud acceptance pending"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Reviewed same-Session/new-intent/retry/queue and cross-SDK handoff semantics. Corrected new-Run wording and added scoped multi-turn/cross-language evidence plus planned next steps. No fresh cloud or interoperability execution; global article gates separate.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-multi-turn-editorial.json",
+        "testing/evidence/2026-11-20-multi-turn-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "B04",
       "title": "\u5c06 Run \u4e8b\u4ef6\u663e\u793a\u5230\u4f60\u7684\u5e94\u7528",
       "target": "/build/stream-events",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed: stream route, artifact capture and preview grants; real-cloud/browser verification pending"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Actual loopback SSE/browser disconnect replay completed 12 unique rows on same synthetic Run, kept execution state independent and reconciled final query. SQLite checkpoint and real cloud SDK replay evidence remain separate scoped layers; no single integrated cloud-browser rerun claimed.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-event-checkpoint-example.json",
+        "testing/evidence/2026-11-20-event-delivery-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch1.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "B05",
       "title": "\u4e3a Agent \u7ed1\u5b9a Tools \u4e0e MCP",
       "target": "/build/tools",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed: Tool/MCP docs, approval transaction and application token route allowlist; real account/cloud tests pending"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Reviewed Tool selection/binding, six required/optional readiness cases, pinned operations and per-call permissions. Added dated real read-only MCP example, approval bridge and integration next steps. No fresh cloud or PostgreSQL run; global gates separate.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-tool-flow-editorial.json",
+        "testing/evidence/2026-11-20-tool-binding-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "B06",
       "title": "\u5904\u7406\u5de5\u5177\u6388\u6743\u4e0e\u91cd\u65b0\u6388\u6743",
       "target": "/build/tool-authorization",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed: Tool/MCP docs, approval transaction and application token route allowlist; real account/cloud tests pending"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual authorization/approval recovery source-reviewed, with manual credential repair and lost-decision response paths. Historical success/refusal/write-count/cancellation evidence scope explicit. Python snippets parsed and structure passed; no fresh external execution or global release acceptance.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-tool-flow-editorial.json",
+        "testing/evidence/2026-11-20-authorization-approval-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "B07",
       "title": "\u5728\u4f60\u7684\u4ea7\u54c1\u4e2d\u52a0\u5165\u4eba\u5de5\u5ba1\u6279",
       "target": "/build/approvals",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed: Tool/MCP docs, approval transaction and application token route allowlist; real account/cloud tests pending"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual authorization/approval recovery source-reviewed, with manual credential repair and lost-decision response paths. Historical success/refusal/write-count/cancellation evidence scope explicit. Python snippets parsed and structure passed; no fresh external execution or global release acceptance.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-tool-flow-editorial.json",
+        "testing/evidence/2026-11-20-authorization-approval-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "B08",
       "title": "\u83b7\u53d6\u3001\u4fdd\u7559\u548c\u4ea4\u4ed8\u4efb\u52a1\u4ea7\u7269",
       "target": "/build/artifacts",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed: stream route, artifact capture and preview grants; real-cloud/browser verification pending"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Reviewed artifact/preview boundaries, added worked retention and failure/access cases and scoped dated evidence. Local Runtime snapshot/symlink test and corrected structure check passed. No fresh two-file model exercise, browser or expiry run; global gates separate.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-delivery-preview-editorial.json",
+        "testing/evidence/2026-11-20-artifact-preview-guide-review.json",
+        "testing/evidence/2026-11-20-recovery-diagram-and-artifact-manifest-review.json",
+        "testing/evidence/2026-11-20-artifact-retention-docs-cloud.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "B09",
       "title": "\u5b89\u5168\u5730\u9884\u89c8 Agent \u521b\u5efa\u7684 Web \u5e94\u7528",
       "target": "/build/private-preview",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed: stream route, artifact capture and preview grants; real-cloud/browser verification pending"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Reviewed artifact/preview boundaries, added worked retention and failure/access cases and scoped dated evidence. Local Runtime snapshot/symlink test and corrected structure check passed. No fresh two-file model exercise, browser or expiry run; global gates separate.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-delivery-preview-editorial.json",
+        "testing/evidence/2026-11-20-artifact-preview-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "B10",
       "title": "\u8ba9\u7a7a\u95f2 Session \u4f11\u7720\u5e76\u81ea\u52a8\u5524\u9192",
       "target": "/build/idle-and-wake",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed against lifecycle, recovery, Agent revisions and SDK; fresh cloud validation pending"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Eight scoped dual-SDK real idle/wake records verify files/native conversation and closed cleanup; arbitrary process and memory retention each explicitly unverified, not inferred from provider strategy.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-configuration-lifecycle-editorial.json",
+        "testing/evidence/2026-11-20-idle-recovery-guide-review.json",
+        "testing/evidence/2026-11-20-sdk-lifecycle-resolution-examples-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "B11",
       "title": "\u5904\u7406\u65ad\u7ebf\u3001\u91cd\u8bd5\u3001\u53d6\u6d88\u4e0e\u4e0d\u786e\u5b9a\u7ed3\u679c",
       "target": "/build/recovery",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed against lifecycle, recovery, Agent revisions and SDK; fresh cloud validation pending"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Reviewed idle activity clock and preservation dimensions plus recovery completion/escalation conditions. Source/evidence scope and next steps explicit; structure passed. No fresh idle/cloud/fault execution; process/memory measurements and global gates remain separate.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-recovery-network-editorial.json",
+        "testing/evidence/2026-11-20-idle-recovery-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "B12",
       "title": "\u4f7f\u7528\u53ef\u590d\u7528\u7684 Agent \u914d\u7f6e",
       "target": "/build/agent-templates",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed against lifecycle, recovery, Agent revisions and SDK; fresh cloud validation pending"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual configuration guide reviewed with concrete revision/lifecycle/network evidence and planned next steps. Structure passed; historical evidence scope explicit, no new cloud or database run; template example and global gates remain open. Added contextual Agent prepare/preflight/apply/copy/archive and snapshot helpers; bilingual code, syntax/types and fake-client intent/conflict checks pass. No real template or A/B/C cloud mutation.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-configuration-lifecycle-editorial.json",
+        "testing/evidence/2026-11-20-configuration-guides-review.json",
+        "testing/evidence/2026-11-20-sdk-agent-examples-review.json",
+        "testing/evidence/2026-11-20-template-revisions-docs-cloud.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "B13",
       "title": "\u66f4\u6362\u8fde\u63a5\u5e76\u7ba1\u7406\u65e2\u6709 Session",
       "target": "/build/connection-lifecycle",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed: connection lifecycle, Session schema and compatibility resolver; live acceptance pending"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual configuration guide reviewed with concrete revision/lifecycle/network evidence and planned next steps. Structure passed; historical evidence scope explicit, no new cloud or database run; template example and global gates remain open.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-configuration-lifecycle-editorial.json",
+        "testing/evidence/2026-11-20-configuration-guides-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "B14",
       "title": "\u914d\u7f6e Sandbox \u8d44\u6e90\u4e0e\u7f51\u7edc\u7b56\u7565",
       "target": "/build/sandbox-policy",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed: connection lifecycle, Session schema and compatibility resolver; live acceptance pending"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual configuration guide reviewed with concrete revision/lifecycle/network evidence and planned next steps. Structure passed; historical evidence scope explicit, no new cloud or database run; template example and global gates remain open.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-recovery-network-editorial.json",
+        "testing/evidence/2026-11-20-configuration-guides-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "I01",
       "title": "\u9009\u62e9 Sandbox\u3001Harness\u3001\u6a21\u578b\u4e0e Tools \u7684\u7ec4\u5408",
       "target": "/integrations/choose",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed against model adapters, Harness protocols and scoped historical matrix; no fresh endpoint validation"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual selection/capability/evidence entry review; eleven registry flags inspected and snapshot counts recomputed, runnable derivation added. Exact route evidence and four status meanings explicit. No fresh live validation; global gates separate.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-combination-evidence-sync.json",
+        "testing/evidence/2026-11-20-first-session-docs-cloud.json",
+        "testing/evidence/2026-11-20-project-docs-cloud.json",
+        "testing/evidence/2026-11-20-integration-entry-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "I02",
       "title": "Sandbox \u80fd\u529b\u603b\u89c8",
       "target": "/integrations/sandboxes",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed registry, connector capabilities, E2B configuration and lifecycle; cloud not rerun"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual selection/capability/evidence entry review; eleven registry flags inspected and snapshot counts recomputed, runnable derivation added. Exact route evidence and four status meanings explicit. No fresh live validation; global gates separate.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-integration-entry-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "I03",
       "title": "\u63a5\u5165 E2B",
       "target": "/integrations/sandboxes/e2b",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed registry, connector capabilities, E2B configuration and lifecycle; cloud not rerun"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual provider task-book review; explicit resource identities, preparation/restore conditions and scoped historical evidence. Six actual schema checks passed; structure passed. No new provider/model calls; global gates separate.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-e2b-modal-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "I04",
       "title": "\u63a5\u5165 Modal",
       "target": "/integrations/sandboxes/modal",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed Modal connector, scoped historical OCI evidence and checkpoint lifecycle; execution USER discrepancy documented; cloud not rerun"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual provider task-book review; explicit resource identities, preparation/restore conditions and scoped historical evidence. Six actual schema checks passed; structure passed. No new provider/model calls; global gates separate.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-e2b-modal-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "I05",
       "title": "\u63a5\u5165 Blaxel",
       "target": "/integrations/sandboxes/blaxel",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed Blaxel configuration, private previews, associated-resource cleanup and provider-managed standby; cloud not rerun"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual provider task-book review, scoped concurrent-preview and standby evidence, explicit cleanup/unknown billing boundaries. Eight schema checks and structure passed; no new live provider or global acceptance.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-blaxel-sprites-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "I06",
       "title": "\u63a5\u5165 Fly Sprites",
       "target": "/integrations/sandboxes/fly-sprites",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed Sprites configuration, private transport, bounded background commands, managed workspace and expiry; cloud not rerun"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual provider task-book review, scoped concurrent-preview and standby evidence, explicit cleanup/unknown billing boundaries. Eight schema checks and structure passed; no new live provider or global acceptance.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-blaxel-sprites-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "I07",
       "title": "\u63a5\u5165 Upstash Box",
       "target": "/integrations/sandboxes/upstash-box",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed persistent Box configuration, lifecycle, private exec transport and exact buffer/input limits; cloud not rerun"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual persistent resource/private transport/lifecycle review. Upstash worked buffer/input distinctions and Vercel readiness table added. Three deterministic relay tests and structure passed; no new live provider execution.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-upstash-vercel-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "I08",
       "title": "\u63a5\u5165 Vercel Sandbox",
       "target": "/integrations/sandboxes/vercel",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed Vercel project/team binding, private transport, native credential policy and persistent lifecycle; cloud not rerun"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual persistent resource/private transport/lifecycle review. Upstash worked buffer/input distinctions and Vercel readiness table added. Three deterministic relay tests and structure passed; no new live provider execution.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-combination-evidence-sync.json",
+        "testing/evidence/2026-11-20-first-session-docs-cloud.json",
+        "testing/evidence/2026-11-20-project-docs-cloud.json",
+        "testing/evidence/2026-11-20-upstash-vercel-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "I09",
       "title": "\u63a5\u5165 Agent37",
       "target": "/integrations/sandboxes/agent37",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed Agent37 fixed resources, configuration, private headers, file limits, persistent home and lifecycle; cloud not rerun"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Actual failed /tmp stop/start probe retained with missing-file output and confirmed cleanup, plus later managed-workspace dual-SDK recovery success. Reserved /health vs Runtime /_hexagon/health distinction documented. PID-file loss does not prove process death.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-agent37-boat-freestyle-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "I10",
       "title": "\u63a5\u5165 Boat",
       "target": "/integrations/sandboxes/boat",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed Boat configuration, noEnv, snapshot TTL lifecycle, command/file limits and deletion-operation receipts; cloud not rerun"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Current connector real account-marker isolation passed on create and stop/resume; exact deletion and original content restoration confirmed. Full journey records remain separate.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-agent37-boat-freestyle-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-boat-marker-isolation.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "I11",
       "title": "\u63a5\u5165 Freestyle VMs",
       "target": "/integrations/sandboxes/freestyle",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed Freestyle SDK/configuration, root-owned file permissions, PTY bounds and native pause lifecycle; cloud not rerun"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Real uploaded seven-file project, verified receipt, fixed-test preservation, Harness test-report artifact, independent both-SDK tests and confirmed deletion; separate dual-SDK idle/wake records prove scoped file/conversation retention. Arbitrary execution users/memory not generalized.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-agent37-boat-freestyle-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "I12",
       "title": "\u63a5\u5165 Fly Machines",
       "target": "/integrations/sandboxes/fly-machines",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed Fly App ownership, public OCI, proxy prerequisites, lease-fenced resume and whole-App cleanup; cloud not rerun"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual current-source and scoped historical-evidence review; 20 mock-provider connector tests passed. No new cloud execution. Task-book groups reviewed; global editorial/release acceptance separate.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-fly-instabox-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "I13",
       "title": "\u63a5\u5165 Instabox",
       "target": "/integrations/sandboxes/instabox",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed Instabox OpenSSH prerequisites, operation receipts, definitive quota refusal and lifecycle; cloud not rerun"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual current-source and scoped historical-evidence review; 20 mock-provider connector tests passed. No new cloud execution. Task-book groups reviewed; global editorial/release acceptance separate.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-fly-instabox-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "I14",
       "title": "\u9009\u62e9\u5e76\u914d\u7f6e Harness",
       "target": "/integrations/harnesses",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed against Harness schema, protocols, SDK methods and worker; cloud not rerun"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual Harness guide review; exact template status inspected, 24 local tests passed and one database test skipped. I15/I16 complete execution acceptance remains partial; global publication gates separate.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-harness-guides-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "I15",
       "title": "\u6ce8\u518c\u5e76\u8fd0\u884c OCI Harness",
       "target": "/integrations/harnesses/oci",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed against Harness schema, protocols, SDK methods and worker; cloud not rerun"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Exact documented OpenCode digest matches successful independent Python/TypeScript Modal cloud records with artifact checks and cleanup. Current DB preflight rejects unsupported providers before Session/resource-operation creation; recipes are not claimed published.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-harness-distribution-editorial.json",
+        "testing/evidence/2026-11-20-harness-guides-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "I16",
       "title": "\u4f7f\u7528\u81ea\u5b9a\u4e49 source-package Harness",
       "target": "/integrations/harnesses/source-package",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed against Harness schema, protocols, SDK methods and worker; cloud not rerun"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Minimal Python package full real journey retained; current DB immutable-version/reconstruction and strict parser checks pass. Source differences limited to optional initialization context/system; historical execution applies only to unchanged no-initialization path, not the new digest in full.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-harness-distribution-editorial.json",
+        "testing/evidence/2026-11-20-harness-guides-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "I17",
       "title": "\u8fde\u63a5\u4f60\u81ea\u5df1\u7684\u6a21\u578b\u7aef\u70b9",
       "target": "/integrations/models",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed against model adapters, Harness protocols and scoped historical matrix; no fresh endpoint validation"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual model/protocol review, exact dated endpoint table, scoped historical dual-SDK evidence and 10 local mock-upstream tests. No new cloud/model calls; global article acceptance separate.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-model-integration-editorial.json",
+        "testing/evidence/2026-11-20-model-guides-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "I18",
       "title": "\u7406\u89e3\u6a21\u578b\u534f\u8bae\u517c\u5bb9\u6027",
       "target": "/integrations/model-protocols",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed against model adapters, Harness protocols and scoped historical matrix; no fresh endpoint validation"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual model/protocol review, exact dated endpoint table, scoped historical dual-SDK evidence and 10 local mock-upstream tests. No new cloud/model calls; global article acceptance separate.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-model-integration-editorial.json",
+        "testing/evidence/2026-11-20-model-guides-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "I19",
@@ -343,319 +647,659 @@
       "target": "/integrations/apps",
       "zh_CN": "draft",
       "en": "draft",
-      "verification": "37 application sections and all operation IDs checked against runtime registry; permissions/auth and historical evidence reviewed; account/OAuth/write acceptance not rerun"
+      "verification": "37 application entries retain exact scope and evidence labels. Current deployment has zero configured OAuth clients/connections; one real authorized consent example awaits the already-requested test app/account choice.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-application-directory-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch1.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "I20",
       "title": "\u8fde\u63a5\u53d7\u4fdd\u62a4\u7684 HTTP API",
       "target": "/integrations/http-tools",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed HTTP Tool schema/request mapping and protected HTTP policy; live read/write/credential-isolation tests not rerun"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Existing read/write real application journey and credential-isolation records combined with current real-DB broker/access tests: approval before dispatch, refusal/cancellation, duplicate settlement and lost-write-response no replay. Mock-transport fault checks distinguished from cloud execution.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-http-mcp-editorial.json",
+        "testing/evidence/2026-11-20-http-mcp-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "I21",
       "title": "\u8fde\u63a5 Remote MCP \u670d\u52a1",
       "target": "/integrations/mcp",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed MCP discovery, selected schema checks, transports, auth and pre-dispatch-only retry; historical live vs deterministic evidence distinguished; cloud not rerun"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Current official MCP client exercised controlled real HTTP initialize/paginated discovery/call plus legacy SSE fixture. Protocol/transport scopes and permission/expiry/schema/unknown-write risks documented; historical public cloud calls separately scoped.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-http-mcp-editorial.json",
+        "testing/evidence/2026-11-20-http-mcp-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch1.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "I22",
       "title": "\u5df2\u9a8c\u8bc1\u7684\u6267\u884c\u7ec4\u5408",
       "target": "/integrations/verified-combinations",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "derived status snapshots from both matrix JSON files; reviewed scoped evidence and E2B temporal change; no new cloud tests"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual selection/capability/evidence entry review; eleven registry flags inspected and snapshot counts recomputed, runnable derivation added. Exact route evidence and four status meanings explicit. No fresh live validation; global gates separate.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-combination-evidence-sync.json",
+        "testing/evidence/2026-11-20-first-session-docs-cloud.json",
+        "testing/evidence/2026-11-20-project-docs-cloud.json",
+        "testing/evidence/2026-11-20-integration-entry-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "C01",
       "title": "Session\u3001Run \u4e0e Agent \u6a21\u677f",
       "target": "/concepts/sessions-runs-agents",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed: connection lifecycle, Session schema and compatibility resolver; live acceptance pending"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual source review of object identities, active Run constraint, original input/origin/key recovery, template revision/archival and lifecycle decisions. Added concrete task narrative and counterexamples. Structural check passed; relationship diagram rendering remains pending. Current concept gallery generated 26 SVGs; sampled Chinese responsibility label fixed. Narrow worker sequence failed readability under auto-shrink; final responsive rendering remains open. Current bilingual diagram desktop review and narrow-container checks completed in local Mermaid preview; final-site rendering remains separate.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-session-concept-review.json",
+        "testing/evidence/2026-11-20-concept-diagram-render.json",
+        "testing/evidence/2026-11-20-current-diagram-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "C02",
       "title": "\u63a7\u5236\u5e73\u9762\u3001Runtime\u3001Harness \u4e0e Sandbox",
       "target": "/concepts/execution-architecture",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed against architecture, Session initialization, transaction and stream implementation; no fresh runtime acceptance"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Expanded both languages with project-task responsibility and local/hosted diagrams, resource/credential ownership, model/Tool boundaries and source-linked next steps. Reviewed worker, Runtime, access, broker and artifact implementation. Structural check passed; rendering and global release gates remain pending. Current concept gallery generated 26 SVGs; sampled Chinese responsibility label fixed. Narrow worker sequence failed readability under auto-shrink; final responsive rendering remains open.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-execution-architecture-review.json",
+        "testing/evidence/2026-11-20-concept-diagram-render.json",
+        "testing/evidence/2026-11-20-architecture-recovery-visual-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "C03",
       "title": "\u521d\u59cb\u5316\u3001\u9884\u68c0\u4e0e\u914d\u7f6e\u56fa\u5b9a",
       "target": "/concepts/initialization",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed against architecture, Session initialization, transaction and stream implementation; no fresh runtime acceptance"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Source-reviewed initialization stages, three preflight sequences, required/optional Tool bindings, and Agent revision versus connection version in both languages. Four existing pure compatibility tests passed; no new live preflight/cloud execution; rendered diagram review pending. Current concept gallery generated 26 SVGs; sampled Chinese responsibility label fixed. Narrow worker sequence failed readability under auto-shrink; final responsive rendering remains open.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-initialization-concept-review.json",
+        "testing/evidence/2026-11-20-concept-diagram-render.json",
+        "testing/evidence/2026-11-20-initialization-diagram-visual-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "C04",
       "title": "\u6301\u4e45\u4e8b\u4ef6\u4e0e\u6545\u969c\u6062\u590d",
       "target": "/concepts/events-and-recovery",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed against architecture, Session initialization, transaction and stream implementation; no fresh runtime acceptance"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Reviewed client/worker/Runtime recovery and startup-stage distinctions. Added bilingual startup boundary table. Fourteen TypeScript tests and one Python interruption test passed locally; no cloud fault injection or diagram rendering. Current concept gallery generated 26 SVGs; sampled Chinese responsibility label fixed. Narrow worker sequence failed readability under auto-shrink; final responsive rendering remains open.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-events-recovery-editorial.json",
+        "testing/evidence/2026-11-20-recovery-concept-review.json",
+        "testing/evidence/2026-11-20-concept-diagram-render.json",
+        "testing/evidence/2026-11-20-architecture-recovery-visual-review.json",
+        "testing/evidence/2026-11-20-recovery-diagram-and-artifact-manifest-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "C05",
       "title": "\u5de5\u4f5c\u533a\u3001\u5bf9\u8bdd\u3001\u4ea7\u7269\u4e0e\u6301\u4e45\u5316\u8fb9\u754c",
       "target": "/concepts/persistence",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed: storage, credential contract, capability resolver and lifecycle; live verification separate"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Reviewed six data classes and lifecycle retention matrix, artifact/export distinction, database/key recovery, and scoped existing cloud receipts matching current example hashes. Added evidence and loss scenarios in both languages. One local filesystem test passed; no new cloud or restore run; global release checks pending.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-persistence-editorial.json",
+        "testing/evidence/2026-11-20-persistence-concept-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "C06",
       "title": "\u51ed\u636e\u3001\u6388\u6743\u4e0e\u4fe1\u4efb\u8fb9\u754c",
       "target": "/concepts/security-boundaries",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed: storage, credential contract, capability resolver and lifecycle; live verification separate"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Reviewed credential paths, identity limits, approval versus authentication, environment visibility and revocation semantics. Added six-action revocation matrix and explicit Session/Run grant distinction in both languages. Structure passed; no new runtime or diagram visual verification. Current concept gallery generated 26 SVGs; sampled Chinese responsibility label fixed. Narrow worker sequence failed readability under auto-shrink; final responsive rendering remains open.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-security-boundaries-editorial.json",
+        "testing/evidence/2026-11-20-security-concept-review.json",
+        "testing/evidence/2026-11-20-concept-diagram-render.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "C07",
       "title": "\u80fd\u529b\u58f0\u660e\u3001\u517c\u5bb9\u6027\u4e0e\u9a8c\u8bc1\u8bc1\u636e",
       "target": "/concepts/capabilities-and-evidence",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed: storage, credential contract, capability resolver and lifecycle; live verification separate"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Reviewed six evidence scopes, two required counterexamples and terminology against I22. Added explicit resolver capability-ownership rules and bounded real tutorial evidence interpretation. Existing program hashes and four-journey/six-Run/one-combination counts checked; no new cloud run. Global release checks remain pending.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-capabilities-editorial.json",
+        "testing/evidence/2026-11-20-capabilities-concept-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "C08",
       "title": "Serverless Session \u7684\u751f\u547d\u5468\u671f",
       "target": "/concepts/serverless-lifecycle",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed: storage, credential contract, capability resolver and lifecycle; live verification separate"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Reviewed lifecycle domains, four preservation strategies, idle/wake/expiry and unknown invocation boundaries. Added persisted idle-clock and checkpoint/restore identity examples. Fixed links and structural check passed; no new cloud tests or diagram rendering. Current concept gallery generated 26 SVGs; sampled Chinese responsibility label fixed. Narrow worker sequence failed readability under auto-shrink; final responsive rendering remains open. Current bilingual diagram desktop review and narrow-container checks completed in local Mermaid preview; final-site rendering remains separate.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-serverless-lifecycle-editorial.json",
+        "testing/evidence/2026-11-20-serverless-concept-review.json",
+        "testing/evidence/2026-11-20-concept-diagram-render.json",
+        "testing/evidence/2026-11-20-current-diagram-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "O01",
       "title": "\u7ba1\u7406\u672c\u5730\u5de5\u4f5c\u533a",
       "target": "/operate/local-workspace",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed: local launcher, deployment mode/settings and main entry; no fresh hosted deployment/cloud acceptance"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual operational/source review; 9 local tests passed, historical compiled local cloud/restore evidence scoped. Hosted topology and new diagram rendering remain unverified; no user service restart.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-deployment-guides-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "O02",
       "title": "\u81ea\u6258\u7ba1\u63a7\u5236\u5e73\u9762",
       "target": "/operate/self-host",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed: local launcher, deployment mode/settings and main entry; no fresh hosted deployment/cloud acceptance"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "One actual local compiled deployment path includes production dependency installation, real cloud tasks, restart/restore/history and cleanup; current source installation independently passed. No hosted/Kubernetes/HA claim.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-deployment-guides-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "O03",
       "title": "\u914d\u7f6e\u7f51\u7edc\u5165\u53e3\u3001\u4ee3\u7406\u4e0e\u53d7\u4fdd\u62a4\u51ed\u636e\u901a\u9053",
       "target": "/operate/networking",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed: local launcher, deployment mode/settings and main entry; no fresh hosted deployment/cloud acceptance"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Prior scoped cloud credential-channel and listener separation evidence reused; current network flow diagram matched scoped desktop/narrow visual review. No new network/cloud claim.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-deployment-guides-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "O04",
       "title": "\u7ba1\u7406\u8eab\u4efd\u3001\u6743\u9650\u4e0e\u5e94\u7528 Token",
       "target": "/operate/access-control",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed: Token lifecycle/permissions, managed Secrets, diagnostic filtering; operational acceptance pending"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Matching-source actual HTTP token role/rotation/revocation checks and application submission reused; fresh isolated HTTP tenant suite rejects foreign reads/streams/mutations and all connection bindings with zero remote access.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-identity-credentials-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "O05",
       "title": "\u7ba1\u7406\u548c\u8f6e\u6362\u53d7\u4fdd\u62a4\u51ed\u636e",
       "target": "/operate/credentials",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed: Token lifecycle/permissions, managed Secrets, diagnostic filtering; operational acceptance pending"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Dedicated model connection credential replaced, invalidated, revalidated and enabled; new real Vercel/Pi task passed. Session closed, create/delete completed, test connection removed, original shared connection version unchanged. No upstream key or master-key rotation claim.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-identity-credentials-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "O06",
       "title": "\u89c2\u5bdf\u8fd0\u884c\u5e76\u8bca\u65ad\u6545\u969c",
       "target": "/operate/observability",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed: Token lifecycle/permissions, managed Secrets, diagnostic filtering; operational acceptance pending"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Current read-only query correlates a real failed Run, persisted Harness execution-stage events and same-Session create/restore/delete operations; source-filter regression rejects arbitrary diagnostic data. Bilingual hypothetical case replaced.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-observability-reconciliation-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "O07",
       "title": "\u5bf9\u8d26\u548c\u6e05\u7406\u4e0d\u786e\u5b9a\u7684\u4e91\u8d44\u6e90\u4e0e Tool \u64cd\u4f5c",
       "target": "/operate/reconciliation",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed: resource review, offline backup/restore, migration locks/checksums; fresh recovery drill pending"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual diagnostic/reconciliation source review; two filter tests passed. Provider-specific deletion correction and evidence-based decision tables. No new failed-Run cloud investigation or remote reconciliation; global gates remain.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-observability-reconciliation-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "O08",
       "title": "\u5347\u7ea7\u7248\u672c\u4e0e\u8fc1\u79fb\u6570\u636e",
       "target": "/operate/upgrades",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed: resource review, offline backup/restore, migration locks/checksums; fresh recovery drill pending"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Exact unpublished local build pair verified with live-process binding, preserved historical connections/results, fresh target cloud task and cleanup, and matching source backup. No universal version matrix claim.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-upgrade-backup-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-upgrade-pair.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "O09",
       "title": "\u5907\u4efd\u548c\u6062\u590d\u63a7\u5236\u5e73\u9762",
       "target": "/operate/backup-restore",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed: resource review, offline backup/restore, migration locks/checksums; fresh recovery drill pending"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual source review of upgrade/backup boundaries and interrupted restore states; historical isolated restore/cloud evidence linked. No new restore executed; exact published upgrade-pair acceptance remains partial.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-upgrade-backup-guide-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "O10",
       "title": "\u7ba1\u7406\u5bb9\u91cf\u3001\u914d\u989d\u4e0e\u6210\u672c",
       "target": "/operate/capacity-and-cost",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-grounded operational synthesis; capacity measurements and incident drills not executed"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual capacity/diagnostic source review; explicit hypothetical occupancy calculations and scoped historical ingress recovery. No new benchmark, tariff lookup or cloud fault injection.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-capacity-editorial.json",
+        "testing/evidence/2026-11-20-capacity-troubleshooting-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "O11",
       "title": "\u6309\u75c7\u72b6\u6392\u67e5\u95ee\u9898",
       "target": "/operate/troubleshooting",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-grounded operational synthesis; capacity measurements and incident drills not executed"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual capacity/diagnostic source review; explicit hypothetical occupancy calculations and scoped historical ingress recovery. No new benchmark, tariff lookup or cloud fault injection.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-troubleshooting-editorial.json",
+        "testing/evidence/2026-11-20-capacity-troubleshooting-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "R01",
       "title": "HTTP API \u53c2\u8003",
       "target": "/reference/http",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "All 79 literal management routes assigned to bilingual source-reviewed operation drafts across 14 reference families. Navigation consolidated; route/page checks pass. Assignments do not prove exhaustive provider schemas, executable request fixtures, editorial acceptance or runtime verification."
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "All 79 routes mapped to exact normative fields, roles, errors, effects and cURL examples. Seven actual HTTP records were source-hash revalidated; remaining families have explicit source review. This proves reference coverage, not 79 cloud journeys.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-runs-http-reference-review.json",
+        "testing/evidence/2026-11-20-session-http-followup-review.json",
+        "testing/evidence/2026-11-20-run-replay-reference-review.json",
+        "testing/evidence/2026-11-20-sdk-connection-examples-review.json",
+        "testing/evidence/2026-11-20-sdk-access-examples-review.json",
+        "testing/evidence/2026-11-20-sdk-operations-examples-review.json",
+        "testing/evidence/2026-11-20-sdk-lifecycle-resolution-examples-review.json",
+        "testing/evidence/2026-11-20-credential-http-contract-review.json",
+        "testing/evidence/2026-11-20-monitoring-http-contract-review.json",
+        "testing/evidence/2026-11-20-resource-review-http-contract-review.json",
+        "testing/evidence/2026-11-20-run-observation-http-contract-review.json",
+        "testing/evidence/2026-11-20-artifact-http-contract-review.json",
+        "testing/evidence/2026-11-20-preview-management-http-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch1.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "R02",
       "title": "Python SDK \u53c2\u8003",
       "target": "/reference/python",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "AST-generated complete public method signatures and HTTP mapping; client/error/type behavior source-reviewed. Per-method executable examples and exhaustive response-schema audit still pending; no new cloud journey. Resource-level HTTP contract map added for exact JSON/error/permission/effect semantics; per-method runnable examples remain pending. Isolated venv editable installation, import and both example help commands passed on current machine (2026-11-20-sdk-installation-docs.json)."
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "76 public method contexts/contracts reviewed in batch 1; independent Python first/project and full historical application journeys retained at exact scope, with current installed-SDK discovery/import and shared HTTP/parser checks. No per-method cloud rerun required.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-sdk-pagination-reference-review.json",
+        "testing/evidence/2026-11-20-sdk-credential-examples-review.json",
+        "testing/evidence/2026-11-20-sdk-connection-examples-review.json",
+        "testing/evidence/2026-11-20-sdk-oauth-examples-review.json",
+        "testing/evidence/2026-11-20-sdk-agent-examples-review.json",
+        "testing/evidence/2026-11-20-sdk-access-examples-review.json",
+        "testing/evidence/2026-11-20-sdk-operations-examples-review.json",
+        "testing/evidence/2026-11-20-sdk-lifecycle-resolution-examples-review.json",
+        "testing/evidence/2026-11-20-sdk-example-callsite-inventory.json",
+        "testing/evidence/2026-11-20-sdk-method-navigation-review.json",
+        "testing/evidence/2026-11-20-doc-example-setup-syntax-review.json",
+        "testing/evidence/2026-11-20-product-doc-code-syntax.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch1.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "R03",
       "title": "TypeScript SDK \u53c2\u8003",
       "target": "/reference/typescript",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "Compiler-generated public signatures/inferred returns; source-reviewed runtime, types, upload, cancellation and redirect boundaries. Per-method executable examples and exhaustive response-schema audit remain pending. Resource-level HTTP contract map added for exact JSON/error/permission/effect semantics; per-method runnable examples remain pending. Actual SDK build and built ESM import passed on current machine; external installed-package path remains unverified."
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "76 public method contexts/contracts and response type gaps reviewed; independent TypeScript first/project and full historical application journeys scoped separately, current package build/discovery and shared HTTP checks passed. No universal browser/edge claim.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-sdk-pagination-reference-review.json",
+        "testing/evidence/2026-11-20-sdk-credential-examples-review.json",
+        "testing/evidence/2026-11-20-sdk-connection-examples-review.json",
+        "testing/evidence/2026-11-20-sdk-oauth-examples-review.json",
+        "testing/evidence/2026-11-20-sdk-agent-examples-review.json",
+        "testing/evidence/2026-11-20-sdk-access-examples-review.json",
+        "testing/evidence/2026-11-20-sdk-operations-examples-review.json",
+        "testing/evidence/2026-11-20-sdk-lifecycle-resolution-examples-review.json",
+        "testing/evidence/2026-11-20-sdk-example-callsite-inventory.json",
+        "testing/evidence/2026-11-20-sdk-method-navigation-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch1.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "R04",
       "title": "\u914d\u7f6e\u4e0e\u73af\u5883\u53d8\u91cf",
       "target": "/reference/configuration",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "Reviewed startup, mode, deployment environment precedence, local discovery and Session/env schemas; no operational changes; advanced setting completeness/editorial audit pending."
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Reviewed process/local saved/Session/provider scopes and readers; added bilingual precedence and full-replacement examples, protected-upstream settings and error behavior; seven direct configuration evaluations and eight existing deterministic/local tests passed. No service restart, clean installation or hosted cloud acceptance performed; editorial acceptance remains draft. Standard proxy variables now have type/optionality/sensitivity/restart and local/hosted precedence entries; three additional local precedence cases passed. Direct dispatcher/tunnel behavior remains source-reviewed.",
+      "reviewed_at": "2026-11-20",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-configuration-reference-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ]
     },
     {
       "id": "R05",
       "title": "\u4e8b\u4ef6\u3001\u72b6\u6001\u4e0e\u8f6c\u6362",
       "target": "/reference/events-and-states",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "Core independent states and SSE/JSON cursor semantics source-reviewed; main event payload index added. Exhaustive dynamic/native/lifecycle event inventory and per-event samples pending."
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Current-source state/event reference coverage reviewed: 45 lifecycle table query sites, migration defaults, dynamic/parameterized writes, Runtime states and 36 bilingual event samples. No all-transition live acceptance or final rendering claim.",
+      "reviewed_at": "2026-11-20",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-events-reference-review.json",
+        "testing/evidence/2026-11-20-event-example-inventory.json",
+        "testing/evidence/2026-11-20-state-transitions-reference-review.json",
+        "testing/evidence/2026-11-20-event-emitter-review.json",
+        "testing/evidence/2026-11-20-lifecycle-transition-reference-review.json",
+        "testing/evidence/2026-11-20-state-transition-coverage-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ]
     },
     {
       "id": "R06",
       "title": "\u9519\u8bef\u7801\u4e0e\u5904\u7406\u5efa\u8bae",
       "target": "/reference/errors",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "31 common literal ExecutionError branches source-matched with statuses; HTTP/SDK shapes and preflight reasons checked; not exhaustive internal inventory or fresh fault tests; editorial acceptance pending."
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Added ten concrete error branches with status/source/action, corrected submission source pointers, and bilingual lost-response/stale-approval/export-failure cases. Ten literal branch checks and six durable-intent simulation tests passed. Public error catalog and full recovery acceptance remain scoped/draft. Full common-code table now source-matched: 41 rows, both languages aligned. Added successful-response failure semantics and corrected upload-window/immutable-registration actions; no remote fault injection.",
+      "reviewed_at": "2026-11-20",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-errors-reference-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ]
     },
     {
       "id": "R07",
       "title": "\u9650\u5236\u3001\u9ed8\u8ba4\u503c\u4e0e\u652f\u6301\u8303\u56f4",
       "target": "/reference/limits",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "Limits traced to schemas and constants, encoded/decoded units separated; provider quotas not generalized; source-reviewed, boundary execution/editorial audit pending."
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Source-reviewed bounds; corrected upload Base64 validation scope and effective idle threshold. Added UTF-16/UTF-8/Base64 arithmetic, aggregate sizing, upload timing and error-stage guidance in both languages. Eight local evaluations and six existing deterministic tests passed; exhaustive boundaries, HTTP body-limit execution and cloud capacity not tested. All 30 numeric rows now have linked implementation symbols and configurability/rejection guidance; registry metadata and network-policy limits added. Source coverage is not exhaustive boundary/load testing.",
+      "reviewed_at": "2026-11-20",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-limits-reference-review.json",
+        "testing/evidence/2026-11-20-limits-source-map.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ]
     },
     {
       "id": "R08",
       "title": "CLI \u4e0e\u672c\u5730\u7ba1\u7406\u547d\u4ee4",
       "target": "/reference/cli",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "Reviewed launcher/settings/backup/diagnostics/build source; npm run inventory exit 0 without invoking scripts. Operational and editorial acceptance remain scoped/pending."
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual CLI reference includes failure/partial-progress actions, separate service/PostgreSQL timeout semantics and meaning of verified backup/restore output. Seven actual isolated launcher cases passed without database/service/cloud activity; operational start/restore acceptance remains separate.",
+      "reviewed_at": "2026-11-20",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-cli-reference-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ]
     },
     {
       "id": "R09",
       "title": "\u672f\u8bed\u8868",
       "target": "/reference/glossary",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "36 bilingual terms aligned with authored concept/integration contracts; structural links checked"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Bilingual glossary definitions/boundaries/link targets aligned; added explicit Agent revision and seven related terms, six operation/identity distinctions and translation conventions. 44 term labels/order/links match and targets exist; runtime claims rely on linked contracts, not new execution.",
+      "reviewed_at": "2026-11-20",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-glossary-reference-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ]
     },
     {
       "id": "D01",
       "title": "\u642d\u5efa\u5f00\u53d1\u73af\u5883\u5e76\u63d0\u4ea4\u7b2c\u4e00\u4e2a\u6539\u52a8",
       "target": "/contribute/development",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "Source-reviewed scripts, database isolation, installed SDK gate and acceptance scope; commands documented, not freshly executed; editorial acceptance pending."
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "The existing bilingual no-cloud documentation edit exercise and actual structural-check result meet the original small-change requirement. Clean installation belongs to S03; no additional clean-room rehearsal is required for D01.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-contributor-entry-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch1.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "D02",
       "title": "\u4ee3\u7801\u5730\u56fe\u4e0e\u6a21\u5757\u8fb9\u754c",
       "target": "/contribute/codebase",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "source-reviewed module map and submission/worker/runtime/tool/artifact path; linked file targets checked"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Developer setup/code-map source review and seven deployment-setting tests plus five pure environment assertions passed. Clean-environment full setup and rendered diagram review remain outstanding.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-codebase-editorial.json",
+        "testing/evidence/2026-11-20-contributor-entry-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "D03",
       "title": "\u6dfb\u52a0\u4e00\u4e2a Sandbox \u8fde\u63a5\u5668",
       "target": "/contribute/sandbox-connectors",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "Source-reviewed connector, adapter, registry, Boat lifecycle and tests, Console registration; structural sketch explicitly incomplete; editorial and new-provider acceptance not claimed."
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Existing skeleton/Boat references plus current zero/multiple/lost-response lifecycle assertions pass without second allocation; documentation requires provider-specific tests and dual-SDK cloud cleanup before elevating support, not creation of a new provider in this writing task.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-sandbox-contributor-editorial.json",
+        "testing/evidence/2026-11-20-extension-guides-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch1.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "D04",
       "title": "\u6dfb\u52a0\u4e00\u4e2a Harness \u9002\u914d\u5668",
       "target": "/contribute/harness-adapters",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "Source-reviewed adapter, protocol registry, image registration, strict source parser and Python example; no image build or cloud execution in this documentation pass; editorial acceptance pending."
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Shared minimal custom-package real journey covers two turns, Tool, artifacts and queued cancellation; current parser/failed-result and package tests pass, model protocol/OCI/package contracts linked. No all-interruption-race claim.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-harness-contributor-editorial.json",
+        "testing/evidence/2026-11-20-extension-guides-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "D05",
       "title": "\u6dfb\u52a0 Tool \u6216\u5e94\u7528\u8fde\u63a5\u5668",
       "target": "/contribute/tool-connectors",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "Source-reviewed AppDefinition, registry mapping, broker policy and reconciliation; illustrative read/write mapping and test requirements, not a new connector or live account verification; editorial acceptance pending."
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Existing read/write broker fixtures, real DB/HTTP dual-SDK refusal, duplicate/uncertain-write and cancellation tests pass. Guide links canonical fixtures and explicitly excludes real-account certification.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-tool-contributor-editorial.json",
+        "testing/evidence/2026-11-20-extension-guides-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch1.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch2.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "D06",
       "title": "\u8fd0\u884c\u6d4b\u8bd5\u4e0e\u8bb0\u5f55\u771f\u5b9e\u9a8c\u6536",
       "target": "/contribute/testing",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "Source-reviewed scripts, database isolation, installed SDK gate and acceptance scope; commands documented, not freshly executed; editorial acceptance pending."
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Contribution workflow/source review; missing-database gate rejection and skipped-test distinction rechecked. Structure passed; D07 full snippet/translation exercise and global publication gates remain open.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-test-gates-docs.json",
+        "testing/evidence/2026-11-20-contribution-workflow-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "D07",
       "title": "\u7f16\u5199\u3001\u6821\u9a8c\u548c\u7ffb\u8bd1\u6587\u6863",
       "target": "/contribute/documentation",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "reviewed content plan, current CONTRIBUTING/PR template, structural checker scope and Console localization contract; no publishing or cloud execution"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Contribution workflow/source review; missing-database gate rejection and skipped-test distinction rechecked. Structure passed; D07 full snippet/translation exercise and global publication gates remain open. Added complete exact-method contract/example navigation map (76 entries per SDK incl. constructor), checked target call text and stable regeneration; no runtime or rendered-table acceptance. Fixed Python diagnostic environment continuity; fresh temporary SDK install/import/help passes. Added non-executing Markdown syntax checker: 114 Python and 114 TypeScript blocks pass; not runtime or minimum-version acceptance. Completed actual bilingual command/source/status change exercise; 96-pair normalized destination structure and current anchors checked. D07 task-book groups proven, global translation/render/publication gates separate.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-documentation-workflow.json",
+        "testing/evidence/2026-11-20-concept-diagram-render.json",
+        "testing/evidence/2026-11-20-contribution-workflow-review.json",
+        "testing/evidence/2026-11-20-doc-link-gate-review.json",
+        "testing/evidence/2026-11-20-current-diagram-review.json",
+        "testing/evidence/2026-11-20-sdk-method-navigation-review.json",
+        "testing/evidence/2026-11-20-doc-example-setup-syntax-review.json",
+        "testing/evidence/2026-11-20-product-doc-code-syntax.json",
+        "testing/evidence/2026-11-20-docs-bilingual-worked-change-review.json",
+        "testing/evidence/2026-11-20-docs-bilingual-link-structure.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     },
     {
       "id": "D08",
       "title": "\u63d0\u51fa\u8bbe\u8ba1\u53d8\u66f4\u5e76\u63d0\u4ea4\u8d21\u732e",
       "target": "/contribute/proposals-and-prs",
-      "zh_CN": "draft",
-      "en": "draft",
-      "verification": "reviewed content plan, current CONTRIBUTING/PR template, structural checker scope and Console localization contract; no publishing or cloud execution"
+      "zh_CN": "reviewed",
+      "en": "reviewed",
+      "verification": "Contribution workflow/source review; missing-database gate rejection and skipped-test distinction rechecked. Structure passed; D07 full snippet/translation exercise and global publication gates remain open.",
+      "review_evidence": [
+        "testing/evidence/2026-11-20-proposals-editorial.json",
+        "testing/evidence/2026-11-20-contribution-workflow-review.json",
+        "testing/evidence/2026-11-20-docs-closeout-batch3.json",
+        "testing/evidence/2026-11-20-docs-global-closeout-audit.json"
+      ],
+      "reviewed_at": "2026-11-20"
     }
   ]
 }

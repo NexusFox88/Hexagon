@@ -2,6 +2,8 @@
 
 这些接口用于检查待处理操作、记录审批决定、拒绝单次调用的补授权请求，或记录已经独立核实的远端结果。这些决定不能混用：审批不提供账户凭据，拒绝补授权不撤销账户，确认结果不会重新发送远端写入。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
+
 路径中的所有 ID 必须是 UUID。读取允许 owner 和应用 Token；三个写入操作要求 owner Token。Run、审批和 Tool call 均检查租户归属。示例使用可信后端 Token，HEXAGON_API_URL 不带 `/v1`。请求文件必须填入真实标识、哈希和相应证据；示例不是执行记录。
 
 ## 列出审批
@@ -109,6 +111,37 @@ curl --fail-with-body --silent --show-error \
 成功返回 **200**、`{id,state:"completed",resolution}`。Completed 和 failed 两种 outcome 都产生 completed Tool call；failed 会交付 isError:true。原 Run 变为 running。服务持久化包含 evidence 和 source:caller_verified 的 tool.outcome_resolved，再持久化 tool.completed。它不会将 Run 标记完成。
 
 首次确认要求 call 为 unknown，Run 为 running、waiting_authorization 或 waiting_approval，不能将 cancelling 或终态 Run 恢复为活动工作。重复完全相同的 resolution 返回原记录而不重复转换；更改任何字段返回 `409 tool_resolution_conflict`。响应丢失时保留并重发精确请求体。匹配旧记录的检查先于活动状态校验，因此 Run 后续推进后仍可用相同请求找回已经保存的结果。
+
+## SDK：提交已验证的结果记录
+
+在可信后端使用 owner 客户端。先从 `tool_calls` / `toolCalls` 取得准确的 Run、调用 ID 和 `request_hash`，独立验证外部操作，并私下持久化上文定义的四个请求字段。以下函数原样转发已保存请求体，不推断结果，也不联系外部服务。
+
+```python
+def record_verified_tool_outcome(client, run_id, call_id, saved_resolution):
+    return client.resolve_tool_call(run_id, call_id, **saved_resolution)
+```
+
+```typescript
+type VerifiedToolResolution = {
+  request_hash: string;
+  outcome: 'completed' | 'failed';
+  text: string;
+  evidence: string;
+};
+
+async function recordVerifiedToolOutcome(
+  client: Hexagon, runId: string, callId: string, savedResolution: VerifiedToolResolution,
+) {
+  return await client.resolveToolCall(runId, callId, savedResolution);
+}
+```
+
+
+`saved_resolution` / `savedResolution` 的形状为 `{request_hash, outcome, text, evidence}`。`text` 是交给 Harness 的已验证结果，`evidence` 应说明对应外部记录和验证方法，不包含凭据。原始 request hash 必须来自正在调查的调用，不能为了消除冲突改取另一个 hash。如果外部结果仍不确定，不要猜测 `completed` 或 `failed` 后调用函数。
+
+成功返回 `{id, state: "completed", resolution}`，即使 `resolution.outcome` 为 `failed` 也是如此。这表示 Tool 调用记录已完成，不表示外部写入成功，也不表示 Run 已完成；继续观察原 Run。HTTP 或网络错误会向调用方传播，不会被转换为外部失败结果。
+
+响应丢失后，为恢复这次结果登记，应使用相同 Run/调用 ID 和相同已保存请求体重放。网络重试时不要重新生成 evidence 文本或改变 outcome；已有记录时，字段不同会产生冲突。服务端检查原 hash、派发锁和允许状态，辅助函数不绕过这些条件。首次登记与匹配重放的状态前提不同，以上文契约为准。本地示例不能代替处理真实调用时所需的独立 Provider 证据。
 
 ## 错误与并发
 

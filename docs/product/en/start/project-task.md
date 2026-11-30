@@ -2,11 +2,13 @@
 
 Upload a small task board, ask an Agent to implement filtering, inspect its tests and private preview, then add a Reset button in a second Run within the same Session. Finally, close the Session and check that exported files remain downloadable.
 
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
+
 ## Before you begin
 
 Complete [your first Session](first-session.md). This tutorial uses the same local control-plane discovery, built-in Pi 1.5.2 and two verified connection IDs. Choose a compatible combination with private Web access from the [execution matrix](../../../../testing/execution-matrix.md). The cloud workspace needs Node for the fixed test and Python 3 for the preview server. Local and hosted describe the control plane; this example executes the task in a cloud Sandbox.
 
-The complete [Python program](../../../../examples/documentation/project-task.py) and [TypeScript program](../../../../examples/documentation/project-task.ts) implement the same stages and use [shared prompts](../../../../examples/documentation/project-task-prompts.json). They have local syntax/type checks; a fresh independent cloud journey in each language remains pending. They consume the configured Provider and model resources when executed. The steps below specify what you must verify, not results already observed.
+The complete [Python program](../../../../examples/documentation/project-task.py) and [TypeScript program](../../../../examples/documentation/project-task.ts) implement the same stages and use [shared prompts](../../../../examples/documentation/project-task-prompts.json). Both passed independent cloud and browser journeys on 2026-11-20 using Vercel, built-in Pi 1.5.2 and the configured Messages endpoint with deepseek-ai/DeepSeek-V4-Flash. The [execution evidence](../../../../testing/evidence/2026-11-20-project-docs-cloud.json) includes four completed Runs, unchanged fixed tests, actual test-execution receipts, filtering and Reset browser checks, completed deletion records, denied previews after closure and retained artifact bytes. This verifies that exact combination; rerun the checks for your environment. Execution consumes configured Provider and model resources.
 
 This tutorial's [fixture](../../../../examples/documentation/filter-app/README.md) needs no external Tool account. The original [acceptance fixture](../../../../testing/fixtures/filter-app/README.md) separately exercises requirements retrieval and approved report writes. This tutorial does not replace that full acceptance journey.
 
@@ -17,6 +19,8 @@ The fixture contains `index.html`, `style.css`, `app.mjs`, `filter.mjs`, `accept
 ```sh
 node examples/documentation/filter-app/acceptance.mjs
 ```
+
+The expected initial failure includes `ACCEPTANCE-001: implement text and status filtering` and a nonzero exit code. It confirms that the input implementation is intentionally incomplete; do not modify the fixed test to make this baseline pass.
 
 The Agent must implement trimmed, case-insensitive title matching, combine it with status selection, preserve order, avoid mutating the input and return an empty array when appropriate. The fixed test has eight assertions and must remain byte-for-byte unchanged. A successful execution prints `8 assertions passed` and exits with status 0. The string alone is not evidence of a real execution: inspect the Harness execution events and the exported report.
 
@@ -35,11 +39,11 @@ Choose one language and keep using its journal for this journey:
 
 | Stage | Python | TypeScript |
 | --- | --- | --- |
-| Create, upload, submit | `python3 examples/documentation/project-task.py start` | `./node_modules/.bin/tsx examples/documentation/project-task.ts start` |
-| Observe and download | `python3 examples/documentation/project-task.py observe` | `./node_modules/.bin/tsx examples/documentation/project-task.ts observe` |
-| Create private preview | `python3 examples/documentation/project-task.py preview` | `./node_modules/.bin/tsx examples/documentation/project-task.ts preview` |
-| Submit second modification | `python3 examples/documentation/project-task.py followup` | `./node_modules/.bin/tsx examples/documentation/project-task.ts followup` |
-| Close and check retention | `python3 examples/documentation/project-task.py close` | `./node_modules/.bin/tsx examples/documentation/project-task.ts close` |
+| Create, upload, submit | `.local/docs-example-venv/bin/python examples/documentation/project-task.py start` | `./node_modules/.bin/tsx examples/documentation/project-task.ts start` |
+| Observe and download | `.local/docs-example-venv/bin/python examples/documentation/project-task.py observe` | `./node_modules/.bin/tsx examples/documentation/project-task.ts observe` |
+| Create private preview | `.local/docs-example-venv/bin/python examples/documentation/project-task.py preview` | `./node_modules/.bin/tsx examples/documentation/project-task.ts preview` |
+| Submit second modification | `.local/docs-example-venv/bin/python examples/documentation/project-task.py followup` | `./node_modules/.bin/tsx examples/documentation/project-task.ts followup` |
+| Close and check retention | `.local/docs-example-venv/bin/python examples/documentation/project-task.py close` | `./node_modules/.bin/tsx examples/documentation/project-task.ts close` |
 
 For TypeScript, run `npm --prefix sdk/typescript run build` before the first stage. Running both languages creates two independent Sessions; one successful language does not verify the other.
 
@@ -49,7 +53,7 @@ The journal is `.local/docs-project-python/journal.json` or `.local/docs-project
 
 ## 3. Observe and inspect the first result
 
-Run `observe`. It polls for up to ten minutes, records the terminal result, downloads the six required exports and verifies that the exported test has not changed. A timeout stops local observation; it does not cancel the Run. Repeat `observe` to query the same Run.
+Run `observe`. It polls for up to ten minutes, records the terminal result, downloads all returned artifacts, requires the six named exports, verifies each size and SHA-256, and checks that the exported test has not changed. A timeout stops local observation; it does not cancel the Run. Repeat `observe` to query the same Run.
 
 Inspect these independent results:
 
@@ -113,3 +117,5 @@ Confirm Console reports the Session closed and its owned resources cleaned up. R
 For a stuck Run, use SDK `cancel`, observe its terminal state, then close the Session. Cancel does not undo external effects. This example does not automatically recover creation/upload uncertainty or rewrite the journal: its saved state is the starting point for [recovery](../build/recovery.md).
 
 Next: [Integrate your backend](../build/backend-integration.md), [human approvals](../build/approvals.md), or [retain artifacts](../build/artifacts.md).
+
+Related workflow contracts: [input files and context](../build/project-context.md), [private preview lifecycle](../build/private-preview.md), the [original manual journey](../../../../examples/manual-journey/README.md), [user-supplied journey](../../../../testing/journey-source.md) and [acceptance requirements](../../../../testing/acceptance.md). The simplified tutorial does not remove their external authorization/approval requirements.

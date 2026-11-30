@@ -1,10 +1,12 @@
 # Install, operate and recover a local control plane
 
+Main source repository: [NexusFox88/Hexagon](https://github.com/NexusFox88/Hexagon).
+
 Local and hosted describe the control plane. Sandboxes remain cloud resources. This source checkout is not a published npm/PyPI distribution.
 
 ## Prerequisites and startup
 
-Install Node.js 22.19 or later, PostgreSQL, and Python 3.10 or later for the Python SDK. Instabox also needs an OpenSSH client; temporary development ingress needs `cloudflared`. `npm run local -- doctor` reports these independently, with PostgreSQL connection checks bounded to 10 seconds. Optional provider prerequisites do not make management unavailable.
+Install Node.js 22.19 or later, PostgreSQL, and Python 3.10 or later for the Python SDK. Instabox also needs an OpenSSH client; public credential ingress is not required. `npm run local -- doctor` reports these independently, with PostgreSQL connection checks bounded to 10 seconds. Optional provider prerequisites do not make management unavailable.
 
 From the checkout:
 
@@ -21,16 +23,13 @@ If `DATABASE_URL` is absent, the development default is `postgres://hexagon@127.
 
 The Console is `http://127.0.0.1:8787/console/`. `HEXAGON_DATA_DIR` selects a private data directory (default `.local/control-plane`). Local Console connects automatically; Python `Hexagon.local()` and TypeScript `await Hexagon.local()` discover the same workspace without a manually entered token. Owner and encryption files remain private. A retained database must always use its matching encryption key. Hosted clients still require explicit API credentials.
 
-The managed launcher uses `deployment.json`. Explicit process environment overrides saved proxy/ingress settings; saved and environment bypass domains are merged, always including loopback. Console → Settings → Network & ingress edits this file with optimistic revision protection. Restart after saving. Alternatively, `npm run local -- configure /absolute/path/config.json` validates and saves the same schema. No provider secrets belong in that file.
+The managed launcher uses `deployment.json`. Explicit process environment overrides saved outbound proxy settings; saved and environment bypass domains are merged, always including loopback. Console → Settings → Network edits this file with optimistic revision protection. Restart after saving. Alternatively, `npm run local -- configure /absolute/path/config.json` validates and saves the same schema. No provider secrets belong in that file.
 
 ```json
-{
-  "no_proxy": ["api.instabox.sh"],
-  "ingress": {"mode": "cloudflare"}
-}
+{"no_proxy": ["api.instabox.sh"]}
 ```
 
-For an externally managed ingress, use `{"mode":"external","url":"https://your-credential-service.example"}`. For management-only setup use `{"mode":"disabled"}`. The ingress must route only to the credential listener (default `127.0.0.1:8789`), not to management port 8787. Temporary tunnels are development infrastructure and can fail independently. Console remains available, and the network page can retry a failed ingress when no Runs are active. A control-plane loopback check does not prove a cloud Sandbox can reach the endpoint. The same page can stop an owned temporary ingress after testing while keeping management available; stopping/retrying is blocked while Runs are active. Stopping is a runtime action, not a change to saved deployment configuration: a later service restart will use the saved ingress mode. The next SDK call restores a stopped development channel automatically. Save disabled mode only when credential access should remain disabled. The background monitor checks an enabled channel every 15 seconds with failure backoff; it never rotates an origin in use by an active invocation.
+No credential listener, public tunnel or reverse Sandbox ingress is needed. Legacy saved ingress settings are ignored. Choose explicit model credential delivery in the API Playground: provider-native isolation where implemented, or permission to put the model key in the Sandbox. See [credential delivery](secret-management.md).
 
 `npm run dev` is a low-level foreground entry point: run migrations first and supply network environment explicitly. Use the managed launcher for saved deployment configuration and ordinary local operation.
 
@@ -57,7 +56,14 @@ Install the resulting `.tgz` and `.whl` into a clean project/virtual environment
 
 ## Backup, upgrade and restore
 
-Cancel/finish active Runs and close cloud Sessions before planned downtime. Persistent providers rely on the running control plane for expiry enforcement. `npm run local -- stop` refuses active Runs and verifies the service PID before signalling it. Unknown cloud outcomes remain in the database across restarts.
+`npm run local -- stop` verifies the service PID and stops the control plane without
+cancelling Runs or deleting Sessions. Already launched ordinary Sandbox execution
+continues independently; restart the control plane to import results. Work not yet
+launched waits for restart. Explicit control-plane Tools and approvals wait for the
+control plane as declared in preflight. Provider lifetimes still apply, and persistent
+providers relying on control-plane expiry cannot be cleaned while it is offline.
+Close cloud Sessions when you want to release their resources, rather than merely
+stop local management. Unknown cloud outcomes remain in the database across restarts.
 
 Use the integrated offline commands with the service stopped and all cloud Sessions closed:
 
@@ -76,7 +82,7 @@ Resource operations retain provider IDs, uncertainty, check times, backoff and o
 
 ## Hosted boundary
 
-The same core services and SDKs accept an explicitly hosted control plane. `HEXAGON_DEPLOYMENT_MODE=hosted` requires `DATABASE_URL`, a canonical base64 32-byte `HEXAGON_MASTER_KEY`, an existing owner `HEXAGON_BOOTSTRAP_TOKEN`, and stable `HEXAGON_ACCESS_URL` HTTPS ingress. It rejects temporary tunnels and does not generate or read local owner/master-key files. Provision the database identity separately and migrate it before startup. Hosted identity bootstrap, organizations, billing and managed service operations are not implemented as a commercial SaaS in this iteration.
+The same core services and SDKs accept an explicitly hosted control plane. `HEXAGON_DEPLOYMENT_MODE=hosted` requires `DATABASE_URL`, a canonical base64 32-byte `HEXAGON_MASTER_KEY`, an existing owner `HEXAGON_BOOTSTRAP_TOKEN`. It does not require reverse ingress and does not generate or read local owner/master-key files. Provision the database identity separately and migrate it before startup. Hosted identity bootstrap, organizations, billing and managed service operations are not implemented as a commercial SaaS in this iteration.
 
 ## Verification and recovery examples
 
@@ -98,8 +104,6 @@ npm run local -- start
 ```
 
 Node.js and PostgreSQL remain explicit host prerequisites. Cloud execution uses cloud Sandboxes, not a local Docker daemon. Python is required for Python SDK consumers; OpenSSH is required only for providers that use it. `pg_dump` and `pg_restore` are required for backup/recovery. This build is a local distribution artifact, not a published release.
-
-Only the temporary Cloudflare tunnel process can retry direct transport when its inherited HTTP proxy fails with EOF/reset before an origin is established; model/tool egress settings remain unchanged. Set `HEXAGON_TUNNEL_PROXY_FALLBACK=disabled` when all outbound traffic must use the proxy. The total startup deadline remains bounded. Existing in-flight invocation URLs are preserved.
 
 ## Repeatable cloud regression
 

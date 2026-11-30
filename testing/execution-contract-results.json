@@ -1,0 +1,1360 @@
+{
+  "schema_version": 1,
+  "contract": "autonomous-results-v2",
+  "generated_at": "2026-11-29T13:39:25.023416+00:00",
+  "notes": [
+    "Scoped journeys, not arbitrary prompt, output schema or custom Harness certification.",
+    "Each successful SDK journey used MiniMax-M3 and Sandbox-local Exa; output schema required an object with one string answer.",
+    "Task-boundary Session pause/wake does not claim arbitrary in-flight suspend or zero billing.",
+    "Other matrix combinations retain their existing structural capability boundaries and have not been reverified for this result contract.",
+    "GUI-only Vercel/Pi identity and schema submission passed separately; it is not an offline journey pass."
+  ],
+  "rows": [
+    {
+      "sandbox": "e2b",
+      "harness": "pi",
+      "harness_version": "1.5.2",
+      "sdk": "typescript",
+      "model": "MiniMax-M3",
+      "model_protocol": "anthropic-compatible",
+      "tool": "Exa sandbox-local search",
+      "status": "passed",
+      "cleanup": "closed",
+      "observer_mode": "process-offline-v1",
+      "control_plane_process_terminated": true,
+      "quiet_window_ms": 120161,
+      "completed_before_observation": true,
+      "file_retained": true,
+      "conversation_retained": true,
+      "automatic_sleep": true,
+      "automatic_wake": true,
+      "result_contract": {
+        "validated": true,
+        "validation_source": "whole_response",
+        "initialization_preserved": true,
+        "repeatable_result": true,
+        "idempotent_submission": true,
+        "cursor_replay": true,
+        "fingerprint": "848b65c6bfc949f5e9281e4bf68c5d12f5fc3a402becd216ff60eece27c3b148",
+        "resumed_validation_source": "whole_response"
+      }
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "pi",
+      "harness_version": "1.5.2",
+      "sdk": "python",
+      "model": "MiniMax-M3",
+      "model_protocol": "openai-compatible",
+      "tool": "Exa sandbox-local search",
+      "status": "passed",
+      "cleanup": "closed",
+      "observer_mode": "process-offline-v1",
+      "control_plane_process_terminated": true,
+      "quiet_window_ms": 120125,
+      "completed_before_observation": true,
+      "file_retained": true,
+      "conversation_retained": true,
+      "automatic_sleep": true,
+      "automatic_wake": true,
+      "result_contract": {
+        "validated": true,
+        "validation_source": "json_fence",
+        "initialization_preserved": true,
+        "repeatable_result": true,
+        "idempotent_submission": true,
+        "cursor_replay": true,
+        "fingerprint": "2f4e797b36c1480eeed139e425f454c9f1618c3e11ab2bc155bd9ebae697e872",
+        "resumed_validation_source": "json_suffix"
+      }
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "opencode",
+      "harness_version": "1.2.27",
+      "sdk": "typescript",
+      "model": "MiniMax-M3",
+      "model_protocol": "anthropic-compatible",
+      "tool": "Exa sandbox-local search",
+      "status": "passed",
+      "cleanup": "closed",
+      "observer_mode": "process-offline-v1",
+      "control_plane_process_terminated": true,
+      "quiet_window_ms": 120136,
+      "completed_before_observation": true,
+      "file_retained": true,
+      "conversation_retained": true,
+      "automatic_sleep": true,
+      "automatic_wake": true,
+      "result_contract": {
+        "validated": true,
+        "validation_source": "whole_response",
+        "initialization_preserved": true,
+        "repeatable_result": true,
+        "idempotent_submission": true,
+        "cursor_replay": true,
+        "fingerprint": "1beadb2ddf37ca65cdf1111b10554e3fa5e6c73861a2e4ec1d5f2b8d5f098412",
+        "resumed_validation_source": "whole_response"
+      }
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "opencode",
+      "harness_version": "1.2.27",
+      "sdk": "python",
+      "model": "MiniMax-M3",
+      "model_protocol": "openai-compatible",
+      "tool": "Exa sandbox-local search",
+      "status": "passed",
+      "cleanup": "closed",
+      "observer_mode": "process-offline-v1",
+      "control_plane_process_terminated": true,
+      "quiet_window_ms": 120125,
+      "completed_before_observation": true,
+      "file_retained": true,
+      "conversation_retained": true,
+      "automatic_sleep": true,
+      "automatic_wake": true,
+      "result_contract": {
+        "validated": true,
+        "validation_source": "json_suffix",
+        "initialization_preserved": true,
+        "repeatable_result": true,
+        "idempotent_submission": true,
+        "cursor_replay": true,
+        "fingerprint": "6b68536b794326180cb0ae25a78d4b6135b17575a4b1458534b42455dfcb6a90",
+        "resumed_validation_source": "whole_response"
+      }
+    }
+  ],
+  "not_reverified": [
+    {
+      "sandbox": "e2b",
+      "harness": "opencode",
+      "sdk": "python",
+      "model_protocol": "openai-compatible",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "passed"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "opencode",
+      "sdk": "typescript",
+      "model_protocol": "anthropic-compatible",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "passed"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "oci-codex",
+      "sdk": "python",
+      "model_protocol": "openai-responses",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "passed"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "oci-codex",
+      "sdk": "typescript",
+      "model_protocol": "openai-responses",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "passed"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "oci-hermes",
+      "sdk": "python",
+      "model_protocol": "openai-compatible",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "in_progress"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "oci-hermes",
+      "sdk": "typescript",
+      "model_protocol": "openai-compatible",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "failed"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "oci-openclaw",
+      "sdk": "python",
+      "model_protocol": "openai-compatible",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "process_disconnect_unverified"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "oci-openclaw",
+      "sdk": "typescript",
+      "model_protocol": "anthropic-compatible",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "process_disconnect_unverified"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "oci-opencode",
+      "sdk": "python",
+      "model_protocol": "openai-compatible",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "process_disconnect_unverified"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "oci-opencode",
+      "sdk": "typescript",
+      "model_protocol": "anthropic-compatible",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "process_disconnect_unverified"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "custom.applications",
+      "sdk": "python",
+      "model_protocol": "anthropic-compatible",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "process_disconnect_unverified"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "custom.applications",
+      "sdk": "typescript",
+      "model_protocol": "anthropic-compatible",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "process_disconnect_unverified"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "oci-python",
+      "sdk": "python",
+      "model_protocol": "anthropic-compatible",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "process_disconnect_unverified"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "oci-python",
+      "sdk": "typescript",
+      "model_protocol": "anthropic-compatible",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "process_disconnect_unverified"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "pi",
+      "sdk": "python",
+      "model_protocol": "openai-compatible",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "process_disconnect_unverified"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "pi",
+      "sdk": "typescript",
+      "model_protocol": "anthropic-compatible",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "process_disconnect_unverified"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "opencode",
+      "sdk": "python",
+      "model_protocol": "openai-compatible",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "process_disconnect_unverified"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "opencode",
+      "sdk": "typescript",
+      "model_protocol": "anthropic-compatible",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "process_disconnect_unverified"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "oci-codex",
+      "sdk": "python",
+      "model_protocol": "openai-responses",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "process_disconnect_unverified"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "oci-codex",
+      "sdk": "typescript",
+      "model_protocol": "openai-responses",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "process_disconnect_unverified"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "oci-hermes",
+      "sdk": "python",
+      "model_protocol": "openai-compatible",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "process_disconnect_unverified"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "oci-hermes",
+      "sdk": "typescript",
+      "model_protocol": "openai-compatible",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "process_disconnect_unverified"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "oci-openclaw",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "oci-openclaw",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "oci-opencode",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "oci-opencode",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "custom.applications",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "custom.applications",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "oci-python",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "oci-python",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "pi",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "pi",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "opencode",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "opencode",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "oci-codex",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "oci-codex",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "oci-hermes",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "oci-hermes",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "oci-openclaw",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "oci-openclaw",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "oci-opencode",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "oci-opencode",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "custom.applications",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "custom.applications",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "oci-python",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "oci-python",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "pi",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "pi",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "oci-codex",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "oci-codex",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "oci-hermes",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "oci-hermes",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "oci-openclaw",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "oci-openclaw",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "oci-opencode",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "oci-opencode",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "custom.applications",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "custom.applications",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "oci-python",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "oci-python",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "pi",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "pi",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "opencode",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "opencode",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "oci-codex",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "oci-codex",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "oci-hermes",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "oci-hermes",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "oci-openclaw",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "oci-openclaw",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "oci-opencode",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "oci-opencode",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "custom.applications",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "custom.applications",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "oci-python",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "oci-python",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "pi",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "pi",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "opencode",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "opencode",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "oci-codex",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "oci-codex",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "oci-hermes",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "oci-hermes",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "oci-openclaw",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "oci-openclaw",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "oci-opencode",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "oci-opencode",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "custom.applications",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "custom.applications",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "oci-python",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "oci-python",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "pi",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "pi",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "opencode",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "opencode",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "oci-codex",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "oci-codex",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "oci-hermes",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "oci-hermes",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "oci-openclaw",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "oci-openclaw",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "oci-opencode",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "oci-opencode",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "custom.applications",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "custom.applications",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "oci-python",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "oci-python",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "pi",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "pi",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "opencode",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "opencode",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "oci-codex",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "oci-codex",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "oci-hermes",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "oci-hermes",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "oci-openclaw",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "oci-openclaw",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "oci-opencode",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "oci-opencode",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "custom.applications",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "custom.applications",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "oci-python",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "oci-python",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "pi",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "pi",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "opencode",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "opencode",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "oci-codex",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "oci-codex",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "oci-hermes",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "oci-hermes",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "oci-openclaw",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "oci-openclaw",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "oci-opencode",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "oci-opencode",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "custom.applications",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "custom.applications",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "oci-python",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "oci-python",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "pi",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "pi",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "opencode",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "opencode",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "oci-codex",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "oci-codex",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "oci-hermes",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "oci-hermes",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "oci-openclaw",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "oci-openclaw",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "oci-opencode",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "oci-opencode",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "custom.applications",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "custom.applications",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "oci-python",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "oci-python",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "pi",
+      "sdk": "python",
+      "model_protocol": "openai-compatible",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "passed"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "pi",
+      "sdk": "typescript",
+      "model_protocol": "anthropic-compatible",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "passed"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "opencode",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "opencode",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "oci-codex",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "oci-codex",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "oci-hermes",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "oci-hermes",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "oci-openclaw",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "oci-openclaw",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "oci-opencode",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "oci-opencode",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "custom.applications",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "custom.applications",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unverified"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "oci-python",
+      "sdk": "python",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "oci-python",
+      "sdk": "typescript",
+      "status": "unverified_for_this_contract",
+      "previous_contract_status": "unsupported_oci_provider"
+    }
+  ]
+}

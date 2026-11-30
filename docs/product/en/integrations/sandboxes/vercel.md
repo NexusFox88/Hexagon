@@ -2,6 +2,8 @@
 
 Use a persistent Vercel Sandbox to execute a Hexagon Harness. This page does not publish an application as a Vercel website. Sessions manage tasks/workspaces; private preview is not public deployment.
 
+> Version scope: [November 20, 2026 development snapshot](../../changelog.md#documentation-snapshot--november-20-2026).
+
 ## Credentials and project binding
 
 Prepare a Vercel Token authorized for the intended team/project and Sandbox operations. Supply real project_id and team_id values together. Project display names and the browser's current team do not replace these identifiers.
@@ -56,7 +58,7 @@ Preview reaches the internal port through an authenticated command channel, gove
 
 ## Networking and native credential injection
 
-The native_credential_auth capability configures network-layer delegated Token injection for scoped control-plane access paths. Original model/Tool account keys remain in the control plane. The access proxy continues checking method, path, Run state, version, and revocation; provider injection does not bypass platform authorization.
+The native_credential_auth capability configures provider network-layer injection of the model credential for the real upstream model host, exact method and path. There is no control-plane request proxy. This covers model delivery, not Tool credentials, and does not promise offline immediate revocation or per-request control-plane authorization.
 
 This internal mechanism does not expose general network_allowlist to applications. The connector declares neither ordinary Sandbox allowlists nor OCI, and creation requires unrestricted networking. Choose a supporting provider for domain restrictions instead of adding unsupported Vercel fields.
 
@@ -83,6 +85,32 @@ Creation derives an exact name from the persisted operation ID. Reconciliation l
 | Preview fails after restore | Retained files separately from running services |
 | vercel_deletion_unconfirmed | Retain original name; inspect deletion and snapshot cleanup |
 
-This page is source-reviewed for configuration, private access, and lifecycle, without new cloud execution. Historical combinations are in the [execution matrix](../../../../../testing/execution-matrix.md). Interpret current recovery against the exact scope in the [Harness serverless ledger](../../../../../testing/evidence/2026-11-19-harness-serverless-matrix.json).
+## What has been verified
+
+Use the following records to distinguish task execution from recovery. Each record applies to its own programs, combination and date.
+
+| Record | Observed result | Scope limit |
+| --- | --- | --- |
+| [First Session, 2026-11-20](../../../../../testing/evidence/2026-11-20-first-session-docs-cloud.json) | Independent Python and TypeScript Runs completed on built-in Pi 1.5.2 with the configured Messages / DeepSeek-V4-Flash endpoint; artifact text and hashes matched; Sessions closed and deletion operations completed | One Run per SDK; no idle/wake or preview assertion |
+| [Project task, 2026-11-20](../../../../../testing/evidence/2026-11-20-project-docs-cloud.json) | Each SDK completed two Runs in one Session, actual fixed tests, filtering and Reset browser checks through private preview; old previews were denied after close and artifact bytes remained readable | Does not establish process survival, natural grant expiry, external Tools or approvals |
+| [Idle/wake ledger, 2026-11-19](../../../../../testing/evidence/2026-11-19-harness-serverless-matrix.json) | Vercel/OpenCode/MiniMax-M3 rows record idle, wake, retained file, native Session, conversation and closure: Python with Chat Completions; TypeScript with Messages | Historical OpenCode evidence; not a Pi/DeepSeek recovery result or all SDK/protocol intersections |
+
+The current connector source separately shows stop/resume, read-only inspection without wake, Runtime-facing command transport and confirmed deletion. Filesystem continuity and a running process are different claims: the recovery ledger does not promise arbitrary processes survive suspension. The tutorial evidence uses existing verified connections; it does not establish a clean-account credential setup. Follow [installation](../../start/install.md), configure this connection, and run the linked tutorial in your environment. Preserve its journal until deletion is confirmed.
+
+The browser accesses the Hexagon preview route; Provider credentials stay in the control plane according to the connector and transport implementation. Browser behavior alone is not an audit of every credential boundary. Historical combinations remain in the [execution matrix](../../../../../testing/execution-matrix.md); none of these scoped passes proves account-wide cleanup.
 
 Sources: [Vercel connector](../../../../../integrations/sandboxes/vercel.ts), [private transport](../../../../../integrations/sandboxes/vercel-transport.ts). Next: [Sandbox overview](../sandboxes.md), [credential boundaries](../../concepts/security-boundaries.md).
+
+## Separate account, resource and task readiness
+
+| Check | Establishes | Does not establish |
+| --- | --- | --- |
+| Schema accepts project/team IDs | Identifier shape and supported CPU field | Token access to those actual resources |
+| Connection validation lists Sandboxes | A scoped account request succeeded | Available allocation quota, task execution or cleanup |
+| Run completes and exports verified files | That task's execution and exported result | Idle restoration or a healthy background Web server |
+| Stopped resource remains queryable | Resource is retained and can be inspected without wake | Deletion, absent storage cost or arbitrary process survival |
+| Product close plus confirmed provider absence | Disposition of the tracked resource | Account-wide orphan cleanup or public website deployment |
+
+A new team/project binding is a connection change, not a transfer of an existing Sandbox. Preserve the original resource identity and permissions needed to reconcile it. Use the tutorial journal to resume observation; recreating the connection or Session is not the default response to a lost request.
+
+Sources: [execution architecture](../../../../architecture.md). Next: [private previews](../../build/private-preview.md), [idle/wake](../../build/idle-and-wake.md), [deployment networking](../../operate/networking.md).

@@ -34,7 +34,7 @@ export async function renderRun(id, root, {isCurrent,api,el,badge,button,refresh
     if (!['completed', 'failed', 'cancelled'].includes(run.state))
         root.append(button(t("ui.cancel_run"), async () => { await api('POST', `/runs/${id}/cancel`); notice(() => t("ui.cancellation_requested")); await refresh(); }));
     if (run.error) {
-        const recovering=['execution_reconciliation_required','runtime_unreachable','credential_ingress_recovery_blocked'].includes(run.error.code)&&!['completed','failed','cancelled'].includes(run.state);
+        const recovering=['execution_reconciliation_required','runtime_unreachable'].includes(run.error.code)&&!['completed','failed','cancelled'].includes(run.state);
         root.append(el('p', recovering?t('ui.run_reconciling_help'):apiError(run.error.code || 'unknown').message, recovering?'hint':'inline-error'));
         const diagnostics=el('details');diagnostics.append(el('summary',t('ui.walk_identifiers')),el('pre',JSON.stringify(run.error,null,2)));root.append(diagnostics);
     }
@@ -52,6 +52,13 @@ export async function renderRun(id, root, {isCurrent,api,el,badge,button,refresh
             const follow=el('a',t('ui.journey_continue_session'),'button-link');follow.href=`#quickstart?session=${encodeURIComponent(run.session_id)}`;root.append(follow);
             if(['open','paused'].includes(session.state))root.append(button(t('ui.walk_close'),async()=>{if(!await confirmAction(()=>t('ui.walk_close_confirm')))return;await api('POST',`/sessions/${run.session_id}/close`);await refresh();}));
         }
+    }
+    if(run.output?.validation&&run.output.validation.status!=='not_requested'){
+      const result=el('details');result.open=run.output.validation.status==='invalid';
+      result.append(el('summary',t(run.output.validation.status==='valid'?'ui.output_valid':'ui.output_invalid')),el('p',t('ui.output_validation_help'),'hint'));
+      if(run.output.validation.source&&run.output.validation.source!=='whole_response')result.append(el('p',t('ui.output_extracted'),'hint'));
+      if(Object.hasOwn(run.output,'structured'))result.append(el('pre',JSON.stringify(run.output.structured,null,2),'initialization-json'));
+      root.append(result);
     }
     const files = artifactData.artifacts, downloads = el('div', undefined, 'downloads');
     for (const file of files)

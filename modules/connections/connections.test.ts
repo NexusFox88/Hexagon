@@ -59,10 +59,10 @@ describe.skipIf(!url)('Connection and Session boundaries', () => {
   it('requires validation, pins configuration, blocks deletion and preserves credentials', async () => {
     const sandbox = await ready('sandbox');
     const model = await ready('model');
-    const tool = await connections.create(tenant, { kind: 'tool', provider: 'fixture', name: 'report' });
+    const tool = await connections.create(tenant, { kind:'tool',execution:{location:'control_plane'}, provider: 'fixture', name: 'report' });
     await expect(connections.patch(tenant, tool.id, { enabled: true })).rejects.toMatchObject({ code: 'validation_required' });
     expect((await connections.validate(tenant, tool.id)).status).toBe('invalid');
-    const agent = await sessions.createAgent(tenant, { name: 'fixture', harness: { id: 'fixture', version: '1' }, tools: [{ name: 'report', required_at_start: false }], required_capabilities: ['files', 'tools'] });
+    const agent = await sessions.createAgent(tenant, { credential_mode:'sandbox', name: 'fixture', harness: { id: 'fixture', version: '1' }, tools: [{ name: 'report', required_at_start: false }], required_capabilities: ['files', 'tools'] });
     const input = { agent_id: agent.id, sandbox_connection_id: sandbox.id, model_connection_id: model.id, tools: { report: tool.id } };
     const session = await sessions.create(tenant, input);
     expect(session.definition.connections.find((c: { id: string }) => c.id === sandbox.id).version).toBe(sandbox.version);
@@ -106,14 +106,14 @@ describe.skipIf(!url)('Connection and Session boundaries', () => {
 
   it('rejects tool bindings for a harness that cannot execute tools before provisioning', async () => {
     const plain = new Sessions(pool, connections, [{ id: 'conversation-only', version: '1', capabilities: ['conversation'], model_providers: ['fixture'] }]);
-    await expect(plain.createAgent(tenant, { name: 'unsupported tools', harness: { id: 'conversation-only', version: '1' }, tools: [{ name: 'report', required_at_start: false }] })).rejects.toMatchObject({ code: 'harness_tools_unsupported' });
-    await expect(plain.createAgent(tenant, { name: 'unknown version', harness: { id: 'conversation-only', version: '2' } })).rejects.toMatchObject({ code: 'unsupported_harness' });
+    await expect(plain.createAgent(tenant, { credential_mode:'sandbox', name: 'unsupported tools', harness: { id: 'conversation-only', version: '1' }, tools: [{ name: 'report', required_at_start: false }] })).rejects.toMatchObject({ code: 'harness_tools_unsupported' });
+    await expect(plain.createAgent(tenant, { credential_mode:'sandbox', name: 'unknown version', harness: { id: 'conversation-only', version: '2' } })).rejects.toMatchObject({ code: 'unsupported_harness' });
   });
 
   it('reconciles a lost create response and retries uncertain deletion after disabling the connection', async () => {
     const sandbox = await ready('sandbox');
     const model = await ready('model');
-    const agent = await sessions.createAgent(tenant, { name: 'lifecycle', harness: { id: 'fixture', version: '1' } });
+    const agent = await sessions.createAgent(tenant, { credential_mode:'sandbox', name: 'lifecycle', harness: { id: 'fixture', version: '1' } });
     const session = await sessions.create(tenant, { agent_id: agent.id, sandbox_connection_id: sandbox.id, model_connection_id: model.id });
     let resource: SandboxResource | null = null;
     let creates = 0;

@@ -43,11 +43,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Tenant boundaries over actual H
       async function setup(client: Hexagon) {
         const ids: Record<string, string> = {};
         for (const kind of ['sandbox', 'model', 'tool']) {
-          const c = await client.createConnection({ kind, provider: 'fixture', name: kind, credential: secretValue });
+          const c = await client.createConnection({ execution:{location:'control_plane'}, kind, provider: 'fixture', name: kind, credential: secretValue });
           expect(JSON.stringify(c)).not.toContain(secretValue);
           await client.validateConnection(c.id); await client.updateConnection(c.id, { enabled: true }); ids[kind] = c.id;
         }
-        const agent = await client.createAgent({ name: 'Owned agent', harness: { id: 'fixture', version: '1' }, tools: [{ name: 'reports' }] });
+        const agent = await client.createAgent({ credential_mode:'sandbox', name: 'Owned agent', harness: { id: 'fixture', version: '1' }, tools: [{ name: 'reports' }] });
         const input = { agent_id: agent.id, sandbox_connection_id: ids.sandbox!, model_connection_id: ids.model!, tools: { reports: ids.tool! } };
         const session = await client.createSession(input);
         return { ids, agent, session, input };
@@ -56,7 +56,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Tenant boundaries over actual H
       await expect(b.agent(owned.agent.id)).rejects.toMatchObject({code:'agent_not_found'});
       await expect(b.archiveAgent(owned.agent.id)).rejects.toMatchObject({code:'agent_not_found'});
       await expect(b.copyAgent(owned.agent.id,'foreign')).rejects.toMatchObject({code:'agent_not_found'});
-      await expect(b.createAgent({name:'foreign binding',harness:{id:'fixture',version:'1'},bindings:{sandbox_connection_id:owned.ids.sandbox!,model_connection_id:other.ids.model!}})).rejects.toMatchObject({code:'connection_not_found'});
+      await expect(b.createAgent({ credential_mode:'sandbox',name:'foreign binding',harness:{id:'fixture',version:'1'},bindings:{sandbox_connection_id:owned.ids.sandbox!,model_connection_id:other.ids.model!}})).rejects.toMatchObject({code:'connection_not_found'});
 
       await a.upload(owned.session.id, [{ path: 'private.txt', content_base64: Buffer.from(privateText).toString('base64') }]);
       const run = await a.submit(owned.session.id, 'Owner task', 'owner-task');
@@ -106,7 +106,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Tenant boundaries over actual H
       await a.registerHarnessPackage({ id: 'custom.owner-only', version: '1', protocol: 'hexagon-json-v1', interpreter: 'python3', entrypoint: 'main.py', model_providers: ['anthropic-compatible'], files: [{ path: 'main.py', content: '# inert fixture' }] });
       expect((await a.catalog()).harnesses.some((h: any) => h.id === 'custom.owner-only')).toBe(true);
       expect((await b.catalog()).harnesses.some((h: any) => h.id === 'custom.owner-only')).toBe(false);
-      await expect(b.createAgent({ name: 'Foreign package', harness: { id: 'custom.owner-only', version: '1' } })).rejects.toMatchObject({ code: 'unsupported_harness' });
+      await expect(b.createAgent({ credential_mode:'sandbox', name: 'Foreign package', harness: { id: 'custom.owner-only', version: '1' } })).rejects.toMatchObject({ code: 'unsupported_harness' });
       expect(validations).toBe(beforeValidations); expect(remoteAccess).toBe(0);
       expect((await a.run(run.id)).state).toBe('waiting_approval');
       expect(Buffer.from(await a.downloadArtifact(artifact.id)).toString()).toBe(privateText);

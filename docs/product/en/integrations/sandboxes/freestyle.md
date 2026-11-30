@@ -2,6 +2,8 @@
 
 The current connector uses Freestyle VMs for files, commands, private preview, and pause/start. The repository pins `freestyle@0.2.23`; do not copy older SDK interfaces without checking compatibility. OCI Harness and domain allowlists are not currently declared.
 
+> Version scope: [November 20, 2026 development snapshot](../../changelog.md#documentation-snapshot--november-20-2026).
+
 ## Configure a connection
 
 Prepare an API key with VM management permissions. The only config field is snapshot, accepting `freestyle/ubuntu-sm` (default) or `freestyle/ubuntu`. This selects a provider snapshot, not an arbitrary OCI reference. There are no separate CPU/memory config fields; inspect allocated resources from provider information.
@@ -47,6 +49,12 @@ The filesystem API creates root-owned 0600 files. The connector explicitly runs 
 
 Guest root does not provide control-plane account credentials or isolation between untrusted processes in the same Sandbox. Original provider credentials are not injected into the guest. Commands have remote deadlines, defaulting to 60 seconds with a 1–3600 range. A background pid still requires Runtime/service health checks.
 
+## Check the reader, not only the upload
+
+Use the [project input workflow](../../build/project-context.md) to upload `permission-check.txt` with known content. Ask the Harness to run `id`, inspect that file's owner/mode with `stat`, and read its bytes from the task workspace. Save the actual exit status and compare the content with the uploaded input. A successful upload followed by permission denied is a failed task. If the application intentionally drops privileges, repeat the read through that application's actual user and grant access only to the needed file and parent directories. A read by root does not prove a read by the application user.
+
+After confirmed pause/start, repeat the read in the original Session, check conversation continuation and required service health, and finally close and confirm VM absence. These are verification instructions, not fresh cloud results. The local connector test verifies that both foreground and background requests specify `linuxUser: root`; it does not exercise live guest ownership or application users.
+
 ## Private preview and transport
 
 [Private preview](../../build/private-preview.md) carries HTTP over raw PTY bytes without creating public domains or ingress. Browsers use Hexagon authorization; the provider key stays in the control plane.
@@ -80,4 +88,6 @@ Close deletes the VM and inspects again. Confirm deletion only after absence; a 
 
 This page is reviewed against the SDK dependency, connector, and transport, without new cloud execution. Historical tasks are scoped in the [execution matrix](../../../../../testing/execution-matrix.md); recovery evidence is in the [serverless ledger](../../../../../testing/evidence/2026-11-19-harness-serverless-matrix.json).
 
-Sources: [connector](../../../../../integrations/sandboxes/freestyle.ts), [transport](../../../../../integrations/sandboxes/freestyle-transport.ts). Next: [project files](../../build/project-context.md), [Sandbox overview](../sandboxes.md).
+The [scoped retained-evidence review](../../../../../testing/evidence/2026-11-20-docs-provider-recovery-reuse.json) connects the recorded paths: the real OpenCode 1.2.27 project journey uploaded seven files, verified their input receipt, produced `filter.mjs` and `test-report.txt`, retained the unchanged fixed test, passed independent tests through both SDK journeys, and confirmed deletion. Separate OpenCode idle/wake records verify workspace and native conversation retention through both SDKs, followed by closure. This supports the tested execution-user path; it does not guarantee readability under arbitrary users or prove arbitrary process/memory retention.
+
+Sources: [connector](../../../../../integrations/sandboxes/freestyle.ts), [transport](../../../../../integrations/sandboxes/freestyle-transport.ts). Next: [project files](../../build/project-context.md), [idle and wake](../../build/idle-and-wake.md), [troubleshooting](../../operate/troubleshooting.md).

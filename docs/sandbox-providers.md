@@ -1,8 +1,10 @@
-# Sandbox provider integration status
+> Evidence scope: provider connection and historical SDK records below do not certify autonomous execution. The new disconnected model/Tool and pause/wake matrix is tracked in [autonomous revalidation](../testing/autonomous-execution-matrix.md). Capability declarations and real recovery evidence are separate.
 
-Updated 2026-11-16. The current supported scope is 11 integration targets across 10 vendors: Fly Sprites and Fly Machines have different resource and execution APIs. Authentication success, resource execution, registered Connector support, and full SDK acceptance are separate milestones.
+# Sandbox provider contracts and historical integration evidence
 
-| Integration | Current evidence | Next integration work |
+Historical snapshot, 2026-11-16. The registered integration scope is 11 integration targets across 10 vendors: Fly Sprites and Fly Machines have different resource and execution APIs. Authentication success, resource execution, registered Connector support, and full SDK acceptance are separate milestones.
+
+| Integration | Historical evidence | Follow-up at that snapshot |
 | --- | --- | --- |
 | Instabox | Registered; OpenCode, Pi and custom Harness dual-SDK journeys, GUI credentials, expiry and P0 recovery passed | Maintain regression coverage; account quota requires serial tests |
 | E2B | Registered; full Python/TypeScript journeys across OpenCode, Pi and custom Harness | Maintain regression coverage |
@@ -24,7 +26,7 @@ The API, worker and acceptance harness use `integrations/sandboxes/registry.ts`.
 
 A provider must not silently weaken a requested policy. Unsupported network allowlists fail before allocation. Hibernation is not deletion; a persistent provider needs explicit resource expiry/reconciliation semantics. GUI shows per-provider configuration and stores credentials in the control plane. The public preview broker enforces tenant/session/grant ownership and never sends account keys or provider preview tokens to the browser.
 
-The next implementation order is Sprites, Upstash Box/Vercel, Agent37/Boat/Freestyle, then lower-level Fly Machines. Existing account limitations may change execution order without reducing acceptance requirements.
+The old rollout order is complete at the integration layer. Current autonomous execution requires the new per-Harness, per-SDK revalidation linked above; historical provider acceptance is not a substitute.
 
 Vercel uses official SDK 4.0.0 for the current probe in the existing sandbox-cost-bench project. The first attempt created compute and executed commands/files but its list query omitted the required `sortBy: name` alongside `namePrefix`; a follow-up exact-name reconciliation confirmed deletion (`vercel-hexagon-3d7fdb88-87d5-4fde-a5ae-86ade55af56b.json.reconciliation.json`). Corrected fresh probe `vercel-hexagon-67921a85-9b76-4379-ad7a-19cda77e1a24.json` passed and confirmed deletion. Neither result is full Connector acceptance. See the [official SDK](https://github.com/vercel/sandbox) for authentication and lifecycle contracts; local probes use per-call credentials and do not publish or modify deployments.
 
@@ -48,9 +50,9 @@ Evidence and exact private journals: [expanded matrix](../testing/evidence/2026-
 
 ## Agent37 and next providers
 
-Agent37 now has registered Connector and GUI CRUD, base-image commands/files, private HTTP with account-header removal verified in the guest, independent Runtime authentication, durable 90-second expiry, and all three current Harnesses through both SDKs. See [Agent37 evidence](../testing/evidence/2026-11-15-agent37.md). Dedicated Runtime health avoids the provider edge's reserved `/health` path.
+Agent37 now has registered Connector and GUI CRUD, base-image commands/files, private HTTP with account-header removal verified in the guest, independent Runtime authentication, durable 90-second expiry, and the three Harnesses in the November 15 historical matrix through both SDKs. See [Agent37 evidence](../testing/evidence/2026-11-15-agent37.md). Dedicated Runtime health avoids the provider edge's reserved `/health` path.
 
-Boat integration research uses the [official API](https://docs.boat.dev/api/v1) and [hosting contract](https://docs.boat.dev/hosting). Creation must set `noEnv: true` to avoid inheriting account secrets, use the operation ID as Idempotency-Key, and reconcile exact names/labels with pagination. Provider TTL stops compute but preserves snapshots; final cleanup must use confirmed asynchronous deletion, not just stop. Private hosted ports can use the `_port_auth` cookie in the control-plane proxy without exposing the provider URL/token to browsers. These are implementation requirements, not executed Boat acceptance. Freestyle VMs has completed the current three-Harness dual-SDK matrix. Fly Machines is registered with private HTTP, Runtime/auth, GUI CRUD and managed whole-App expiry; its current three-Harness dual-SDK journeys and retained-record audit have passed.
+Boat integration research uses the [official API](https://docs.boat.dev/api/v1) and [hosting contract](https://docs.boat.dev/hosting). Creation must set `noEnv: true` to avoid inheriting account secrets, use the operation ID as Idempotency-Key, and reconcile exact names/labels with pagination. Provider TTL stops compute but preserves snapshots; final cleanup must use confirmed asynchronous deletion, not just stop. Private hosted ports can use the `_port_auth` cookie in the control-plane proxy without exposing the provider URL/token to browsers. These are implementation requirements, not executed Boat acceptance. Freestyle VMs has completed the historical three-Harness dual-SDK matrix. Fly Machines is registered with private HTTP, Runtime/auth, GUI CRUD and managed whole-App expiry; its historical three-Harness dual-SDK journeys and retained-record audit have passed.
 
 ## Future candidates
 

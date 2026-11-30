@@ -2,6 +2,8 @@
 
 First identify whether the failure belongs to an HTTP request, background Run, Tool call or local command. An accepted request may later fail or wait; HTTP success does not establish task success. The table is an actionable index of common errors, not a promise that every internal error string is a stable public code.
 
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
+
 ## HTTP and SDK error format
 
 ```json
@@ -22,11 +24,11 @@ The HTTP column records the status at the corresponding ExecutionError branch. B
 | --- | --- | --- | --- | --- |
 | `invalid_submission` | 400 | Submission | Correct empty input/key; do not retry unchanged. | [runs.ts](../../../../modules/execution/runs.ts) |
 | `idempotency_conflict` | 409 | Submission | Original request exists. Compare exact input/origin; reuse original intent, not a fresh key. | [runs.ts](../../../../modules/execution/runs.ts) |
-| `session_busy` | 409 | Submission | An active Run exists; observe it and queue follow-up work in your application. | [lifecycle.ts](../../../../modules/sandboxes/lifecycle.ts) |
-| `session_closed` | 409 | Submission | Inspect current Session state; create a deliberate new context only when appropriate. | [lifecycle.ts](../../../../modules/sandboxes/lifecycle.ts) |
-| `sandbox_expired` | 409 | Submission | Inspect original resource cleanup before new work. | [lifecycle.ts](../../../../modules/sandboxes/lifecycle.ts) |
-| `connection_not_ready` | 409 | Submission | Validate/enable the selected connection; old resources may still exist. | [lifecycle.ts](../../../../modules/sandboxes/lifecycle.ts) |
-| `context_file_missing` | 409 | Submission | Upload the referenced file to the same Session before submitting. | [runs.ts](../../../../modules/execution/runs.ts) |
+| `session_busy` | 409 | Submission | An active Run exists; observe it and queue follow-up work in your application. | [runs.ts](../../../../modules/execution/runs.ts) |
+| `session_closed` | 409 | Submission | Inspect current Session state; create a deliberate new context only when appropriate. | [runs.ts](../../../../modules/execution/runs.ts) |
+| `sandbox_expired` | 409 | Submission | Inspect original resource cleanup before new work. | [runs.ts](../../../../modules/execution/runs.ts) |
+| `connection_not_ready` | 409 | Submission | Inspect validation, enablement and pinned version before retrying; a new connection revision does not rewrite existing Sessions, and old resources may still exist. | [runs.ts](../../../../modules/execution/runs.ts) |
+| `context_file_missing` | 409 | Submission | Upload the referenced file to the same Session while its initial-upload window is open; after execution starts, inspect the pinned context instead of assuming upload can repair it. | [runs.ts](../../../../modules/execution/runs.ts) |
 | `context_file_changed` | 409 | Submission | Compare pinned SHA-256 and uploaded bytes; do not ignore the mismatch. | [runs.ts](../../../../modules/execution/runs.ts) |
 | `context_file_encoding` | 400 | Submission | Supply valid UTF-8 text without NUL. | [runs.ts](../../../../modules/execution/runs.ts) |
 | `context_file_too_large` | 413 | Submission | Reduce referenced background text; see limits. | [runs.ts](../../../../modules/execution/runs.ts) |
@@ -35,7 +37,7 @@ The HTTP column records the status at the corresponding ExecutionError branch. B
 | `upload_too_large` | 413 | Upload | Reduce decoded total or split valid batches; per-file limits remain. | [inputs.ts](../../../../modules/execution/inputs.ts) |
 | `connection_changed_during_validation` | 409 | Connection validation | Read current configuration and validate that revision again. | [connections.ts](../../../../modules/connections/connections.ts) |
 | `connection_in_use` | 409 | Connection deletion | Inspect dependent Sessions/definitions; settle dependencies without losing cleanup access. | [connections.ts](../../../../modules/connections/connections.ts) |
-| `harness_version_conflict` | 409 | Registration | Use existing identical definition or deliberately register a new immutable version. | [images.ts](../../../../modules/harnesses/images.ts) |
+| `harness_version_conflict` | 409 | Registration | Inspect both OCI and source-package registrations: they share id/version. Reuse an identical OCI definition or deliberately choose a new version; do not overwrite the old identity. | [images.ts](../../../../modules/harnesses/images.ts) |
 | `preview_session_unavailable` | 409 | Preview | Check Session/resource state; do not interpret unavailable preview as failed Run. | [previews.ts](../../../../modules/sandboxes/previews.ts) |
 | `preview_unauthorized` | 401 | Preview access | Check grant expiry/revocation and authorized access; never log the grant URL. | [previews.ts](../../../../modules/sandboxes/previews.ts) |
 | `tool_call_conflict` | 409 | Tool call / resolution | Compare call identity/arguments and exact request hash; never replace evidence to force acceptance. | [broker.ts](../../../../modules/tools/broker.ts) |
@@ -51,10 +53,26 @@ The HTTP column records the status at the corresponding ExecutionError branch. B
 | `invalid_artifact_manifest` | 400 | Artifact capture | Inspect duplicates and aggregate size; failed capture does not undo the task. | [artifacts.ts](../../../../modules/artifacts/artifacts.ts) |
 | `artifact_integrity_failed` | 400 | Artifact capture | Check size, canonical Base64 and SHA-256; do not return corrupted output. | [artifacts.ts](../../../../modules/artifacts/artifacts.ts) |
 | `artifact_conflict` | 409 | Artifact capture | Same Run/name already has different bytes; retain and investigate both claims. | [artifacts.ts](../../../../modules/artifacts/artifacts.ts) |
+| `duplicate_input_path` | 400 | Upload | Remove duplicate paths within the request; no upload transaction has begun. | [inputs.ts](../../../../modules/execution/inputs.ts) |
+| `reserved_initialization_path` | 400 | Upload | Do not replace SOUL.md when initialization owns it; choose another project file path. | [inputs.ts](../../../../modules/execution/inputs.ts) |
+| `workspace_already_started` | 409 | Upload | Initial inputs are closed after a Run or allocation; continue through Agent work, not another upload. | [inputs.ts](../../../../modules/execution/inputs.ts) |
+| `ambiguous_variables` | 400 | Definition | Supply variables or nonempty env, not both; existing Sessions are not rewritten. | [sessions.ts](../../../../modules/execution/sessions.ts) |
+| `connection_kind_mismatch` | 400 | Binding | Use sandbox/model/tool IDs in their matching fields; do not copy credential values into ID fields. | [sessions.ts](../../../../modules/execution/sessions.ts) |
+| `missing_tool_binding` | 400 | Session creation | Bind every declared Tool by name; optional readiness does not mean the binding can be omitted. | [sessions.ts](../../../../modules/execution/sessions.ts) |
+| `agent_archived` | 409 | Agent use/update | Inspect the archived template; use an active template or explicit new definition for new Sessions. | [sessions.ts](../../../../modules/execution/sessions.ts) |
+| `agent_revision_changed` | 409 | Agent update | Reload the current revision and reconcile the full replacement before retrying. | [sessions.ts](../../../../modules/execution/sessions.ts) |
+| `stale_approval` | 409 | Approval decision | Refresh the exact approval and Run; cancellation or another decision may have settled it. | [runs.ts](../../../../modules/execution/runs.ts) |
+| `session_connection_changed` | 409 | Credential access | Pinned connection version differs; inspect current binding, settle old work and create a deliberate replacement Session if needed. | [worker.ts](../../../../modules/execution/worker.ts) |
+
+## Errors that arrive inside successful responses
+
+A successful HTTP response can report a failed operation. Connection validation catches remote verification failures and returns the connection with `status: invalid`, a scoped `validation.code`, and `enabled: false`; an SDK exception is not required. Re-check `status` before enabling. `connection_changed_during_validation` instead means the original version could not be updated because the configuration changed or disappeared while verification was running. Its remote verification request may already have happened.
+
+Similarly, Tool reconciliation returning `state: completed` means the result has been durably delivered. If the caller verified `outcome: failed`, the delivered Tool result contains an error; it does not mean the external write succeeded. Repeating an identical recorded resolution returns it, while incompatible replacement evidence produces `tool_resolution_conflict`. Inspect the resolution content, not just the outer state.
 
 ## Preflight reasons are not retry instructions
 
-[Combination preflight](../../../../modules/execution/compatibility.ts) returns `compatibility.reasons`, including `incompatible_model`, `harness_tools_unsupported`, `sandbox_oci_image_unsupported`, `sandbox_private_image_unsupported`, `harness_initialization_unsupported`, `missing_capability`, `network_policy_unsupported` and `credential_proxy_not_allowed_by_network_policy`. These describe incompatibility; they do not all imply the same HTTP response or a failed remote allocation. Correct the combination or explicitly revise requirements. Never silently replace an allowlist with unrestricted access.
+[Combination preflight](../../../../modules/execution/compatibility.ts) returns `compatibility.reasons`, including `incompatible_model`, `harness_tools_unsupported`, `sandbox_oci_image_unsupported`, `sandbox_private_image_unsupported`, `harness_initialization_unsupported`, `missing_capability`, `network_policy_unsupported` and `model_host_not_allowed_by_network_policy`. These describe incompatibility; they do not all imply the same HTTP response or a failed remote allocation. Correct the combination or explicitly revise requirements. Never silently replace an allowlist with unrestricted access.
 
 ## Establish the original outcome before retrying
 
@@ -66,10 +84,24 @@ The HTTP column records the status at the corresponding ExecutionError branch. B
 
 Resources may already exist and writes may already have happened. Neither `internal_error` nor client timeout guarantees no effects. Follow [recovery](../build/recovery.md) and [reconciliation](../operate/reconciliation.md).
 
+## Three recovery decisions
+
+**Submission timed out after the server accepted it.** Keep the original Session ID, full input, origin and idempotency key in your durable request record. Resubmit that exact intent. The server returns the existing Run when its hash matches; changing the text or origin under the same key produces `idempotency_conflict`. A new key represents another submission and can duplicate work. See the [durable backend example](../../../../examples/documentation/backend-intents.py).
+
+**A user clicks Approve after cancellation.** A stale decision may return `stale_approval`; read the original approval and Run. Do not create a new approval to bypass the response. Repeating the already-recorded identical decision can return that record, which still does not prove the external operation ran. Inspect the Tool result and any cancellation-race outcome separately.
+
+**The model produced output but export failed.** The worker can settle the Run as failed with `artifact_export_rejected`, even after the Harness process ran. Query persisted artifacts and the original Run/events. Repeating the whole task could repeat file changes or external effects; diagnose the export failure before deciding whether a follow-up is appropriate. This worker code is recorded on the Run, not an HTTP status returned by the earlier successful submit.
+
+## Record an error without changing its meaning
+
+A useful application error record contains the operation kind, request correlation ID, exception class, available HTTP status/code and whether a Run ID is already known. Keep full inputs, keys and resource references in private durable state as needed for recovery; omit them from public logs. The SDK's exception message alone is not enough to select a retry policy.
+
+Use a separate outcome such as “submission outcome unknown” when a write loses its response. Do not label it “rejected” merely because the client threw an exception. For read-only event observation, reconnecting the same Run is appropriate; for resource creation or external writes, first inspect the original operation. A generic HTTP 409/500 handler cannot safely choose the same action for all these cases.
+
 ## Unclassified errors and local commands
 
 Record time, request method and sanitized path, HTTP status/code, business correlation ID and private Session/Run/operation references. Query durable Run, Tool call and resource-operation state, then export [diagnostics](../operate/observability.md). Exclude Authorization headers, credential-bearing preview URLs, original secrets and complete user inputs.
 
 The local launcher, dependency probes, provider SDKs and some Runtime failures still emit text or ordinary exceptions rather than a unified HTTP code. Follow [CLI](cli.md) and the relevant integration guide; do not invent API codes for them. When implementation/evidence is inconclusive, retain the unknown state and distinguish observed facts from unverified conclusions.
 
-This page was checked against error branches and SDK source; no fault injection was run in this documentation pass. Next: [troubleshooting](../operate/troubleshooting.md), [limits](limits.md), [recovery](../build/recovery.md).
+All 41 common-code table rows were matched to an actual code/status branch in their linked source files; see the [branch review](../../../../testing/evidence/2026-11-20-errors-reference-review.json). This checks the documented index, not every internal string or runtime path. No new remote fault injection is claimed. Next: [troubleshooting](../operate/troubleshooting.md), [limits](limits.md), [recovery](../build/recovery.md).

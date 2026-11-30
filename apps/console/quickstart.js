@@ -1,3 +1,4 @@
+import {renderCredentialMode} from './credential-mode.js';
 import {localWorkspace} from './local-workspace.js';
 import {httpCode} from './http-code.js';
 import {sessionCode} from './session-code.js';
@@ -11,12 +12,12 @@ export function seedQuickstart(connection) {
 }
 export function seedSession(id){draft.session=id;draft.mode='continue';}
 export function seedSavedAgent(id){draft.agent=id;draft.mode='reuse';}
-export function renderQuickstart(root, connections, catalog, ingress, agents=[]) {
+export function renderQuickstart(root, connections, catalog, agents=[]) {
     root.replaceChildren();
     root.append(node('p',t('ui.journey_call_warning'),'hint'));
     if(draft.mode==='reuse'&&!agents.some(a=>!a.archived_at)){const empty=node('section',undefined,'journey-hero');empty.append(node('h2',t('ui.journey_agent')),node('p',t('ui.journey_no_agent')));const create=node('a',t('ui.journey_agent'),'button-link primary');create.href='#agents';empty.append(create);root.append(empty);return;}
-    const modes=node('section',undefined,'quickstart-panel');const modeLabel=node('label',t('ui.qs_mode'));modeLabel.htmlFor='qs-mode';const mode=node('hx-select');mode.id='qs-mode';mode.setAttribute('aria-label',t('ui.qs_mode'));mode.setOptions(['reuse','continue','first'].map(value=>({value,label:t(value==='first'?'ui.journey_optional_trial':`ui.qs_mode_${value}`)})));mode.value=draft.mode;mode.onchange=()=>{draft.mode=mode.value;if(draft.mode==='first'&&draft.language==='http')draft.language='python';renderQuickstart(root,connections,catalog,ingress,agents);};modes.append(modeLabel,mode);root.append(modes);
-    if(draft.mode!=='first'){if(ingress!=='reachable'){const warning=node('p',t('ui.qs_ingress'),'hint');const network=node('a',t('ui.network_settings'));network.href='#network';root.append(warning,network);}renderPersistent(root,agents);return;}
+    const modes=node('section',undefined,'quickstart-panel');const modeLabel=node('label',t('ui.qs_mode'));modeLabel.htmlFor='qs-mode';const mode=node('hx-select');mode.id='qs-mode';mode.setAttribute('aria-label',t('ui.qs_mode'));mode.setOptions(['reuse','continue','first'].map(value=>({value,label:t(value==='first'?'ui.journey_optional_trial':`ui.qs_mode_${value}`)})));mode.value=draft.mode;mode.onchange=()=>{draft.mode=mode.value;if(draft.mode==='first'&&draft.language==='http')draft.language='python';renderQuickstart(root,connections,catalog,agents);};modes.append(modeLabel,mode);root.append(modes);
+    if(draft.mode!=='first'){renderPersistent(root,agents);return;}
 
     const layout = node('div', undefined, 'quickstart-layout'), config = node('section', undefined, 'quickstart-panel'), output = node('section', undefined, 'quickstart-panel');
     layout.append(config, output); root.append(layout);
@@ -39,6 +40,7 @@ export function renderQuickstart(root, connections, catalog, ingress, agents=[])
         control.onchange = () => { draft[kind] = control.value; updateHarnesses(); update(); };
         if (!candidates.length) { const link = node('a', t('ui.qs_configure_missing')); link.href = kind === 'sandbox' ? '#sandboxes' : '#models'; config.append(link); }
     }
+    renderCredentialMode(config,draft,()=>update());
     const harness = select('harness', 'Harness', []);
     function updateHarnesses() {
         const model = connections.find(c => c.id === draft.model);
@@ -48,7 +50,7 @@ export function renderQuickstart(root, connections, catalog, ingress, agents=[])
         harness.value = draft.harness;
     }
     harness.onchange = () => { draft.harness = harness.value; update(); };
-    for (const [kind, key, title] of [['tool', 'tools', 'ui.qs_tools'], ['http', 'http', 'ui.qs_http']]) {
+    for (const [kind, key, title] of [['tool', 'tools', 'ui.qs_tools']]) {
         const options = ready(kind);
         draft[key] = draft[key].filter(id => options.some(c => c.id === id));
         const fieldset = node('fieldset', undefined, 'quickstart-bindings'); fieldset.append(node('legend', t(title)));
@@ -81,7 +83,7 @@ export function renderQuickstart(root, connections, catalog, ingress, agents=[])
     function update() {
         const selected = (catalog.harnesses || []).find(h => `${h.id}@${h.version}` === draft.harness);
         const valid = draft.sandbox && draft.model && selected && prompt.value.trim();
-        status.textContent = !valid ? t('ui.qs_incomplete') : ingress !== 'reachable' ? t('ui.qs_ingress') : t('ui.qs_ready');
+        status.textContent = !valid ? t('ui.qs_incomplete') : t('ui.qs_ready');
         copy.disabled = download.disabled = !valid;
         install.textContent = draft.language === 'python' ? 'python3 -m venv .venv\n.venv/bin/python -m pip install ./sdk/python\n.venv/bin/python hexagon-example.py' : 'npm --prefix sdk/typescript run build\nnpm install ./sdk/typescript\nnpx tsx hexagon-example.mts';
         bindingList.replaceChildren();

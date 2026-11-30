@@ -2141,7 +2141,7 @@
       "width": 1280,
       "height": 640,
       "language": "en",
-      "alt": "Inside the developer preview.",
+      "alt": "Inside the agent runtime.",
       "source": "tooling/build.py",
       "claim_type": "illustration",
       "template": "release",
@@ -2149,7 +2149,7 @@
         "continuity"
       ],
       "content_source": "templates/content.json",
-      "sha256": "c2530bd1a3d73172ae583a9aa5c5d867bc8ef10270176a4604ca5b159c51128f"
+      "sha256": "a48a23ffa6b8841f5169f20bd90b81d8a2c94e46844e5494ff4fe1e841295c52"
     },
     {
       "id": "exports.release-video-dark",
@@ -2160,7 +2160,7 @@
       "width": 1280,
       "height": 720,
       "language": "en",
-      "alt": "Inside the developer preview.",
+      "alt": "Inside the agent runtime.",
       "source": "tooling/build.py",
       "claim_type": "illustration",
       "template": "release",
@@ -2168,7 +2168,7 @@
         "continuity"
       ],
       "content_source": "templates/content.json",
-      "sha256": "71141598035694a93b90cbe9ce5e9db7021b772a9d7d12a72d1a70cf8ed2fd57"
+      "sha256": "41ea13bcb6a62c1b3a417f9ae1d0b1b36c68aa47c5fba040e8da938d5ed64c3e"
     },
     {
       "id": "exports.release-square-dark",
@@ -2179,7 +2179,7 @@
       "width": 1080,
       "height": 1080,
       "language": "en",
-      "alt": "Inside the developer preview.",
+      "alt": "Inside the agent runtime.",
       "source": "tooling/build.py",
       "claim_type": "illustration",
       "template": "release",
@@ -2187,7 +2187,7 @@
         "continuity"
       ],
       "content_source": "templates/content.json",
-      "sha256": "216866ca743237a88f7909444161473802d85bab3bca27e16857c1d97ad4b88e"
+      "sha256": "95b0072aac9f3a91e1579f1bdfc0598f9966a45f563f01d8d1c6b161b669cd49"
     },
     {
       "id": "exports.release-portrait-dark",
@@ -2198,7 +2198,7 @@
       "width": 1080,
       "height": 1350,
       "language": "en",
-      "alt": "Inside the developer preview.",
+      "alt": "Inside the agent runtime.",
       "source": "tooling/build.py",
       "claim_type": "illustration",
       "template": "release",
@@ -2206,7 +2206,7 @@
         "continuity"
       ],
       "content_source": "templates/content.json",
-      "sha256": "dde01cf13c96f340a6c3e7faea1fa32d4423cb00993dc0a0be64e643a347be76"
+      "sha256": "836b76a12bb6e1b0d06c7da21a3d005d2f9485665744d30ca11151fc79ba0da1"
     },
     {
       "id": "exports.release-story-dark",
@@ -2217,7 +2217,7 @@
       "width": 1080,
       "height": 1920,
       "language": "en",
-      "alt": "Inside the developer preview.",
+      "alt": "Inside the agent runtime.",
       "source": "tooling/build.py",
       "claim_type": "illustration",
       "template": "release",
@@ -2225,7 +2225,7 @@
         "continuity"
       ],
       "content_source": "templates/content.json",
-      "sha256": "03f2a3574aa534f3a8cacb0b788b7afb1615f0065dc1d5ba6c412c056b98c679"
+      "sha256": "de6640ebc8d4f0da072da4739c7f3b76996331b730e2c53fe608573d41950e99"
     },
     {
       "id": "exports.release-wide-light",
@@ -2236,7 +2236,7 @@
       "width": 1280,
       "height": 640,
       "language": "en",
-      "alt": "Inside the developer preview.",
+      "alt": "Inside the agent runtime.",
       "source": "tooling/build.py",
       "claim_type": "illustration",
       "template": "release",
@@ -2244,7 +2244,7 @@
         "continuity"
       ],
       "content_source": "templates/content.json",
-      "sha256": "156c620ae3b6dea2c84548b6fc96d36da5a09d9f861e8c192c892090b57b09ca"
+      "sha256": "f8523b3771f51730007f6a5825deaf1e6402160d469a922a7f6ecec33bd9efb6"
     },
     {
       "id": "exports.release-video-light",
@@ -2255,7 +2255,7 @@
       "width": 1280,
       "height": 720,
       "language": "en",
-      "alt": "Inside the developer preview.",
+      "alt": "Inside the agent runtime.",
       "source": "tooling/build.py",
       "claim_type": "illustration",
       "template": "release",
@@ -2263,7 +2263,7 @@
         "continuity"
       ],
       "content_source": "templates/content.json",
-      "sha256": "d76cea55220428c97a6b088707356cdae2123af64157277eaa92d8c9a07af7db"
+      "sha256": "22ace1aa5eb3a49ab01aa6e32fa72f180f37e996a62fb1e6eab04d75e3b5df8f"
     },
     {
       "id": "exports.release-square-light",
@@ -2274,7 +2274,7 @@
       "width": 1080,
       "height": 1080,
       "language": "en",
-      "alt": "Inside the developer preview.",
+      "alt": "Inside the agent runtime.",
       "source": "tooling/build.py",
       "claim_type": "illustration",
       "template": "release",
@@ -2282,7 +2282,7 @@
         "continuity"
       ],
       "content_source": "templates/content.json",
-      "sha256": "ee5aa75033cf247c02a447f086aa9ccf0c4db54ae65925c5a98b5b243bf58d22"
+      "sha256": "20db55fd52152790dc235475c577de37e86a57d8356393a9a492827b95b4d3bd"
     },
     {
       "id": "exports.release-portrait-light",
@@ -2293,7 +2293,7 @@
       "width": 1080,
       "height": 1350,
       "language": "en",
-      "alt": "Inside the developer preview.",
+      "alt": "Inside the agent runtime.",
       "source": "tooling/build.py",
       "claim_type": "illustration",
       "template": "release",
@@ -2301,7 +2301,7 @@
         "continuity"
       ],
       "content_source": "templates/content.json",
-      "sha256": "4adb6fcfda81fa8f41bf6c6d065f87efc069dec27a0620f009cc7abb479a6d95"
+      "sha256": "f6035bf83b964a58e4b75b37f52a74f7de7962783a34f71cc3380177e463858d"
     },
     {
       "id": "exports.release-story-light",
@@ -2312,7 +2312,7 @@
       "width": 1080,
       "height": 1920,
       "language": "en",
-      "alt": "Inside the developer preview.",
+      "alt": "Inside the agent runtime.",
       "source": "tooling/build.py",
       "claim_type": "illustration",
       "template": "release",
@@ -2320,7 +2320,7 @@
         "continuity"
       ],
       "content_source": "templates/content.json",
-      "sha256": "3c8461a72d3a4633cdc604252a4fc4e7cd8d0683a191452d22a28a43b5d91110"
+      "sha256": "946164e639ce8f45bf4beb0b1f8694182843d40c0630e7591483f6eef4eb8422"
     },
     {
       "id": "exports.carousel-01-dark",

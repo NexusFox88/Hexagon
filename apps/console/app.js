@@ -1,3 +1,4 @@
+import {renderToolExecution,toolExecutionValue} from './tool-execution.js';
 import {renderSecretReferences} from './session-security.js';
 import {providerIdentity} from './provider-identity.js';
 import {pageParent} from './navigation.js';
@@ -24,8 +25,15 @@ installScrollLayout($('content'));
 installListValues($('content'));
 let token = '', view = 'sandboxes', connections = [], fleet = [], editing = null, selected = null, selectedRun = null, loading = false, refreshPending = false;
 const labels = () => ({ paused:t('ui.paused'),pausing:t('ui.pausing'),resuming:t('ui.resuming'), rejected: t("ui.rejected"), runtime_ready: t("ui.ready"), unreachable: t("ui.unreachable_process_state_unknown"), interrupted: t("ui.interrupted_environment_recovery_required"), stopped: t("ui.stopped"), destroyed: t("ui.destroyed"), ready: t("ui.verified"), draft: t("ui.not_verified"), invalid: t("ui.verification_failed"), open: t("ui.open"), closed: t("ui.closed"), closing: t("ui.cleaning_up"), queued: t("ui.queued"), provisioning: t("ui.provisioning"), running: t("ui.running"), waiting_authorization: t("ui.awaiting_authorization"), waiting_approval: t("ui.awaiting_approval"), cancelling: t("ui.cancelling"), cancelled: t("ui.cancelled"), completed: t("ui.completed"), failed: t("ui.failed"), preparing: t("ui.preparing_files"), reserved: t("ui.reserved"), starting: t("ui.starting"), not_started: t("ui.not_started"), unknown: t("ui.unknown") });
-const errors = () => ({ sandbox_quota_exceeded: t("ui.sandbox_quota_exceeded"), sandbox_openssh_unavailable: t("ui.sandbox_openssh_unavailable"), secret_in_use: t("ui.this_secret_is_still_referenced_remove_its_connection_references_before"), secret_disabled: t("ui.this_secret_is_disabled_enable_it_in_secrets_then_verify"), credential_proxy_not_configured: t("ui.configure_an_https_credential_proxy_endpoint_before_creating_a_session"), session_connection_changed: t("ui.the_connection_or_secret_has_changed_create_a_new_session"), sandbox_creation_unconfirmed: t("ui.creation_is_unconfirmed_the_original_resource_will_be_reconciled_without"), sandbox_deletion_unconfirmed: t("ui.resource_deletion_is_unconfirmed_retry_cleanup_to_reconcile_the_provider"), unauthorized: t("ui.the_api_token_is_invalid_or_revoked_connect_again"), connection_in_use: t("ui.this_connection_is_in_use_close_its_sessions_before_deleting"), validation_required: t("ui.verify_the_current_configuration_and_credentials_before_enabling_this_connection"), invalid_request: t("ui.check_the_input_fields_and_configuration_format"), session_busy: t("ui.this_session_has_active_runs_cancel_them_and_wait_for"), connection_changed_during_validation: t("ui.the_configuration_changed_during_verification_verify_it_again"), active_run: t("ui.finish_the_active_run_first") });
+const errors = () => ({ tool_runtime_node_required:t('ui.tool_runtime_node_required'), tool_native_credentials_unsupported:t('ui.tool_native_credentials_unsupported'),tool_sandbox_approval_unsupported:t('ui.tool_sandbox_approval_unsupported'),tool_authorization_expired:t('ui.tool_authorization_expired'), native_credential_isolation_unsupported:t('ui.native_credential_isolation_unsupported'),protected_http_retired_use_tools:t('ui.protected_http_retired_use_tools'),legacy_credentials_require_new_session:t('ui.legacy_credentials_require_new_session'), sandbox_quota_exceeded: t("ui.sandbox_quota_exceeded"), sandbox_openssh_unavailable: t("ui.sandbox_openssh_unavailable"), secret_in_use: t("ui.this_secret_is_still_referenced_remove_its_connection_references_before"), secret_disabled: t("ui.this_secret_is_disabled_enable_it_in_secrets_then_verify"), credential_proxy_not_configured: t("ui.legacy_credentials_require_new_session"), session_connection_changed: t("ui.the_connection_or_secret_has_changed_create_a_new_session"), sandbox_creation_unconfirmed: t("ui.creation_is_unconfirmed_the_original_resource_will_be_reconciled_without"), sandbox_deletion_unconfirmed: t("ui.resource_deletion_is_unconfirmed_retry_cleanup_to_reconcile_the_provider"), unauthorized: t("ui.the_api_token_is_invalid_or_revoked_connect_again"), connection_in_use: t("ui.this_connection_is_in_use_close_its_sessions_before_deleting"), validation_required: t("ui.verify_the_current_configuration_and_credentials_before_enabling_this_connection"), invalid_request: t("ui.check_the_input_fields_and_configuration_format"), session_busy: t("ui.this_session_has_active_runs_cancel_them_and_wait_for"), connection_changed_during_validation: t("ui.the_configuration_changed_during_verification_verify_it_again"), active_run: t("ui.finish_the_active_run_first") });
 const errorKeys = {
+ native_credential_isolation_unsupported:'ui.native_credential_isolation_unsupported',
+ tool_native_credentials_unsupported:'ui.tool_native_credentials_unsupported',
+ tool_sandbox_approval_unsupported:'ui.tool_sandbox_approval_unsupported',
+ tool_runtime_node_required:'ui.tool_runtime_node_required',
+ tool_authorization_expired:'ui.tool_authorization_expired',
+ legacy_credentials_require_new_session:'ui.legacy_credentials_require_new_session',
+ protected_http_retired_use_tools:'ui.protected_http_retired_use_tools',
  sandbox_image_preparation_unconfirmed:'errors.image_preparation_unconfirmed',
  sandbox_image_build_pending:'errors.image_build_pending',
  sandbox_image_build_failed:'errors.image_build_failed',
@@ -62,7 +70,7 @@ const errorKeys = {
     'sandbox_private_image_unsupported': 'ui.oci_error_sandbox_private_image_unsupported',
     'image_registry_credential_invalid': 'ui.oci_error_image_registry_credential_invalid',
 
-    credential_proxy_tunnel_unavailable:'ui.credential_auto_failed',credential_ingress_unreachable:'ui.credential_auto_failed',credential_ingress_recovery_blocked:'ui.credential_recovery_blocked',
+    credential_proxy_tunnel_unavailable:'ui.legacy_credentials_require_new_session',credential_ingress_unreachable:'ui.legacy_credentials_require_new_session',credential_ingress_recovery_blocked:'ui.legacy_credentials_require_new_session',
     owner_token_required:'ui.owner_token_required',application_token_not_found:'ui.application_token_not_found',
     agent_revision_changed:'ui.agent_revision_changed',agent_archived:'ui.agent_archived',agent_not_found:'ui.agent_not_found',
     deployment_configuration_changed: 'ui.deployment_configuration_changed',
@@ -72,7 +80,7 @@ const errorKeys = {
     resource_review_required: 'ui.resource_review_required',
     resource_reconciliation_scheduled: 'ui.resource_reconciliation_scheduled',
     resource_operation_not_pending: 'ui.resource_operation_not_pending',
-    development_ingress_disabled: 'ui.development_ingress_disabled',
+    development_ingress_disabled: 'ui.legacy_credentials_require_new_session',
     resource_operation_not_found: 'ui.resource_operation_not_found',
 
     app_oauth_setup_required: 'ui.app_oauth_setup_required',
@@ -90,7 +98,7 @@ const errorKeys = {
     sandbox_openssh_unavailable: "ui.sandbox_openssh_unavailable",
     "secret_in_use": "ui.this_secret_is_still_referenced_remove_its_connection_references_before",
     "secret_disabled": "ui.this_secret_is_disabled_enable_it_in_secrets_then_verify",
-    "credential_proxy_not_configured": "ui.configure_an_https_credential_proxy_endpoint_before_creating_a_session",
+    "credential_proxy_not_configured": "ui.legacy_credentials_require_new_session",
     "session_connection_changed": "ui.the_connection_or_secret_has_changed_create_a_new_session",
     "sandbox_creation_unconfirmed": "ui.creation_is_unconfirmed_the_original_resource_will_be_reconciled_without",
     "sandbox_deletion_unconfirmed": "ui.resource_deletion_is_unconfirmed_retry_cleanup_to_reconcile_the_provider",
@@ -104,7 +112,7 @@ const errorKeys = {
 };
 const previewGrants = new Map();
 let savedAgents = [];
-let applicationCatalog = [], oauthClients = [], ingressState, executionCatalog = { harnesses: [] };
+let applicationCatalog = [], oauthClients = [], executionCatalog = { harnesses: [] };
 let secretRows = [], editingSecret = null, editorSecrets = [];
 const formErrors = new Map();
 function el(tag, text, className) {
@@ -265,7 +273,6 @@ function cell(...children) { const td = el('td'); td.append(...children); return
 function identity(name, sub) { const node = el('div'); node.append(el('strong', name), el('div', sub, 'secondary')); return node; }
 function connectionIdentity(connection) { const node = el('div'); node.append(button(connection.name, () => openEditor(connection), 'name-button'), el('div', `${connection.provider} · v${connection.version}`, 'secondary')); return node; }
 function empty(title, text) { const node = el('div', undefined, 'empty'); node.append(el('h2', title), el('p', text)); return node; }
-function paintIngress() { $('ingress-status').textContent = ingressState === 'reachable' ? t('ui.credential_proxy_operational') : t('ui.credential_access_on_demand'); }
 let lastRefresh;
 async function refresh() {
     if (!token)
@@ -280,8 +287,6 @@ async function refresh() {
     try {
         const health = await api('GET', '/health');
         if(view!==requested||location.hash!==requestedHash)return;
-        ingressState = health.credential_access?.state;
-        paintIngress();
         if(requested==='tools'&&new URLSearchParams(requestedHash.split('?')[1]??'').has('id')){await renderToolUsage($('content'),new URLSearchParams(requestedHash.split('?')[1]).get('id'),api);}
         else if (['sandboxes', 'tools', 'http', 'models'].includes(requested)) {
             const [configured,catalog,apps]=await Promise.all([api('GET','/connections'),api('GET','/catalog'),api('GET','/applications')]);connections=configured.connections;executionCatalog=catalog;applicationCatalog=apps.applications;oauthClients=apps.oauth_clients;
@@ -317,7 +322,7 @@ async function refresh() {
         else if (requested === 'quickstart') {
             const [configured, catalog] = await Promise.all([api('GET', '/connections'), api('GET', '/catalog')]);
             connections = configured.connections; executionCatalog = catalog;
-            if (view === requested && location.hash===requestedHash) {if(new URLSearchParams(location.hash.split('?')[1]).has('agent')){const saved=await api('GET','/agents');if(location.hash===requestedHash)renderQuickstart($('content'),connections,executionCatalog,health?.credential_access?.state,saved.agents);}else await renderSessionExample($('content'),connections,executionCatalog,health?.credential_access?.state,api);}
+            if (view === requested && location.hash===requestedHash) {if(new URLSearchParams(location.hash.split('?')[1]).has('agent')){const saved=await api('GET','/agents');if(location.hash===requestedHash)renderQuickstart($('content'),connections,executionCatalog,saved.agents);}else await renderSessionExample($('content'),connections,executionCatalog,api);}
         }
         else if (requested === 'secrets') {
             const [managed,configured]=await Promise.all([api('GET','/secrets'),api('GET','/connections')]);secretRows=managed.secrets;connections=configured.connections;
@@ -335,9 +340,11 @@ async function refresh() {
         lastRefresh=new Date();$('refresh-stale')?.remove();
     }
     catch (e) {
+        // Keep an existing direct-Session draft editable while the local service is offline.
+        // Cached configuration is explicitly marked stale; submission still uses live preflight.
+        if(view===requested&&location.hash===requestedHash&&requested==='quickstart'&&lastRefresh&&executionCatalog.harnesses?.length&&!location.hash.includes('?'))await renderSessionExample($('content'),connections,executionCatalog,api);
         if($('content').querySelector('.loading-state')){$('content').replaceChildren(el('p',t('ui.refresh_failed'),'inline-error'),button(t('ui.refresh_retry'),refresh));}
         if(lastRefresh){const stale=el('p',t('ui.refresh_stale',{date:formatDate(lastRefresh)}),'hint');stale.id='refresh-stale';$('refresh-stale')?.remove();$('content').prepend(stale);}
-        $('ingress-status').textContent = t("ui.unable_to_refresh_endpoint_status_check_the_control_plane_connection");
         noticeError(e);
     }
     finally {
@@ -362,6 +369,7 @@ let appCategory='';
 function renderConnections() {
     const root = $('content');
     root.replaceChildren();
+    if(view==='http'){root.append(el('p',t('ui.protected_http_retired_use_tools'),'hint'));return;}
     const scoped = connections.filter(c => c.kind === pages()[view].kind);
     const shown = scoped.filter(c => matchesSearch(c.name + ' ' + c.provider) && ($('status-filter').value === 'all' || ($('status-filter').value === 'ready' ? c.enabled && c.status === 'ready' : !c.enabled || c.status !== 'ready')));
     const ready=kind=>connections.some(c=>c.kind===kind&&c.enabled&&c.status==='ready');
@@ -401,7 +409,7 @@ function renderConnections() {
         if(c.kind==='tool'&&c.validation?.permission_coverage==='partial')state.append(el('small',t('ui.crm_partial'),'secondary'));
         if(c.status==='invalid')state.append(el('small',t(connectionNextStep(c)),'secondary'));
         const config=el('div');if(c.kind==='model'){config.append(el('span',c.config?.model??'—'));if(c.config?.base_url)try{config.append(el('small',new URL(c.config.base_url).host,'secondary'));}catch{}}
-        else if(c.kind==='tool'){const application=applicationCatalog.find(a=>a.id===c.provider);config.append(el('span',application?t(`ui.category_${application.category}`):t(c.provider==='mcp-remote'?'ui.mcp_remote':'ui.catalog_custom')));if(c.validation?.account)config.append(el('small',String(c.validation.account),'secondary'));}
+        else if(c.kind==='tool'){const application=applicationCatalog.find(a=>a.id===c.provider);config.append(el('span',application?t(`ui.category_${application.category}`):t(c.provider==='mcp-remote'?'ui.mcp_remote':'ui.catalog_custom')));config.append(el('small',t(c.execution?.location==='sandbox'?'ui.tool_location_sandbox':'ui.tool_location_control_plane'),'secondary'));if(c.validation?.account)config.append(el('small',String(c.validation.account),'secondary'));}
         else config.append(el('span',c.config?.region??c.config?.template??c.config?.project_id??'—'));
         const name=el('div');name.append(button(c.name,()=>{if(c.kind==='tool')location.hash=`tools?id=${c.id}`;else openEditor(c);},'name-button'),el('code',c.id,'secondary'));
         body.append(el('tr'));body.lastChild.id=`connection-row-${c.id}`;
@@ -500,11 +508,6 @@ function providerFields(config = {}) {
         field('model-name', t("ui.model_name"), config.model || '');$('base-url').required=true;$('model-name').required=true;$('base-url').placeholder=$('provider').value==='anthropic-compatible'?'https://api.anthropic.com':'https://api.openai.com/v1';$('model-name').placeholder=t('ui.connect_model_placeholder');
     }
     if(kind==='tool'&&$('provider').value==='mcp-remote')renderMcpEditor($('provider-fields'),config,field,()=>{credentialMode();paintIntegrationAuth();});
-    if (kind === 'http') {
-        field('http-endpoint', t("ui.https_endpoint"), config.endpoint || '', 'url');
-        field('http-auth-header', t("ui.authentication_header_leave_blank_for_bearer"), config.authentication?.type === 'header' ? config.authentication.name : '');
-        field('http-rules', t("ui.allowed_requests_exact_paths_and_methods_json"), JSON.stringify(config.access?.rules || [{ methods: ['POST'], path: '/search' }], null, 2), 'textarea');
-    }
     if (kind === 'tool' && !['http-json','mcp-remote'].includes($('provider').value)) {
         applicationFields(config);
     }
@@ -546,7 +549,7 @@ function layoutIntegrationEditor(){
  $('editor-scope').textContent=name;
  const icon=document.createElement('img');icon.alt='';icon.className='sandbox-provider-icon';const brand=kind==='model'?(provider==='anthropic-compatible'?'claude':'openai'):provider;
  icon.src=`/console/brands/${brand}.${({feishu:'png',lark:'png',exa:'png',readwise:'png',firecrawl:'png'})[brand]??'svg'}`;if(kind!=='http')$('editor-scope').prepend(icon);
- body.append($('form-error'),$('kind'),$('provider-search-group'),document.querySelector('label[for=provider]'),$('provider'),$('connection-auth-method'),document.querySelector('label[for=credential]'),$('credential'),$('sandbox-credentials'),$('sandbox-setup'),$('credential-hint'),$('sandbox-secret-choice'),$('sandbox-required'),document.querySelector('label[for=name]'),$('name'),$('sandbox-advanced'),$('connection-auth-heading'));
+ body.append($('form-error'),$('kind'),$('provider-search-group'),document.querySelector('label[for=provider]'),$('provider'),$('tool-execution-settings'),$('connection-auth-method'),document.querySelector('label[for=credential]'),$('credential'),$('sandbox-credentials'),$('sandbox-setup'),$('credential-hint'),$('sandbox-secret-choice'),$('sandbox-required'),document.querySelector('label[for=name]'),$('name'),$('sandbox-advanced'),$('connection-auth-heading'));
  const moveField=(id,target=$('sandbox-required'))=>{if(!$(id))return;const parent=$(id).parentElement;if(parent===root){const label=root.querySelector(`label[for="${id}"]`);if(label)target.append(label);target.append($(id));}else target.append(parent);};
  for(const id of ['app-authentication','mcp-auth'])moveField(id,$('connection-auth-method'));
  for(const input of root.querySelectorAll('[data-app-credential]'))$('sandbox-credentials').append(input.parentElement);
@@ -566,7 +569,7 @@ function layoutIntegrationEditor(){
  const permissions=$('sandbox-required').querySelector('[data-permission-editor]');if(permissions){const update=()=>{const selected=permissions.querySelectorAll('[data-app-operation]:checked').length,total=permissions.querySelectorAll('[data-app-operation]').length;permissions.querySelector('summary').textContent=t('ui.connect_permissions_count',{selected:formatNumber(selected),total:formatNumber(total)});};permissions.open=!permissions.querySelector('[data-app-operation]:checked');permissions.addEventListener('change',update);update();}
  $('sandbox-secret-choice').open=Boolean($('secret-reference').value);
  $('credential').placeholder=t('ui.connect_credential_placeholder');
- $('credential-hint').textContent=t(editing?.has_credential?'ui.sandbox_credential_saved':'ui.sandbox_credential_help');
+ $('credential-hint').textContent=t(editing?.has_credential?'ui.sandbox_credential_saved':'ui.integration_credential_help');
  paintIntegrationAuth();
 }
 function paintIntegrationAuth(){
@@ -579,7 +582,7 @@ function paintIntegrationAuth(){
  const discover=provider==='mcp-remote'&&!document.querySelector('[data-mcp-tool]');
  $('connection-form').querySelector('.dialog-footer button[type=submit]').textContent=t(oauth?'ui.connect_continue_oauth':discover?'ui.mcp_discover':'ui.sandbox_verify_connect');
  document.querySelector('#editor .footer-help').textContent=t(oauth?'ui.connect_oauth_footer':discover?'ui.connect_mcp_footer':kind==='model'?'ui.connect_model_footer':'ui.sandbox_connect_footer');
- if(anonymous)$('credential-hint').textContent=t('ui.mcp_no_credential');else if(oauth)$('credential-hint').textContent=t('ui.connect_oauth_footer');else $('credential-hint').textContent=t(editing?.has_credential?'ui.sandbox_credential_saved':'ui.sandbox_credential_help');
+ if(anonymous)$('credential-hint').textContent=t('ui.mcp_no_credential');else if(oauth)$('credential-hint').textContent=t('ui.connect_oauth_footer');else $('credential-hint').textContent=t(editing?.has_credential?'ui.sandbox_credential_saved':'ui.integration_credential_help');
 }
 
 function renderApplicationVerification(root,validation){
@@ -664,10 +667,11 @@ async function authorizeApplication(id) {
 let sandboxCreationUncertain=false;
 const providers = () => ({
     sandbox: [['e2b', 'E2B'], ['modal', 'Modal'], ['boat', 'Boat'], ['instabox', 'Instabox'], ['vercel', 'Vercel Sandbox'], ['blaxel', 'Blaxel'], ['sprites', 'Fly Sprites'], ['upstash', 'Upstash Box'], ['agent37', 'Agent37'], ['fly-machines', 'Fly Machines'], ['freestyle', 'Freestyle VMs']],
-    tool: [...applicationCatalog.map(app => [app.id, app.name]), ['mcp-remote',t('ui.mcp_remote')], ['http-json', t("ui.http_json_tool")]], http: [['http', t("ui.http_credential_access")]], model: [['openai-responses',t('ui.responses_endpoint')], ['openai-compatible', t('ui.openai_compatible_endpoint')], ['anthropic-compatible', t("ui.anthropic_compatible_endpoint")]],
+    tool: [...applicationCatalog.map(app => [app.id, app.name]), ['mcp-remote',t('ui.mcp_remote')], ['http-json', t("ui.http_json_tool")]], model: [['openai-responses',t('ui.responses_endpoint')], ['openai-compatible', t('ui.openai_compatible_endpoint')], ['anthropic-compatible', t("ui.anthropic_compatible_endpoint")]],
 });
 function changeKind() { $('provider').setOptions(providers()[$('kind').value].map(([value, label]) => ({ value, label }))); providerFields(); }
 async function openEditor(connection = null,preferredProvider=null) {
+    if(view==='http')throw new UiError('ui.protected_http_retired_use_tools');
     const catalog = await api('GET', '/applications');
     applicationCatalog = catalog.applications; oauthClients = catalog.oauth_clients;
     const stored = (await api('GET', '/secrets')).secrets;
@@ -697,6 +701,7 @@ async function openEditor(connection = null,preferredProvider=null) {
     $('name').value = connection?.name || '';
     $('name').placeholder = t('ui.connection_name_example', { kind: kindTitles()[kind] });
     providerFields(connection?.config || {});
+    renderToolExecution($('tool-execution-settings'),connection??{kind});
     $('credential-hint').textContent = connection?.has_credential ? t("ui.credentials_saved_leave_blank_to_keep_them_new_credentials_or") : t('ui.connection_credential_next');
     $('secret-reference').value = connection?.secret_id || '';
     credentialMode();
@@ -761,8 +766,6 @@ $('connection-form').onsubmit = async (event) => {
             config = { memory_mb: Number($('sprites-memory').value), cpus: Number($('sprites-cpus').value) };
         if (kind === 'sandbox' && $('provider').value === 'blaxel')
             config = { workspace: $('blaxel-workspace').value, image: $('blaxel-image').value, memory_mb: Number($('blaxel-memory').value), ...($('blaxel-region').value ? { region: $('blaxel-region').value } : {}) };
-        if (kind === 'http')
-            config = { endpoint: $('http-endpoint').value, authentication: $('http-auth-header').value ? { type: 'header', name: $('http-auth-header').value } : { type: 'bearer' }, access: { rules: JSON.parse($('http-rules').value) } };
         if (kind === 'model')
             Object.assign(config, { base_url: $('base-url').value, model: $('model-name').value });
         if (kind === 'tool' && !['http-json','mcp-remote'].includes($('provider').value)) {
@@ -792,7 +795,7 @@ $('connection-form').onsubmit = async (event) => {
           if($('app-client-secret').value){await api('PUT',`/applications/${$('provider').value}/oauth-client`,{client_id:$('app-client-id').value,client_secret:$('app-client-secret').value,redirect_uri:$('app-redirect').value});$('app-client-secret').value='';oauthClients=(await api('GET','/applications')).oauth_clients;}
           else if(!setup||setup.client_id!==$('app-client-id').value||setup.redirect_uri!==$('app-redirect').value)throw new UiError('ui.app_client_required');
         }
-        const body = { name: $('name').value, ...(!editing || JSON.stringify(config) !== JSON.stringify(editing.config) ? { config } : {}), ...(!($('app-authentication')?.value === 'oauth') && $('secret-reference').value ? ($('secret-reference').value !== editing?.secret_id ? { secret_id: $('secret-reference').value } : {}) : (credential ? { credential } : {})) };
+        const body = { ...(kind==='tool'?{execution:toolExecutionValue()}:{}), name: $('name').value, ...(!editing || JSON.stringify(config) !== JSON.stringify(editing.config) ? { config } : {}), ...(!($('app-authentication')?.value === 'oauth') && $('secret-reference').value ? ($('secret-reference').value !== editing?.secret_id ? { secret_id: $('secret-reference').value } : {}) : (credential ? { credential } : {})) };
         if(!editing&&sandboxCreationUncertain)throw new UiError('ui.sandbox_create_uncertain');
         if(!editing)sandboxCreationUncertain=true;
         const saved = editing ? await api('PATCH', `/connections/${editing.id}`, body) : await api('POST', '/connections', { ...body, kind, provider: $('provider').value });
@@ -944,7 +947,7 @@ const pages = () => ({
     setup:{title:t('ui.journey_home'),eyebrow:t('ui.nav_infrastructure'),subtitle:t('ui.journey_intro'),tab:t('ui.setup_title'),scope:t('ui.nav_infrastructure')},
     sandboxes: { kind: 'sandbox', title: t("ui.dense_sandbox"), eyebrow: t("ui.platform_execution_environments"), subtitle: t("ui.connect_cloud_sandboxes_used_by_the_platform_manage_provider_credentials"), tab: t("ui.provider_connections"), scope: t("ui.platform_infrastructure"), create: t("ui.add_sandbox") },
     tools: { kind: 'tool', title: t('ui.simple_tool_connections'), eyebrow: t("ui.agent_tool_integrations"), subtitle: t("ui.configure_tools_agents_can_call_manage_account_authorization_operations_and"), tab: t("ui.tool_connections"), scope: t("ui.agent_integrations"), create: t("ui.add_tool") },
-    http: { kind: 'http', title: t("ui.protected_apis"), eyebrow: t("ui.agent_api_access"), subtitle: t("ui.give_agents_scoped_api_access_while_original_service_credentials_stay"), tab: t("ui.api_connections"), scope: t("ui.agent_integrations"), create: t("ui.add_api") },
+    http: { kind: 'http', title: t("ui.protected_apis"), eyebrow: t("ui.agent_api_access"), subtitle: t("ui.protected_http_retired_use_tools"), tab: t("ui.api_connections"), scope: t("ui.agent_integrations") },
     models: { kind: 'model', title: t("ui.dense_llm"), eyebrow: t("ui.agent_model_access"), subtitle: t("ui.connect_your_own_model_services_and_make_inference_endpoints_available"), tab: t("ui.model_connections"), scope: t("ui.agent_integrations"), create: t("ui.add_model_endpoint") },
     secrets: { title: t("ui.secrets"), eyebrow: t("ui.workspace_credentials"), subtitle: t("ui.store_rotate_and_disable_secrets_for_secure_references_from_platform"), tab: t("ui.saved_secrets"), scope: t("ui.workspace_security"), create: t("ui.new_secret") },
     agents:{title:t('ui.agents'),eyebrow:t('ui.nav_agent'),subtitle:t('ui.agents_help'),tab:t('ui.agents'),scope:t('ui.nav_agent')},
@@ -1146,7 +1149,6 @@ $('locale').setOptions(localeOptions);
 $('locale').value = getLocale();
 $('locale').onchange = () => setLocale($('locale').value);
 document.addEventListener('localechange', () => {
-    paintIngress();
     const navigationOpen=$('navigation-toggle').getAttribute('aria-expanded')==='true';
     const search = $('search').value, filter = $('status-filter').value, session = selected, run = selectedRun;
     const showNotice = !$('notice').hidden;

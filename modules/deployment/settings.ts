@@ -11,11 +11,7 @@ const endpoint = z.string().url().refine(value => {
 export const deploymentInput = z.object({
   outbound_proxy: endpoint.optional(),
   no_proxy: z.array(z.string().max(253).regex(/^(?:\*|\.?[a-zA-Z0-9][a-zA-Z0-9.:-]*)$/)).max(128).default([]),
-  ingress: z.discriminatedUnion('mode', [
-    z.object({mode:z.literal('cloudflare')}).strict(),
-    z.object({mode:z.literal('disabled')}).strict(),
-    z.object({mode:z.literal('external'),url:endpoint.refine(value=>new URL(value).protocol==='https:')}).strict(),
-  ]).default({mode:'cloudflare'}),
+
 }).strict();
 export type DeploymentConfig = z.infer<typeof deploymentInput>;
 const revision = (value:DeploymentConfig) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -25,6 +21,8 @@ export class DeploymentSettings {
     let source:unknown = {};
     try { source=JSON.parse(await readFile(join(this.directory,'deployment.json'),'utf8')); }
     catch(error) {if((error as NodeJS.ErrnoException).code!=='ENOENT')throw new ExecutionError('deployment_configuration_invalid',500);}
+    // Saved ingress is ignored during migration; it can never start a listener.
+    if(source&&typeof source==='object'){const {ingress,...rest}=source as Record<string,unknown>;source=rest;}
     const parsed=deploymentInput.safeParse(source);
     if(!parsed.success)throw new ExecutionError('deployment_configuration_invalid',500);
     return {config:parsed.data,revision:revision(parsed.data)};
@@ -49,11 +47,7 @@ export class DeploymentSettings {
 export function deploymentEnvironment(config:DeploymentConfig,source:NodeJS.ProcessEnv):NodeJS.ProcessEnv {
   const proxy=source.HTTPS_PROXY??source.https_proxy??config.outbound_proxy;
   const noProxy=[...new Set(['127.0.0.1','localhost',...config.no_proxy,...(source.NO_PROXY??source.no_proxy??'').split(',').filter(Boolean)])].join(',');
-  const external=source.HEXAGON_ACCESS_URL??(config.ingress.mode==='external'?config.ingress.url:undefined);
   return {...source,NODE_USE_ENV_PROXY:'1',NO_PROXY:noProxy,no_proxy:noProxy,
     ...(proxy?{HTTPS_PROXY:proxy,https_proxy:proxy,HTTP_PROXY:source.HTTP_PROXY??source.http_proxy??proxy,http_proxy:source.HTTP_PROXY??source.http_proxy??proxy}:{}),
-    HEXAGON_ACCESS_URL:external??'',
-    HEXAGON_ACCESS_TUNNEL:external?'':(source.HEXAGON_ACCESS_TUNNEL??(config.ingress.mode==='cloudflare'?'cloudflare':'')),
-    ...(proxy&&!source.HEXAGON_ACCESS_EGRESS_PROXY_URL?{HEXAGON_ACCESS_EGRESS_PROXY_URL:proxy,HEXAGON_ACCESS_EGRESS_HOSTS:source.HEXAGON_ACCESS_EGRESS_HOSTS??'api.siliconflow.com,api.minimaxi.com,api.minimax.io,api.minimax.chat'}:{}),
   };
 }

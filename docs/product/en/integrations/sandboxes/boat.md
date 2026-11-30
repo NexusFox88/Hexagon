@@ -2,6 +2,8 @@
 
 Boat provides files, commands, private preview, and snapshot-backed stop/resume. The connector currently declares neither OCI nor domain allowlists. Hexagon Runtime/Harness own execution; check provider quota, deadlines, and cleanup separately.
 
+> Version scope: [November 20, 2026 development snapshot](../../changelog.md#documentation-snapshot--november-20-2026).
+
 ## Configure and run a first task
 
 Prepare an API key for the intended account. The only config field is size, accepting small, default, or large, defaulting to small. Do not reuse another provider's medium value, image, or CPU fields. Actual resources and quota depend on the account.
@@ -60,11 +62,17 @@ Runtime TTL is different from final deletion: stopped compute may retain snapsho
 
 Follow [idle and wake](../../build/idle-and-wake.md): first-turn file write, second-turn read/conversation continuation, and separate service checks. A successful single turn does not prove restoration.
 
+## Verify account environment isolation
+
+For a dedicated test account, configure a harmless account-level marker named `HEXAGON_BOAT_ACCOUNT_PROBE`; do not use a real secret or put this marker in Agent environment. In the first Run, ask the Harness to execute a presence check that prints only `present` or `absent`, never environment values. The expected result is `absent`. Repeat after confirmed stop/resume in the same Session. If it is present, stop the exercise and inspect account settings and the create/resume `noEnv` requests before running sensitive workloads. This checks one named marker; it is not an audit of all guest credentials. The connector sets `noEnv: true` on both requests, but source inspection alone does not prove provider enforcement. This exercise has not been newly executed for this page.
+
 ## Confirm asynchronous deletion
 
 Final deletion has a separate operation receipt. The platform saves its ID, polls it, confirms targetId matches the original Sandbox, waits for status=completed, and then confirms resource absence. Blocked operations and observation timeouts are not successful cleanup.
 
 **If the deletion receipt is lost, a missing Sandbox alone does not prove completed purge.** Retain unknown state and original IDs, following [reconciliation](../../operate/reconciliation.md). Creating another resource or deleting a different object does not resolve uncertainty. Stop, snapshots, and accepted deletion do not establish completed Session cleanup.
+
+For example, if the saved operation is still pending while the Sandbox lookup returns 404, keep cleanup unresolved and continue observing that operation. If it reports completed for a different target, treat this as a target mismatch. Only completed for the original target plus confirmed absence establishes completion. Keep the Session ID, Sandbox ID, platform operation ID, and provider deletion receipt in private recovery records; they identify different objects.
 
 Creation uses the original operation ID as Idempotency-Key. Exact names and labels support paginated reconciliation. Similar names or incomplete lists do not establish ownership.
 
@@ -78,6 +86,6 @@ Creation uses the original operation ID as Idempotency-Key. Exact names and labe
 | boat_deletion_blocked | Original deletion operation and target |
 | boat_deletion_operation_missing | Missing receipt; preserve uncertainty |
 
-This page is implementation-reviewed without new cloud execution. Historical journeys are in the [expanded matrix](../../../../../testing/evidence/2026-11-15-expanded-harness-matrix.md), with recovery scope in the [serverless ledger](../../../../../testing/evidence/2026-11-19-harness-serverless-matrix.json). Completion requires actual execution, both SDKs, required recovery, and confirmed final deletion.
+The [November 20 environment-isolation check](../../../../../testing/evidence/2026-11-20-docs-boat-marker-isolation.json) used the current connector with a non-sensitive marker in an account default environment configured to pass secrets. The marker was absent from the Sandbox shell after creation and after stop/resume. The exact resource was deleted, its deletion receipt completed, the original create operation had no remaining matches, and the marker was removed with original environment content restored. This verifies that scoped environment-variable path, not every secret channel, model execution, or process retention. Historical journeys are in the [expanded matrix](../../../../../testing/evidence/2026-11-15-expanded-harness-matrix.md), with recovery scope in the [serverless ledger](../../../../../testing/evidence/2026-11-19-harness-serverless-matrix.json). Completion requires actual execution, both SDKs, required recovery, and confirmed final deletion.
 
-Source: [Boat connector](../../../../../integrations/sandboxes/boat.ts). Next: [Sandbox overview](../sandboxes.md), [artifacts](../../build/artifacts.md), [reconciliation](../../operate/reconciliation.md).
+Source: [Boat connector](../../../../../integrations/sandboxes/boat.ts). Next: [reconciliation](../../operate/reconciliation.md), [capacity and cost](../../operate/capacity-and-cost.md), [verified combinations](../verified-combinations.md).

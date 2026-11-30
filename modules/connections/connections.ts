@@ -1,12 +1,11 @@
+import {toolExecution,validateToolExecution} from '../tools/execution-policy.js';
 import {ToolAuthenticationError} from '../../integrations/tools/http-json.js';
 import {connectionUsage} from './usage.js';
 import {remoteMcpConnection,remoteMcpConfig,discoverMcp} from '../../integrations/mcp/remote.js';
 import { ApplicationOAuth } from '../apps/oauth.js';
 import { applicationConnections, application, verifyApplication, ApplicationVerificationError, AppRequestError } from '../../integrations/apps/registry.js';
 import { SandboxPrerequisiteError } from '../sandboxes/connector.js';
-import { ConnectionAccess } from '../access/access.js';
 import { ManagedSecrets } from '../credentials/managed-secrets.js';
-import { httpAccessConnection } from '../../integrations/tools/http-access.js';
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { z } from 'zod';
@@ -21,28 +20,29 @@ export interface ConnectionAdapter {
   config: z.ZodTypeAny;
   capabilities: string[];
   setup_url?:string;
-  evidence?:{implemented:boolean;contract_tests:boolean;live_resource:boolean;source:string};
+  evidence?:{implemented:boolean;contract_tests:boolean;live_resource:boolean;source:string;scope?:string;autonomous_execution?:string};
   /** Return only safe, explicit metadata; never remote response bodies or tokens. */
   validate(config: Record<string, unknown>, credential: string): Promise<{ account?: string; scope?: string[]; operations: string[] }>;
 }
 export const connectionInput = z.object({
+  execution:toolExecution.optional(),
   kind: z.enum(['sandbox', 'tool', 'model', 'http']), provider: z.string().min(1), name: z.string().min(1).max(200),
   secret_id: z.string().uuid().optional(), config: z.record(z.unknown()).default({}), credential: z.string().min(1).max(32768).optional(),
 }).strict();
 export const connectionPatch = z.object({
+  execution:toolExecution.optional(),
   secret_id: z.string().uuid().optional(), name: z.string().min(1).max(200).optional(), config: z.record(z.unknown()).optional(),
   credential: z.string().min(1).max(32768).optional(), enabled: z.boolean().optional(),
 }).strict();
 
-const fields = 'managed_secret_id AS secret_id,id,kind,provider,name,config,status,enabled,version,validation,created_at,updated_at,(secret_id IS NOT NULL) AS has_credential';
+const fields = 'execution,managed_secret_id AS secret_id,id,kind,provider,name,config,status,enabled,version,validation,created_at,updated_at,(secret_id IS NOT NULL) AS has_credential';
 
 export class Connections {
-  constructor(private pool: pg.Pool, private secrets: SecretStore, private adapters: ConnectionAdapter[]) { this.adapters=[...adapters,remoteMcpConnection,...applicationConnections.filter(a=>!adapters.some(b=>b.kind===a.kind&&b.provider===a.provider))]; if (!adapters.some(a=>a.kind==='http'&&a.provider==='http')) this.adapters=[...this.adapters,httpAccessConnection]; }
+  constructor(private pool: pg.Pool, private secrets: SecretStore, private adapters: ConnectionAdapter[]) { this.adapters=[...adapters,remoteMcpConnection,...applicationConnections.filter(a=>!adapters.some(b=>b.kind===a.kind&&b.provider===a.provider))]; }
   oauth() { return new ApplicationOAuth(this.pool,this.secrets); }
-  access() { return new ConnectionAccess(this.pool,this.secrets); }
   managedSecrets() { return new ManagedSecrets(this.pool,this.secrets); }
 
-  catalog() { return this.adapters.map(({ kind, provider, capabilities, evidence, setup_url }) => ({ kind, provider, capabilities,...(setup_url?{setup_url}:{}),...(evidence?{evidence}:{}) })); }
+  catalog() { return this.adapters.filter(a=>a.kind!=='http').map(({ kind, provider, capabilities, evidence, setup_url }) => ({ kind, provider, capabilities,...(setup_url?{setup_url}:{}),...(evidence?{evidence}:{}) })); }
   adapter(kind: string, provider: string) {
     const adapter = this.adapters.find(a => a.kind === kind && a.provider === provider);
     if (!adapter) throw new ExecutionError('unsupported_connection_provider', 400);
@@ -65,12 +65,13 @@ export class Connections {
   }
   async create(tenant: string, input: z.input<typeof connectionInput>) {
     const parsed = connectionInput.parse(input);
+    if(parsed.kind==='http')throw new ExecutionError('protected_http_retired_use_tools',400);
     if(parsed.secret_id && parsed.credential)throw new ExecutionError('ambiguous_credential',400);
     const config = this.adapter(parsed.kind, parsed.provider).config.parse(parsed.config);
     const id = randomUUID();
     await transaction(this.pool, async db => {
       const secret = parsed.secret_id ? await this.managedSecrets().copyForConnection(tenant,parsed.secret_id,id,db) : parsed.credential ? await this.secrets.save(tenant, `connection:${id}`, parsed.credential, db) : null;
-      await db.query('INSERT INTO connections(tenant_id,id,kind,provider,name,config,secret_id,managed_secret_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8)', [tenant, id, parsed.kind, parsed.provider, parsed.name, config, secret, parsed.secret_id??null]);
+      await db.query('INSERT INTO connections(tenant_id,id,kind,provider,name,config,secret_id,managed_secret_id,execution) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)', [tenant, id, parsed.kind, parsed.provider, parsed.name, config, secret, parsed.secret_id??null,parsed.execution??{location:parsed.kind==='tool'?'sandbox':'control_plane',credential_mode:'provider_native'}]);
     });
     return this.get(tenant, id);
   }
@@ -82,22 +83,25 @@ export class Connections {
       const referencedSecret = patch.secret_id ? await this.managedSecrets().copyForConnection(tenant,patch.secret_id,id,db) : undefined;
       const row = (await db.query('SELECT * FROM connections WHERE tenant_id=$1 AND id=$2 AND deleted_at IS NULL FOR UPDATE', [tenant, id])).rows[0];
       if (!row) throw new ExecutionError('connection_not_found', 404);
-      const changed = patch.config !== undefined || patch.credential !== undefined || patch.secret_id !== undefined;
+      if(row.kind==='http'&&(patch.enabled===true||patch.config!==undefined||patch.credential!==undefined||patch.secret_id!==undefined||patch.execution!==undefined))throw new ExecutionError('protected_http_retired_use_tools',400);
+      const changed = patch.execution !== undefined || patch.config !== undefined || patch.credential !== undefined || patch.secret_id !== undefined;
       if (patch.enabled && (changed || row.status !== 'ready')) throw new ExecutionError('validation_required', 409);
       const config = patch.config === undefined ? row.config : this.adapter(row.kind, row.provider).config.parse(patch.config);
       if(patch.enabled && row.managed_secret_id && !(await db.query('SELECT 1 FROM managed_secrets WHERE tenant_id=$1 AND id=$2 AND enabled AND deleted_at IS NULL',[tenant,row.managed_secret_id])).rowCount)throw new ExecutionError('secret_disabled',409);
       const secret = referencedSecret ?? (patch.credential ? await this.secrets.save(tenant, `connection:${id}`, patch.credential, db) : row.secret_id);
-      await db.query('UPDATE connections SET managed_secret_id=$9,name=$3,config=$4,secret_id=$5,status=$6,enabled=$7,validation=$8,version=version+1,updated_at=now() WHERE tenant_id=$1 AND id=$2', [tenant, id, patch.name ?? row.name, config, secret, changed ? 'draft' : row.status, changed ? false : patch.enabled ?? row.enabled, changed ? null : row.validation, patch.secret_id??(patch.credential?null:row.managed_secret_id)]);
+      await db.query('UPDATE connections SET execution=$10,managed_secret_id=$9,name=$3,config=$4,secret_id=$5,status=$6,enabled=$7,validation=$8,version=version+1,updated_at=now() WHERE tenant_id=$1 AND id=$2', [tenant, id, patch.name ?? row.name, config, secret, changed ? 'draft' : row.status, changed ? false : patch.enabled ?? row.enabled, changed ? null : row.validation, patch.secret_id??(patch.credential?null:row.managed_secret_id),patch.execution??row.execution]);
     });
     return this.get(tenant, id);
   }
   async validate(tenant: string, id: string) {
     const row = (await this.pool.query('SELECT * FROM connections WHERE tenant_id=$1 AND id=$2 AND deleted_at IS NULL', [tenant, id])).rows[0];
     if (!row) throw new ExecutionError('connection_not_found', 404);
+    if(row.kind==='http')throw new ExecutionError('protected_http_retired_use_tools',400);
     const adapter = this.adapter(row.kind, row.provider);
     let validation: Record<string, unknown>;
     let status: string;
     try {
+      if(row.kind==='tool')validateToolExecution(row);
       if(row.managed_secret_id && !(await this.pool.query('SELECT 1 FROM managed_secrets WHERE tenant_id=$1 AND id=$2 AND enabled AND deleted_at IS NULL',[tenant,row.managed_secret_id])).rowCount)throw new Error('secret_disabled');
       if (!row.secret_id && !(row.provider==='mcp-remote'&&row.config.authentication==='none')) throw new Error('missing_credential');
       const credential = !row.secret_id||(row.provider==='mcp-remote'&&row.config.authentication==='none')?'':row.config.authentication==='oauth' ? await this.oauth().credential(tenant,id) : await this.secrets.read(tenant, row.secret_id, `connection:${id}`);
@@ -105,10 +109,10 @@ export class Connections {
       if(row.config.authentication==='oauth'){const latest=(await this.pool.query('SELECT secret_id FROM connections WHERE tenant_id=$1 AND id=$2',[tenant,id])).rows[0];const envelope=JSON.parse(await this.secrets.read(tenant,latest.secret_id,`connection:${id}`));grantedScope=typeof envelope.scope==='string'?envelope.scope:undefined;}
       const app=row.kind==='tool'?application(row.provider):undefined;
       const verified = app?await verifyApplication(app,row.config,credential,grantedScope):await adapter.validate(row.config, credential);
-      validation = { ...verified, checked_at: new Date().toISOString(), version: row.version };
+      validation = { ...verified, verification_scope: 'control_plane', sandbox_execution: 'not_checked', checked_at: new Date().toISOString(), version: row.version };
       status = 'ready';
     } catch (error) {
-      validation = { ...(error instanceof ApplicationVerificationError?error.verification:{}), code: error instanceof ApplicationVerificationError || error instanceof AppRequestError ? error.code : error instanceof ToolAuthenticationError ? 'credential_reauthorization_required' : error instanceof SandboxPrerequisiteError ? error.code : row.secret_id || (row.provider==='mcp-remote'&&row.config.authentication==='none') ? 'verification_failed' : 'credential_required', checked_at: new Date().toISOString(), version: row.version };
+      validation = { ...(error instanceof ApplicationVerificationError?error.verification:{}), code: error instanceof ExecutionError || error instanceof ApplicationVerificationError || error instanceof AppRequestError ? error.code : error instanceof ToolAuthenticationError ? 'credential_reauthorization_required' : error instanceof SandboxPrerequisiteError ? error.code : row.secret_id || (row.provider==='mcp-remote'&&row.config.authentication==='none') ? 'verification_failed' : 'credential_required', checked_at: new Date().toISOString(), version: row.version };
       status = 'invalid';
     }
     // A slow remote response must never bless a newly rotated credential/configuration.

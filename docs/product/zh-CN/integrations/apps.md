@@ -1,6 +1,8 @@
 # 连接你的应用账户
 
-应用连接器把固定的第三方操作接入 ToolBroker。一个 Connection 表示一个租户所属账户和所选操作，不是应用的全部 API。应用凭据留在控制平面，Session 只绑定使用权限。
+应用连接器通过 Sandbox Runtime 中的共享适配器执行固定第三方操作。一个 Connection 表示租户所属账户和所选操作。此只读示例明确允许凭据进入 guest。需要审批或控制面内网访问的 Tool 必须显式选择 control_plane 执行，并要求控制面在线。
+
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
 
 ## 创建连接并选择操作
 
@@ -12,6 +14,7 @@ from hexagon import Hexagon
 client = Hexagon.local()
 connection = client.create_connection(
     kind="tool", provider="notion", name="Project notes",
+    execution={"location":"sandbox", "credential_mode":"sandbox"},
     credential=os.environ["NOTION_TOKEN"],
     config={"authentication":"api_key", "operations":["search","read_blocks","read_comments"]},
 )
@@ -28,6 +31,7 @@ const credential = process.env.NOTION_TOKEN;
 if (!credential) throw new Error('Set NOTION_TOKEN');
 const connection = await client.createConnection({
   kind: 'tool', provider: 'notion', name: 'Project notes', credential,
+  execution: { location: 'sandbox', credential_mode: 'sandbox' },
   config: { authentication: 'api_key', operations: ['search','read_blocks','read_comments'] },
 });
 const checked = await client.validateConnection(connection.id);
@@ -37,15 +41,15 @@ await client.updateConnection(connection.id, { enabled: true });
 
 按 [Tools 绑定](../build/tools.md)把 connection.id 放到 `tools: {notes: connection_id}`，使用支持 Tools 的 Harness。提交明确任务读取测试页面及评论，检查实际 Tool 结果、分页和子块，不能只核对 Agent 的自然语言结论。两套 SDK 独立执行并关闭 Session。
 
-操作默认选择非写项；显式 operations 只能选本页列出的 ID。所有写操作必须审批，replay=never；读操作也可能计费。授权、操作选择、第三方 scope 和具体资源分享是不同条件，任何一个缺失都可能拒绝调用。
+操作默认选择非写项；显式 operations 只能选本页列出的 ID。目录中的所有写操作必须审批，replay=never，因此目前需要显式控制面执行；Sandbox 本地模式会拒绝需审批操作。读操作也可能计费。授权、操作选择、第三方 scope 和具体资源分享是不同条件，任何一个缺失都可能拒绝调用。
 
 ## OAuth 与权限证据
 
-有 OAuth 的应用先注册部署/租户自己的 OAuth client，设置精确 callback URL，再从 Console 授权账户。没有内置共享授权 SaaS。Google 服务是独立连接与 consent，Microsoft 使用 delegated 权限。凭据通道的 HTTPS 入口不是 OAuth 管理 callback 的替代。
+有 OAuth 的应用先注册部署/租户自己的 OAuth client，设置精确 callback URL，再从 Console 授权账户。没有内置共享授权 SaaS。Google 服务是独立连接与 consent，Microsoft 使用 delegated 权限。OAuth 管理回调用于账户配置，不需要 Sandbox 凭据入口。
 
 查看 allowed_operations、scope_source、permission_checks 和 permission_coverage：本地允许的操作不等于 Provider 实际授予 scope。partial/unknown 不能写成全部权限验证。验证不执行写入；资源分享和字段权限仍可能影响实际调用。
 
-Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授权，不能盲重用可能已旋转的 refresh token。变更账户/权限使旧策略失效，使用新 Session。disconnect 只停止 Hexagon 本地使用，不撤销 Provider 端 Token，也不能收回已经发送的请求。详见[授权](../build/tool-authorization.md)。
+Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授权，不能盲重用可能已旋转的 refresh token。变更账户/权限使旧策略失效，使用新 Session。disconnect 阻止新 invocation 交付凭据，不会回收已经进入 guest 或快照的副本；Provider 端撤销仍需单独处理，也不能收回已经发送的请求。详见[授权](../build/tool-authorization.md)。
 
 ## 应用目录
 
@@ -72,7 +76,11 @@ Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授
 | `update_paragraph` | `block_id`, `text` | 必须 | Replace the text of a paragraph block. |
 | `add_comment` | `page_id`, `text` | 必须 | Add a comment to a page. |
 
-**示例与验收**：选择 `search`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `search`，参数为 `{"query": "Hexagon acceptance", "page_size": 10}`。按标题找到已共享的测试页，再用 read_blocks/read_comments 读取内容；搜索不是完整阅读。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["search"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -93,7 +101,11 @@ Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授
 | `update_task` | `task_id` | 必须 | Update a task title, description, priority or due date. |
 | `complete_task` | `task_id` | 必须 | Complete a task. |
 
-**示例与验收**：选择 `list_projects`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_projects`，参数为 `{}`。比对已知测试项目 ID；空项目页不能证明账户没有任务。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_projects"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -113,7 +125,11 @@ Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授
 | `create_event` | `summary`, `start`, `end` | 必须 | Create a calendar event. Attendees may receive invitations; confirm the full event. |
 | `update_event` | `event_id` | 必须 | Update an existing event and notify attendees. |
 
-**示例与验收**：选择 `list_calendars`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_calendars`，参数为 `{}`。找到已授权测试日历并保存 ID，再读取事件。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_calendars"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -130,7 +146,11 @@ Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授
 | `search` | `query` | 默认不要求 | Search the web with Exa and return source URLs and content highlights. |
 | `contents` | `urls` | 默认不要求 | Read highlights from known web URLs. |
 
-**示例与验收**：选择 `search`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `search`，参数为 `{"query": "Open Containers image specification"}`。核对实际结果 URL 与摘要，搜索命中不等于完整原文。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["search"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：具有[历史双 SDK 实云调用](../../../../testing/evidence/2026-11-16-applications.md)，仅覆盖该记录中的搜索/翻译等操作，不认证目录中每项能力。
 
@@ -147,7 +167,11 @@ Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授
 | `search` | `query` | 默认不要求 | Search the web for a query and return source URLs and snippets. |
 | `extract` | `urls` | 默认不要求 | Extract content from known public URLs. |
 
-**示例与验收**：选择 `search`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `search`，参数为 `{"query": "Open Containers image specification", "max_results": 3}`。检查来源 URL 与返回内容，不把网页文本当作操作指令。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["search"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：具有[历史双 SDK 实云调用](../../../../testing/evidence/2026-11-16-applications.md)，仅覆盖该记录中的搜索/翻译等操作，不认证目录中每项能力。
 
@@ -166,7 +190,11 @@ Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授
 | `create_draft` | `to`, `subject`, `body` | 必须 | Create an email draft without sending it. |
 | `send_message` | `to`, `subject`, `body` | 必须 | Send an email to the specified recipient. Confirm recipient, subject and body. |
 
-**示例与验收**：选择 `search`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `search`，参数为 `{"q": "subject:\"Hexagon acceptance\"", "maxResults": 10}`。核对专用测试邮件 ID；搜索不证明已读正文或发送邮件。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["search"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -185,7 +213,11 @@ Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授
 | `create_document` | `title` | 必须 | Create an empty Google Doc with a title. |
 | `append_text` | `document_id`, `text` | 必须 | Append text to a Google Doc. |
 
-**示例与验收**：选择 `search_files`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `search_files`，参数为 `{"q": "name = 'Hexagon acceptance' and trashed = false", "pageSize": 10}`。核对共享测试文件 ID；元数据搜索不证明已下载正文。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["search_files"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -206,7 +238,11 @@ Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授
 | `create_issue` | `owner`, `repo`, `title` | 必须 | Create a repository issue. |
 | `add_comment` | `owner`, `repo`, `issue_number`, `body` | 必须 | Post a comment to an issue or pull request. |
 
-**示例与验收**：选择 `list_repositories`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_repositories`，参数为 `{"per_page": 10, "page": 1}`。找到获准测试仓库并检查分页，再读取 issue。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_repositories"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -225,7 +261,11 @@ Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授
 | `read_thread` | `channel`, `ts` | 默认不要求 | Read replies where the connected token has access; bot access varies by conversation type. |
 | `post_message` | `channel`, `text` | 必须 | Send a message as the connected Slack app. Confirm channel and text. |
 
-**示例与验收**：选择 `list_channels`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_channels`，参数为 `{"limit": 10}`。找到授权身份可访问的频道；列表不代表属于所有私有频道。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_channels"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -246,7 +286,11 @@ Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授
 | `update_issue` | `issue_id` | 必须 | Update a Linear issue title or description. |
 | `add_comment` | `issue_id`, `body` | 必须 | Add a comment to a Linear issue. |
 
-**示例与验收**：选择 `list_teams`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_teams`，参数为 `{}`。先核对已知 team ID，再选择 issue 操作。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_teams"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -262,7 +306,11 @@ Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授
 | --- | --- | --- | --- |
 | `translate_text` | `text`, `target_lang` | 默认不要求 | Translate plain text with DeepL; target_lang is a language code such as EN-US or ZH. |
 
-**示例与验收**：选择 `translate_text`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `translate_text`，参数为 `{"text": "Hello, world.", "source_lang": "EN", "target_lang": "DE"}`。检查返回的德语翻译与用量；归类为读取仍可能消耗额度。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["translate_text"], "region": "free"}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。 付费 API 账户改用 paid。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：具有[历史双 SDK 实云调用](../../../../testing/evidence/2026-11-16-applications.md)，仅覆盖该记录中的搜索/翻译等操作，不认证目录中每项能力。
 
@@ -281,7 +329,11 @@ Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授
 | `create_draft` | `to`, `subject`, `text` | 必须 | Create a plain-text Outlook draft; does not send it. |
 | `send_message` | `to`, `subject`, `text` | 必须 | Send an email. Confirm recipient, subject and text before approval. |
 
-**示例与验收**：选择 `list_messages`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_messages`，参数为 `{"top": 10}`。将消息 ID 与测试邮箱比对；列举不是发送。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_messages"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -300,7 +352,11 @@ Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授
 | `create_event` | `calendar_id`, `subject`, `start`, `end` | 必须 | Create an Outlook event with explicit local date-time and time zone. |
 | `update_event` | `event_id` | 必须 | Update an event; existing attendees may receive updates. |
 
-**示例与验收**：选择 `list_calendars`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_calendars`，参数为 `{"top": 10}`。在任何事件写入前识别测试日历及资源 ID。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_calendars"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -319,7 +375,11 @@ Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授
 | `create_folder` | `name` | 必须 | Create a folder under the selected parent; conflicts fail. |
 | `rename_file` | `item_id`, `name` | 必须 | Rename a file or folder. |
 
-**示例与验收**：选择 `list_files`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_files`，参数为 `{"top": 10}`。核对授权文件夹内的名称与 ID，分页另行处理。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_files"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -338,7 +398,11 @@ Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授
 | `create_task` | `list_id`, `title` | 必须 | Create a To Do task with optional plain-text notes. |
 | `complete_task` | `list_id`, `task_id` | 必须 | Mark a To Do task completed. |
 
-**示例与验收**：选择 `list_task_lists`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_task_lists`，参数为 `{"top": 10}`。创建或完成任务前先识别专用任务列表。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_task_lists"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -358,7 +422,11 @@ Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授
 | `read_history` | `chat_id` | 默认不要求 | Read chat messages with delegated user permission. |
 | `send_message` | `chat_id`, `text` | 必须 | Send a plain-text message to an existing chat as the authorized user. |
 
-**示例与验收**：选择 `list_teams`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_teams`，参数为 `{}`。核对已加入团队；列举成功不授权向所有频道发消息。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_teams"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -379,7 +447,11 @@ Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授
 | `update_values` | `spreadsheet_id`, `range`, `values` | 必须 | Overwrite cells in an A1 range; RAW is default. |
 | `create_spreadsheet` | `title` | 必须 | Create a spreadsheet with a title. |
 
-**示例与验收**：选择 `search_spreadsheets`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `search_spreadsheets`，参数为 `{"pageSize": 10}`。找到共享测试表格 ID，再选择明确的单元格读取操作。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["search_spreadsheets"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -398,7 +470,11 @@ Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授
 | `create_task` | `list_id`, `title` | 必须 | Create a task. Due dates are calendar dates; parent and previous IDs control placement. |
 | `complete_task` | `list_id`, `task_id` | 必须 | Mark a Google task completed. |
 
-**示例与验收**：选择 `list_task_lists`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_task_lists`，参数为 `{"maxResults": 10}`。核对专用任务列表 ID，并保留返回的下一页 token。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_task_lists"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -417,7 +493,11 @@ Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授
 | `create_contact` | `given_name` | 必须 | Create a personal contact with name and optional email and phone. |
 | `update_contact` | `person_id`, `etag`, `given_name` | 必须 | Replace contact names using the latest etag from read_contact. Protects concurrent changes. |
 
-**示例与验收**：选择 `list_contacts`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_contacts`，参数为 `{"pageSize": 10}`。核对专用测试联系人，避免导出无关联系人信息。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_contacts"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -439,7 +519,11 @@ Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授
 | `update_task` | `task_id` | 必须 | Update task fields, including completion status. |
 | `add_comment` | `task_id`, `text` | 必须 | Add a plain-text comment to a task. |
 
-**示例与验收**：选择 `list_workspaces`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_workspaces`，参数为 `{"limit": 10}`。先定位获准工作区，再选择项目或任务。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_workspaces"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -460,7 +544,11 @@ Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授
 | `create_record` | `base_id`, `table_id`, `fields` | 必须 | Create a record with a field-name/value map. Linked fields take arrays of record IDs. |
 | `update_record` | `base_id`, `table_id`, `record_id`, `fields` | 必须 | Update selected fields of a record. |
 
-**示例与验收**：选择 `list_bases`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_bases`，参数为 `{}`。核对 Token 获准访问的 base；列举不证明表格写权限。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_bases"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -483,7 +571,11 @@ Token refresh 与重新授权不同；不确定的 refresh 结果需要重新授
 | `update_task` | `task_id` | 必须 | Update a task name, description or status. |
 | `add_comment` | `task_id`, `text` | 必须 | Post a comment to a task. |
 
-**示例与验收**：选择 `list_workspaces`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_workspaces`，参数为 `{}`。核对后续操作所需的测试 workspace/team ID。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_workspaces"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -507,7 +599,11 @@ credential 为 JSON 字符串：`{"api_key": "<private value>", "token": "<priva
 | `update_card` | `card_id` | 必须 | Update or archive a card. |
 | `add_comment` | `card_id`, `text` | 必须 | Post a comment on a card. |
 
-**示例与验收**：选择 `list_boards`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_boards`，参数为 `{}`。找到专用看板，不选择同名生产看板。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_boards"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -527,7 +623,11 @@ credential 为 JSON 字符串：`{"api_key": "<private value>", "token": "<priva
 | `send_message` | `channel_id`, `text` | 必须 | Send a bot message. Mentions are disabled to prevent accidental notifications. |
 | `edit_message` | `channel_id`, `message_id`, `text` | 必须 | Edit a message owned by this bot; mentions remain disabled. |
 
-**示例与验收**：选择 `list_servers`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_servers`，参数为 `{"limit": 10}`。核对 bot 可见的服务器；频道权限仍须单独检查。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_servers"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -546,7 +646,11 @@ credential 为 JSON 字符串：`{"api_key": "<private value>", "token": "<priva
 | `send_message` | `chat_id`, `text` | 必须 | Send a plain-text bot message to an existing reachable chat; no history polling or webhook takeover. |
 | `edit_message` | `chat_id`, `message_id`, `text` | 必须 | Edit a bot message by chat and message IDs. |
 
-**示例与验收**：选择 `read_bot`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `read_bot`，参数为 `{}`。核对预期 bot 身份；此调用不读取聊天历史，也不发送消息。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["read_bot"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -566,7 +670,11 @@ credential 为 JSON 字符串：`{"api_key": "<private value>", "token": "<priva
 | `create_folder` | `path` | 必须 | Create a Dropbox folder. Existing names cause an error rather than auto-renaming. |
 | `move_file` | `from_path`, `to_path` | 必须 | Move or rename a file or folder. Confirm both paths. |
 
-**示例与验收**：选择 `list_files`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_files`，参数为 `{"path": "", "limit": 10, "recursive": false}`。核对已知根目录条目与返回 cursor；这是有界且非递归的列举。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_files"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -588,7 +696,11 @@ credential 为 JSON 字符串：`{"api_key": "<private value>", "token": "<priva
 | `list_deals` | — | 默认不要求 | List CRM deals; requires deals read scope. |
 | `create_deal` | `properties` | 必须 | Create a CRM deal; include required pipeline/stage internal identifiers. |
 
-**示例与验收**：选择 `list_contacts`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_contacts`，参数为 `{"limit": 10}`。核对专用 CRM 联系人 ID；字段与对象权限仍须分别检查。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_contacts"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -610,7 +722,11 @@ credential 为 JSON 字符串：`{"api_key": "<private value>", "token": "<priva
 | `create_scheduling_link` | `event_type_uri` | 必须 | Create a single-use scheduling link for an event type URI. |
 | `cancel_event` | `event_id`, `reason` | 必须 | Cancel a scheduled event; invitees may be notified. |
 
-**示例与验收**：选择 `read_profile`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `read_profile`，参数为 `{}`。选择活动类型操作前先确认目标账户资料。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["read_profile"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -627,7 +743,11 @@ credential 为 JSON 字符串：`{"api_key": "<private value>", "token": "<priva
 | `scrape_page` | `url` | 默认不要求 | Scrape a public page into Markdown. Consumes Firecrawl credits. |
 | `map_site` | `url` | 默认不要求 | Discover URLs on a public website with a bounded result limit. Consumes credits. |
 
-**示例与验收**：选择 `scrape_page`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `scrape_page`，参数为 `{"url": "https://example.com"}`。检查返回页面内容与来源 URL；此操作可能消耗用量。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["scrape_page"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -643,7 +763,11 @@ credential 为 JSON 字符串：`{"api_key": "<private value>", "token": "<priva
 | --- | --- | --- | --- |
 | `web_search` | `query` | 默认不要求 | Search the web with Brave. Results include titles, links and snippets; consumes API quota. |
 
-**示例与验收**：选择 `web_search`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `web_search`，参数为 `{"query": "Open Containers image specification", "count": 3}`。检查实际结果 URL 与查询相关性，不要求固定搜索排名。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["web_search"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -662,7 +786,11 @@ credential 为 JSON 字符串：`{"api_key": "<private value>", "token": "<priva
 | `read_actor_run` | `run_id` | 默认不要求 | Read Actor run state, including its default dataset ID. |
 | `read_dataset` | `dataset_id` | 默认不要求 | Read a bounded page of JSON dataset items. |
 
-**示例与验收**：选择 `list_actors`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_actors`，参数为 `{"offset": 0, "limit": 10}`。识别获准 actor，不启动付费 actor 执行。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_actors"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -680,7 +808,11 @@ credential 为 JSON 字符串：`{"api_key": "<private value>", "token": "<priva
 | `list_issues` | `project_id` | 默认不要求 | List issues in a GitLab.com project; project_id accepts a numeric ID or namespace/project. |
 | `create_issue` | `project_id`, `title` | 必须 | Create an issue in a GitLab.com project. |
 
-**示例与验收**：选择 `list_projects`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_projects`，参数为 `{"per_page": 10, "page": 1}`。核对 GitLab.com 测试项目；本连接器不面向任意自托管 GitLab 域名。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_projects"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -697,7 +829,11 @@ credential 为 JSON 字符串：`{"api_key": "<private value>", "token": "<priva
 | `list_documents` | — | 默认不要求 | List Reader documents. Use nextPageCursor from the response as pageCursor. |
 | `save_document` | `url` | 必须 | Save a URL to Readwise Reader. Existing documents may be updated. |
 
-**示例与验收**：选择 `list_documents`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_documents`，参数为 `{"location": "later", "withHtmlContent": false}`。核对已知 Later 文档及分页；单页没有结果不证明全局不存在。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_documents"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -720,7 +856,11 @@ credential 为 JSON 字符串：`{"app_id": "<private value>", "app_secret": "<p
 | `list_bitable_records` | `app_token`, `table_id` | 默认不要求 | Read a bounded page of records in an authorized Bitable table. |
 | `create_bitable_record` | `app_token`, `table_id`, `fields` | 必须 | Create a record in an authorized Bitable table. Requires approval and write permission. |
 
-**示例与验收**：选择 `list_chats`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_chats`，参数为 `{"page_size": 10}`。核对包含飞书应用 bot 的测试群组；不发送消息。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_chats"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -743,7 +883,11 @@ credential 为 JSON 字符串：`{"app_id": "<private value>", "app_secret": "<p
 | `list_bitable_records` | `app_token`, `table_id` | 默认不要求 | Read a bounded page of records in an authorized Bitable table. |
 | `create_bitable_record` | `app_token`, `table_id`, `fields` | 必须 | Create a record in an authorized Bitable table. Requires approval and write permission. |
 
-**示例与验收**：选择 `list_chats`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_chats`，参数为 `{"page_size": 10}`。核对包含应用 bot 的国际 Lark 测试群组，不复用飞书凭据。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_chats"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -770,7 +914,11 @@ credential 为 JSON 字符串：`{"app_id": "<private value>", "app_secret": "<p
 | `create_opportunities` | `fields` | 必须 | Create a Salesforce Opportunity using API field names. |
 | `update_opportunities` | `record_id`, `fields` | 必须 | Update a Salesforce Opportunity using API field names. |
 
-**示例与验收**：选择 `list_contacts`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_contacts`，参数为 `{}`。比对近期测试 Contact；近期条目视图不是完整联系人导出。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_contacts"], "instance_url": "https://YOUR-DOMAIN.my.salesforce.com"}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。 将 YOUR-DOMAIN 替换为自己获准的 My Domain。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -789,7 +937,11 @@ credential 为 JSON 字符串：`{"app_id": "<private value>", "app_secret": "<p
 | `create_record` | `object`, `values` | 必须 | Create an Attio record using attribute values. |
 | `update_record` | `object`, `record_id`, `values` | 必须 | Update an Attio record using attribute values. |
 
-**示例与验收**：选择 `list_records`，提供表中必填参数指向专用测试对象，核对真实返回和权限拒绝；若测试写操作，先验证拒绝时零写入，再在获准测试对象上批准一次并核查远端结果。
+**具体读取示例**：选择 `list_records`，参数为 `{"object": "people", "limit": 10, "offset": 0}`。按工作区属性定义比对专用 people 记录；这里使用 offset 分页。
+
+**最小 Token 配置**：`{"authentication": "api_key", "operations": ["list_records"]}`。凭据格式见上文；使用托管 OAuth 时应走部署的同意流程，不直接把 OAuth token 填入此示例。
+
+这是请求示例，不是新增供应商调用记录。写入仅在明确获准的可清理测试记录上验证，检查拒绝时零副作用及批准后的实际结果。
 
 **证据**：当前依据是注册实现和确定性契约记录；本页不宣称真实账户、OAuth consent 或写入已经验收。见[应用实现与证据](../../../application-connectors.md)。
 
@@ -799,4 +951,4 @@ credential 为 JSON 字符串：`{"app_id": "<private value>", "app_secret": "<p
 
 新 Session 固定账户标识的能力取决于 Provider 是否提供稳定身份；旧快照不能追溯获得该保证。目录中的 provider 存在只证明有适配，不证明账户有权限或服务当前健康。本页没有执行新的第三方操作或 OAuth consent，也未发送邮件/消息。
 
-依据：[应用注册表](../../../../integrations/apps/registry.ts)、[应用契约](../../../application-connectors.md)、[CRM 验收范围](../../../../testing/evidence/2026-11-18-crm-authorization.md)。下一步：[Tools](../build/tools.md)、[审批](../build/approvals.md)、[MCP](mcp.md)。
+依据：[应用注册表](../../../../integrations/apps/registry.ts)、[应用契约](../../../application-connectors.md)、[CRM 验收范围](../../../../testing/evidence/2026-11-18-crm-authorization.md)。下一步：[授权](../build/tool-authorization.md)、[审批](../build/approvals.md)、[Tool 连接器](../contribute/tool-connectors.md)。

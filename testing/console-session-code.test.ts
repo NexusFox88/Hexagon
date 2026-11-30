@@ -7,7 +7,7 @@ import {it,expect} from 'vitest';
 // @ts-expect-error Browser-neutral generator.
 import {sessionCode} from '../apps/console/session-code.js';
 for(const first of ['python','typescript'])it(`${first} generated persistent program recovers lost submission and shares journal with the other SDK`,async()=>{
- const calls:string[]=[],keys:string[]=[];let lose=true,runState='completed',closeState='closed';
+ const calls:string[]=[],keys:string[]=[];let lose=true,runState='completed',closeState='closed',invalidOutput=false;
  const server=createServer(async(req,res)=>{
   let raw='';for await(const chunk of req)raw+=chunk;calls.push(req.url!);res.setHeader('content-type','application/json');
   if(req.url==='/v1/sessions/preflight')res.end('{"ready":true}');
@@ -15,7 +15,7 @@ for(const first of ['python','typescript'])it(`${first} generated persistent pro
   else if(req.url==='/v1/sessions/session-1/runs'){
    keys.push(String(req.headers['idempotency-key']));expect(JSON.parse(raw).input).toBe('literal "input" \u4e2d\u6587');
    if(lose){lose=false;res.destroy();return;}res.end('{"id":"run-1","state":"queued"}');
-  }else if(req.url==='/v1/runs/run-1')res.end(JSON.stringify({id:'run-1',state:runState,output:{text:'answer'}}));
+  }else if(req.url==='/v1/runs/run-1')res.end(JSON.stringify({id:'run-1',state:runState,output:{text:'answer',...(invalidOutput?{validation:{status:'invalid',code:'output_not_json'}}:{})}}));
   else if(req.url?.startsWith('/v1/runs/run-1/stream')){res.setHeader('content-type','text/event-stream');res.end('id: 7\nevent: run.completed\ndata: {}\n\nevent: stream.end\ndata: {}\n\n');}
   else if(req.url==='/v1/sessions/session-1/close')res.end(JSON.stringify({state:closeState}));
   else if(req.url==='/v1/runs/run-1/cancel'){runState='cancelled';res.end('{}');}
@@ -36,6 +36,7 @@ for(const first of ['python','typescript'])it(`${first} generated persistent pro
   await writeFile(resolve(directory,'hexagon-session.json'),JSON.stringify({...saved,agent_id:'another-agent'}));
   const mismatch=await run(second,['--new-turn']);expect(mismatch.code).toBe(1);expect(mismatch.output).toContain('journal_agent_mismatch');expect(keys).toHaveLength(2);
   await writeFile(resolve(directory,'hexagon-session.json'),JSON.stringify(saved));
+  invalidOutput=true;for(const language of ['python','typescript'])expect((await run(language,['--resume'])).code).toBe(2);expect(keys).toHaveLength(2);invalidOutput=false;
   runState='failed';expect((await run(first,['--resume'])).code).toBe(1);
   runState='waiting_approval';const blocked=await run(second,['--new-turn']);expect(blocked.code).toBe(1);expect(blocked.output).toContain('active_run_use_resume');
   closeState='closing';const uncertain=await run(first,['--close']);expect(uncertain.code).toBe(1);expect(uncertain.output).toContain('cleanup_pending_resume_close');expect(runState).toBe('cancelled');

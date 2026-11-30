@@ -2,6 +2,8 @@
 
 The Agent37 connector executes Harnesses in cloud instances with files, commands, private preview, and filesystem-level stop/start recovery. It declares neither OCI nor network allowlists. Check [Sandbox capabilities](../sandboxes.md) if either is required.
 
+> Version scope: [November 20, 2026 development snapshot](../../changelog.md#documentation-snapshot--november-20-2026).
+
 ## Configuration and resources
 
 Prepare an API key for the intended account. The only config field is region, accepting us / eu and defaulting to us. The connector fixes the template to agent37-base and sends `{cpu: 2, memory: 4, disk: 4}` to the provider. These fields cannot be overridden through config. Inspect actual allocated resources and quota rather than describing arbitrary machine sizes as selectable.
@@ -60,6 +62,14 @@ After idle stop, submit to the original Session to trigger start and Runtime rec
 
 In recovery checks, write a known workspace file and conversation value in the first turn. Verify file contents, actual Tool output, and remembered conversation in the second; recheck preview services as needed. A temporary-path test can demonstrate the boundary, but do not depend on it surviving. Verify both SDKs independently following [idle and wake](../../build/idle-and-wake.md).
 
+## A concrete persistence check
+
+In a disposable Session, ask the first Run to write `retention-check.txt` containing `agent37-retained-1` in its task workspace and a second marker at `/tmp/hexagon-retention-check.txt`. Record the workspace path and file hash from actual command output. After confirmed idle pause, submit a new turn to the same Session: read both paths without recreating either file, report missing paths, and compare the workspace bytes/hash. This is a proposed verification exercise, not a new execution record. Only the managed workspace marker is a required retained result; `/tmp` is a counterexample to using arbitrary paths for persistence. Close and confirm deletion afterward.
+
+For health diagnostics, Hexagon uses `/_hexagon/health` and validates Runtime readiness/protocol. The historical November 15 probe found that provider `/health` returned its own unauthenticated `{ok:true}`. A successful response from that route therefore cannot establish Runtime authentication or readiness. Do not change the Runtime check to the shorter route to make a failing probe pass.
+
+The [retained real-provider observations](../../../../../testing/evidence/2026-11-20-docs-provider-recovery-reuse.json) supply the counterexample: an earlier primitive wrote `/tmp/hexagon-cache-probe`, observed pause/start, then received “No such file or directory”. That attempt remains **failed**, with cleanup confirmed. Later independent Python and TypeScript OpenCode idle/wake journeys preserved the managed workspace and native conversation, then closed. These are separate historical observations, not a newly executed paired-path exercise. The old process probe also lost its PID file, so it cannot establish whether the original process survived.
+
 ## Close and diagnose
 
 The control plane owns durable deadlines. Stopping a local service does not establish cloud cleanup. Close deletes the instance and polls for confirmed absence. Stop, paused state, and accepted deletion are insufficient. Retain original resource/operation records when restoration or deletion is uncertain.
@@ -78,4 +88,4 @@ Creation reconciliation requires both the exact name and metadata.hexagon_operat
 
 This page follows current implementation without new cloud tests. Historical [Agent37 evidence](../../../../../testing/evidence/2026-11-15-agent37.md) and the [serverless ledger](../../../../../testing/evidence/2026-11-19-harness-serverless-matrix.json) describe original journeys and recovery scope separately. Single-turn success does not prove every Harness recovery path.
 
-Sources: [connector](../../../../../integrations/sandboxes/agent37.ts), [lifecycle strategies](../../../../serverless-sessions.md). Next: [persistence boundaries](../../concepts/persistence.md), [reconciliation](../../operate/reconciliation.md).
+Sources: [connector](../../../../../integrations/sandboxes/agent37.ts), [lifecycle strategies](../../../../serverless-sessions.md). Next: [persistence boundaries](../../concepts/persistence.md), [idle and wake](../../build/idle-and-wake.md), [troubleshooting](../../operate/troubleshooting.md).

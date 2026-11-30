@@ -1,10 +1,11 @@
+import {canonicalJson} from './canonical-json.js';
+import {validateToolExecution} from '../tools/execution-policy.js';
 import {SessionConfiguration} from './session-configuration.js';
 import { resolveCombination } from './compatibility.js';
 import {behaviorFields,compileInitialization} from './initialization.js';
-import { accessOrigin } from '../access/access.js';
 import { environmentInput } from './environment.js';
 import type { SecretStore } from '../credentials/secret-store.js';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { z } from 'zod';
 import { Connections } from '../connections/connections.js';
@@ -17,6 +18,7 @@ export type { HarnessDefinition } from './harness.js';
 export const agentBindings = z.object({sandbox_connection_id:z.string().uuid(),model_connection_id:z.string().uuid(),tools:z.record(z.string().uuid()).default({}),connections:z.record(z.string().uuid()).default({})}).strict();
 export const agentInput = z.object({
   ...behaviorFields,
+  credential_mode: z.enum(['provider_native','sandbox']).default('provider_native'),
   bindings: agentBindings.optional(),
   variables: environmentInput.optional(),
   env: environmentInput.default({}),
@@ -28,6 +30,7 @@ export const agentInput = z.object({
 }).strict();
 export const sessionInput = z.object({
   ...behaviorFields,
+  credential_mode: z.enum(['provider_native','sandbox']).optional(),
   agent_revision:z.number().int().positive().optional(),
   variables: environmentInput.optional(),
   env: environmentInput.default({}),
@@ -42,17 +45,18 @@ export const sessionInput = z.object({
 }).strict().superRefine((value,ctx)=>{
   if(Boolean(value.agent_id)===Boolean(value.harness))ctx.addIssue({code:z.ZodIssueCode.custom,path:['harness'],message:'Supply either harness or agent_id'});
   if(value.agent_revision&&!value.agent_id)ctx.addIssue({code:z.ZodIssueCode.custom,path:['agent_revision'],message:'Agent revision requires agent_id'});
-  if(value.agent_id&&(value.identity||value.instructions!==undefined||value.context||value.name||value.resources||value.network||value.required_capabilities||value.optional_tools.length))ctx.addIssue({code:z.ZodIssueCode.custom,path:['agent_id'],message:'Agent configuration cannot be overridden'});
+  if(value.agent_id&&(value.output_schema||value.identity||value.instructions!==undefined||value.context||value.name||value.resources||value.network||value.required_capabilities||value.optional_tools.length))ctx.addIssue({code:z.ZodIssueCode.custom,path:['agent_id'],message:'Agent configuration cannot be overridden'});
   if(value.optional_tools.some(name=>!Object.hasOwn(value.tools,name)))ctx.addIssue({code:z.ZodIssueCode.custom,path:['optional_tools'],message:'Unknown tool binding'});
 });
 
 export class Sessions {
-  constructor(private pool: pg.Pool, private connections: Connections, private harnesses: HarnessDefinition[] | HarnessRegistry, private secrets?: SecretStore, private ensureCredentials?:()=>Promise<void>) {}
+  constructor(private pool: pg.Pool, private connections: Connections, private harnesses: HarnessDefinition[] | HarnessRegistry, private secrets?: SecretStore) {}
   async catalog(tenant: string) { return this.harnesses instanceof HarnessRegistry ? this.harnesses.catalogForTenant(tenant) : this.harnesses; }
   private async validateAgent(tenant:string,input:z.input<typeof agentInput>){
     const { env: legacy, variables, ...definition } = agentInput.parse(input);
     if(variables && Object.keys(legacy).length)throw new ExecutionError('ambiguous_variables',400);
     const env=variables??legacy;
+    if(Object.keys(definition.bindings?.connections??{}).length)throw new ExecutionError('protected_http_retired_use_tools',400);
     const harness = (await this.catalog(tenant)).find(h => h.id === definition.harness.id && h.version === definition.harness.version);
     if (!harness) throw new ExecutionError('unsupported_harness', 400);
     if(compileInitialization(definition)&&!harness.capabilities.includes('initialization'))throw new ExecutionError('harness_initialization_unsupported',400);
@@ -122,8 +126,8 @@ export class Sessions {
   }
   async create(tenant: string, input: z.input<typeof sessionInput>, preflight=false, inline?:z.input<typeof agentInput>) {
     const parsed = sessionInput.parse(input);
-    await this.ensureCredentials?.();
-    const direct=parsed.harness?{name:parsed.name??'Session',identity:parsed.identity,instructions:parsed.instructions,context:parsed.context,harness:parsed.harness,resources:parsed.resources,network:parsed.network,required_capabilities:parsed.required_capabilities,tools:Object.keys(parsed.tools).map(name=>({name,required_at_start:!parsed.optional_tools.includes(name)}))}:undefined;
+    if(Object.keys(parsed.connections).length)throw new ExecutionError('protected_http_retired_use_tools',400);
+    const direct=parsed.harness?{credential_mode:parsed.credential_mode,name:parsed.name??'Session',output_schema:parsed.output_schema,identity:parsed.identity,instructions:parsed.instructions,context:parsed.context,harness:parsed.harness,resources:parsed.resources,network:parsed.network,required_capabilities:parsed.required_capabilities,tools:Object.keys(parsed.tools).map(name=>({name,required_at_start:!parsed.optional_tools.includes(name)}))}:undefined;
     const draft=inline||direct?await this.validateAgent(tenant,inline??direct!):undefined;
     return transaction(this.pool, async db => {
       const agent = draft?{definition:draft.definition,revision:null,env_secret_id:null}: (await db.query('SELECT definition,env_secret_id,revision,archived_at FROM agents WHERE tenant_id=$1 AND id=$2 FOR SHARE', [tenant, parsed.agent_id])).rows[0];
@@ -146,12 +150,14 @@ export class Sessions {
       for (const c of [sandbox, model]) if (!c.enabled || c.status !== 'ready') throw new ExecutionError('connection_not_ready', 409);
       for (const tool of definition.tools) {
         const c = rows.find(c => c.id === parsed.tools[tool.name])!;
+        validateToolExecution(c);
         if (c.kind !== 'tool') throw new ExecutionError('connection_kind_mismatch', 400);
         if (tool.required_at_start && (!c.enabled || c.status !== 'ready')) throw new ExecutionError('tool_not_ready', 409);
       }
       if (!harness.model_providers.includes(model.provider)) throw new ExecutionError('incompatible_model', 400);
-      for(const id of Object.values(parsed.connections)){const c=rows.find(c=>c.id===id);if(!c || c.kind!=='http')throw new ExecutionError('connection_kind_mismatch',400);if(!c.enabled||c.status!=='ready')throw new ExecutionError('connection_not_ready',409);}
+      const credentialMode=parsed.credential_mode??definition.credential_mode;
       const provider = this.connections.adapter('sandbox', sandbox.provider);
+      if(credentialMode==='provider_native'&&!provider.capabilities.includes('native_credential_auth'))throw new ExecutionError('native_credential_isolation_unsupported',400);
       if(harness.image&&!provider.capabilities.includes('oci_image'))throw new ExecutionError('sandbox_oci_image_unsupported',400);
       if(harness.image?.registry_secret_id&&!provider.capabilities.includes('private_oci_image'))throw new ExecutionError('sandbox_private_image_unsupported',400);
       if(harness.image?.registry_secret_id){
@@ -161,22 +167,27 @@ export class Sessions {
       }
       const initialization=compileInitialization(definition);
       const combination=resolveCombination({harness,sandboxCapabilities:provider.capabilities,
-        modelProvider:model.provider,toolCapabilities:definition.tools.map(tool=>this.connections.adapter('tool',rows.find(c=>c.id===parsed.tools[tool.name])!.provider).capabilities),
+        credentialMode,toolExecution:definition.tools.map(tool=>validateToolExecution(rows.find(c=>c.id===parsed.tools[tool.name])!).location),
+        scope:{configuration_digest:createHash('sha256').update(canonicalJson({resources:definition.resources,connections:rows.map(c=>({kind:c.kind,provider:c.provider,version:c.version,config:c.config,execution:c.execution}))})).digest('hex'),sandbox_provider:sandbox.provider,model:model.config.model,tools:definition.tools.map(tool=>{const c=rows.find(c=>c.id===parsed.tools[tool.name])!;return {provider:c.provider,version:c.version};})},
+        modelProvider:model.provider,toolCapabilities:definition.tools.map(tool=>{
+          const connection=rows.find(c=>c.id===parsed.tools[tool.name])!;
+          const capabilities=this.connections.adapter('tool',connection.provider).capabilities;
+          return validateToolExecution(connection).location==='sandbox'?capabilities.filter(value=>value!=='approval'):capabilities;
+        }),
         requiredCapabilities:definition.required_capabilities,initialization:Boolean(initialization),
-        network:definition.network,credentialHost:new URL(accessOrigin()).hostname});
+        network:definition.network,credentialHost:definition.network.mode==='allowlist'?new URL(model.config.base_url).hostname:''});
       if(combination.compatibility.reasons.length)throw new ExecutionError(combination.compatibility.reasons[0]!,400);
-      const lifecycle={mode:provider.capabilities.includes('pause_resume')?'serverless':provider.capabilities.includes('automatic_standby')?'provider_managed':'retained',preservation:provider.capabilities.includes('filesystem_resume')?'filesystem':provider.capabilities.includes('pause_resume')?'memory':provider.capabilities.includes('automatic_standby')?'provider_managed':'none',automatic_wake:true,idle_timeout_seconds:Math.min(definition.resources.idle_timeout_seconds,definition.resources.timeout_seconds-10)};
+      const lifecycle={mode:provider.capabilities.includes('pause_resume')?'serverless':provider.capabilities.includes('automatic_standby')?'provider_managed':'retained',preservation:provider.capabilities.includes('filesystem_resume')?'filesystem':provider.capabilities.includes('pause_resume')?'memory':provider.capabilities.includes('automatic_standby')?'provider_managed':'none',automatic_wake:true,task_boundary_only:true,in_flight_suspend:false,idle_timeout_seconds:Math.min(definition.resources.idle_timeout_seconds,definition.resources.timeout_seconds-10)};
       if(initialization&&!harness.capabilities.includes('initialization'))throw new ExecutionError('harness_initialization_unsupported',400);
-      const pinned = { ...definition, ...(initialization?{initialization:{schema_version:1,digest:initialization.digest}}:{}), message_policy:'reject_if_busy', lifecycle, ...(harness.image?{harness_image:harness.image}:{}), credential_boundary:'external-v1', combination, capabilities: combination.capabilities, tool_bindings: parsed.tools, protected_api_bindings: parsed.connections, connections: rows.map(c => ({ id: c.id, name: c.name, kind: c.kind, provider: c.provider, version: c.version, config: c.config, ...(c.kind==='tool'&&c.validation?.account?{account:c.validation.account}:{}) })) };
+      const pinned = { ...definition, ...(initialization?{initialization:{schema_version:1,digest_algorithm:initialization.digest_algorithm,digest:initialization.digest}}:{}), message_policy:'reject_if_busy', lifecycle, ...(harness.image?{harness_image:harness.image}:{}), credential_boundary:'direct-v1', credential_mode:credentialMode, combination, capabilities: combination.capabilities, tool_bindings: parsed.tools, protected_api_bindings: parsed.connections, connections: rows.map(c => ({ id: c.id, name: c.name, kind: c.kind, provider: c.provider, version: c.version, config: c.config, ...(c.kind==='tool'?{execution:c.execution}:{}), ...(c.kind==='tool'&&c.validation?.account?{account:c.validation.account}:{}) })) };
       const id = randomUUID();
       const defaults = agent.env_secret_id ? JSON.parse(await this.requireSecrets().read(tenant, agent.env_secret_id, `agent-env:${parsed.agent_id}`, db)) : (draft?.env??{});
       if(parsed.variables && Object.keys(parsed.env).length)throw new ExecutionError('ambiguous_variables',400);
       const env = environmentInput.parse({ ...defaults, ...(parsed.variables??parsed.env) });
-      if(preflight)return {ready:true,combination,readiness:{status:'ready',checked_at:new Date().toISOString()},lifecycle,connections:Object.fromEntries(['model',...Object.keys(parsed.connections)].map(name=>[name,{implementation:provider.capabilities.includes('native_credential_auth')?'external_proxy_with_native_auth':'external_proxy',raw_secret_in_sandbox:false,delegated_token_in_sandbox:!provider.capabilities.includes('native_credential_auth')}]))};
+      if(preflight)return {ready:true,tool_execution:Object.fromEntries(definition.tools.map(tool=>{const c=rows.find(c=>c.id===parsed.tools[tool.name])!;const policy=validateToolExecution(c);return [tool.name,{...policy,control_plane_required:policy.location==='control_plane',raw_secret_in_sandbox:policy.location==='sandbox'&&!(c.provider==='mcp-remote'&&c.config.authentication==='none')}];})),combination,readiness:{status:'ready',scope:'configuration',cloud_execution:'not_checked',checked_at:new Date().toISOString()},lifecycle,connections:Object.fromEntries(['model'].map(name=>[name,{implementation:credentialMode,raw_secret_in_sandbox:credentialMode==='sandbox',delegated_token_in_sandbox:false}]))};
       const envSecret = Object.keys(env).length ? await this.requireSecrets().save(tenant, `session-env:${id}`, JSON.stringify(env), db) : null;
       const row = (await db.query('INSERT INTO sessions(tenant_id,id,agent_id,sandbox_connection_id,model_connection_id,definition,env_secret_id,env_names,agent_revision) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id,agent_id,agent_revision,definition,env_names,state,sandbox,created_at,updated_at', [tenant, id, parsed.agent_id??null, sandbox.id, model.id, pinned, envSecret, JSON.stringify(Object.keys(env).sort()),agent.revision])).rows[0];
       for (const [name, connection] of Object.entries(parsed.tools)) await db.query('INSERT INTO session_tools(tenant_id,session_id,name,connection_id) VALUES($1,$2,$3,$4)', [tenant, id, name, connection]);
-      for(const [name,connection] of Object.entries(parsed.connections))await db.query('INSERT INTO session_connections(tenant_id,session_id,name,connection_id) VALUES($1,$2,$3,$4)',[tenant,id,name,connection]);
       return row;
     });
   }

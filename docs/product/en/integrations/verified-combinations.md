@@ -1,6 +1,10 @@
 # Verified execution combinations
 
+> **Current evidence (2026-11-29):** Ordinary Agent model and Tool execution runs inside the Sandbox without a control-plane callback. Earlier proxy-era records below are historical and do not certify this replacement. Use the [autonomous acceptance matrix](../../../../testing/autonomous-execution-matrix.md) and [current per-SDK/per-protocol results](../../../../testing/expanded-autonomous-results.json). Only explicitly passed rows establish disconnected execution and pause/wake retention; all other rows remain unverified, failed or unsupported as recorded.
+
 Evaluate Sandbox, Harness version/image digest, model endpoint/protocol, SDK, scenario, and date together. Catalog capabilities do not establish acceptance for every intersection. This page maps repository evidence; it is not live service status or account health.
+
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
 
 ## Choose the behavior you need
 
@@ -13,6 +17,17 @@ Evaluate Sandbox, Harness version/image digest, model endpoint/protocol, SDK, sc
 | Which exact image? | [Pinned combination records](../../../../modules/harnesses/verification.ts) | A mutable tag still identifies the same content |
 | How was MCP verified? | [MCP acceptance](../../../../testing/evidence/2026-11-18-mcp-lark-responses.md) | Deterministic SSE equals public-service live SSE |
 | What is the acceptance contract? | [User journey ledger](../../../../testing/acceptance.md) and implementation | Existing tests replace missing user requirements |
+
+## Fresh documentation journeys: 2026-11-20
+
+The tutorial programs now have independent Python and TypeScript evidence for **Vercel + built-in Pi 1.5.2 + the configured Messages endpoint using deepseek-ai/DeepSeek-V4-Flash**. These records include source-file hashes; compare them before assuming a later edited program has the same verification. Endpoint/account details and resource identities remain in private local evidence, so the model name alone is not a reproducible credential or universal endpoint guarantee.
+
+| Tutorial | Executed scope | Confirmed teardown | Not covered |
+| --- | --- | --- | --- |
+| [First Session](../start/first-session.md) — [evidence](../../../../testing/evidence/2026-11-20-first-session-docs-cloud.json) | Two independent SDK journeys, one completed Run each; expected artifact text, size and hash | Both Sessions closed, deletion operations completed, retained bytes equal | Tools, approvals, multi-turn and preview |
+| [Project task](../start/project-task.md) — [evidence](../../../../testing/evidence/2026-11-20-project-docs-cloud.json) | Two independent SDK journeys, two completed Runs each; unchanged tests with actual execution receipts, six exports per Run, five filtering and two Reset browser cases per SDK | Both Sessions closed, deletion operations completed, old previews denied, all downloaded bytes retained | External Tool authorization/approval, natural grant expiry, other Providers/protocols |
+
+Together these are four tutorial journeys and six Runs for this one configured combination, not four or six distinct compatibility combinations. They are separate from the historical MiniMax and idle-recovery matrices below. Their successful deletion records do not settle earlier unrelated unknown resources.
 
 ## Evidence snapshots
 
@@ -62,4 +77,23 @@ Use the [compatibility runner guide](../../../../testing/compatibility-runner.md
 
 Record date, control-plane revision, SDK versions, provider/template, Harness version/digest, model endpoint/protocol, actual command, result, failure branches, and cleanup. Passed means observed; unexecuted work is planned; uncertainty stays unknown. Never log credentials. Retain resource IDs in private local evidence and [reconcile](../operate/reconciliation.md) uncertain creation/writes.
 
-No new cloud acceptance was executed for this page. Next: [choose a combination](choose.md), [Sandbox capabilities](sandboxes.md), [model protocols](model-protocols.md).
+This page indexes the fresh tutorial evidence and historical matrices above; it is not a separate cloud execution. Next: [choose a combination](choose.md), [Sandbox capabilities](sandboxes.md), [model protocols](model-protocols.md).
+
+## Recompute the snapshot counts
+
+Run from the repository root. This reads only sanitized local evidence and makes no provider/model requests. It reproduces the status counts above; it does not rerun acceptance or merge the two matrices into a common denominator.
+
+```sh
+python3 - <<'PYCOUNTS'
+import json
+from collections import Counter
+from pathlib import Path
+for name in ('2026-11-18-minimax-matrix.json',
+             '2026-11-19-harness-serverless-matrix.json'):
+    data = json.loads((Path('testing/evidence') / name).read_text())
+    print(name, data['checked_at'])
+    print(dict(Counter(row['status'] for row in data['rows'])))
+PYCOUNTS
+```
+
+For new or changed combinations, follow [tests and evidence](../contribute/testing.md) and the relevant [Sandbox](sandboxes.md), [Harness](harnesses.md) or [model](models.md) guide.

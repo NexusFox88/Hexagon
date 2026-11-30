@@ -2,6 +2,8 @@
 
 在 Hexagon 上开发应用时，从这里开始阅读。这是产品集成指南，不是仓库 AGENTS.md 开发指令；当前 checkout 中的仓库指令仍约束编辑、测试、凭据与发布。本 Markdown 文件提供阅读入口，不代表已有托管文档端点或单独的机器 API。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](changelog.md#文档快照2026-年-11-月-20-日)。
+
 ## 按执行顺序查证
 
 | 步骤 | 阅读并确认 | 保存或验证 |
@@ -17,6 +19,36 @@
 | 9. 恢复与清理 | [恢复](build/recovery.md)、[对账](operate/reconciliation.md) | 原操作和资源 ID、外部核实的结果，以及确认的 Session 关闭 |
 
 不要假设 SDK 版本能证明所有服务端构建兼容。核对运行中 catalog 与安装 SDK 的实际签名。专门参考页尚在补齐期间，精确请求可查仓库中的 [TypeScript SDK](../../../sdk/typescript/index.ts)、[Python SDK](../../../sdk/python/hexagon/__init__.py)与 [HTTP 实现](../../../apps/control-plane/server.ts)。这些是源码参考，不代表提供 OpenAPI 端点。
+
+## 构造调用之前先选择契约
+
+按具体资源参考核对参数、权限、响应形状和副作用。指南负责解释如何将调用组合成应用流程，不能代替接口契约。
+
+| 目标动作 | 应读契约 | 必须保留的判断 |
+| --- | --- | --- |
+| 配置／验证执行前提 | [连接](reference/connections.md)、[Harness 注册](reference/harness-registration.md) | 连接就绪、选定版本和实际能力支持 |
+| 预检、创建、上传或关闭 | [Sessions](reference/sessions.md) | 创建意图、固定定义、清理结果 |
+| 提交、查询或取消任务 | [Runs](reference/runs.md) | 重试保留原 input／origin／key；取消必须显式请求 |
+| 观察进度 | [事件与状态](reference/events-and-states.md) | 公共事件游标不同于 Runtime 游标；未知事件不能凭空推导状态转换 |
+| 决定 Tool 动作 | [审批与 Tool 调用](reference/approvals-tools.md) | 账户授权、操作审批和结果对账分别处理 |
+| 交付文件或预览 | [产物与预览](reference/artifacts-previews.md) | 产物完整性与预览授权具有不同生命周期 |
+| 调查资源不确定结果 | [资源操作](reference/resource-operations.md) | 保留原 operation／resource 身份及 review 状态；acknowledge 不等于完成 |
+| 写成 SDK 调用 | [Python](reference/python.md)、[TypeScript](reference/typescript.md)、[错误](reference/errors.md) | 真实方法签名、错误处理、语言特定字节／游标类型 |
+
+不能确定资源时，从 [HTTP 参考索引](reference/http.md)开始。它们是与版本相关的仓库参考；改变契约时按当前检出源码核对，不通过猜测 SDK 方法名来构造端点。
+
+## journal 中的事实必须跨进程重启保留
+
+以下是应用自己的数据要求，不是新增 Hexagon JSON schema：
+
+- 原始提交包含 Session ID、精确 input、精确 origin 和稳定幂等 key；在网络调用前保存，才能恢复丢失响应。
+- Run ID 和十进制字符串事件游标分别标识已接受工作与观察进度。事件和新游标应原子保存；内存 map 不能跨 worker 重启保留。
+- 创建／关闭意图与确认结果分开。operation ID、远程 resource ID 和未知结果是对账依据，不是重复变更操作的指令。
+- 普通 journal 不保存鉴权材料。若必须保留预览 URL，应使用有适当访问控制的私有存储；URL 本身可能授予访问权。
+
+例如，客户端崩溃后 journal 留有 Run R 和已提交游标 `104`，意味着“从 104 之后观察 R”，不是“重新提交任务”。只留有 Session 创建意图，则意味着“调查是否已经创建成功”，不是“再分配一个 Session”。缺失不同字段，对应不同恢复动作。
+
+仓库开发规则仍由 [AGENTS.md](../../../AGENTS.md)约束，本集成指南不替代它。下一步：[组合选择](integrations/choose.md)、[HTTP 索引](reference/http.md)或[对账](operate/reconciliation.md)。
 
 ## 带持久记录的集成算法
 

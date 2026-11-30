@@ -2,21 +2,25 @@
 
 本教程从源码检出启动 Hexagon。完成后，你可以打开 Console，配置云 Sandbox 和模型连接，并使用本地 SDK 自动发现工作区。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
+
 ## 准备环境
 
 - Node.js 22.19.0 或更高版本。
 - 已运行的 PostgreSQL，以及能够在专用数据库中创建表的身份。
 - 使用 Python SDK 时需要 Python 3.10 或更高版本。
-- 使用临时开发凭据入口时需要 `cloudflared`；Instabox 需要 OpenSSH 客户端。
+- Instabox 等私有通道使用 OpenSSH；无需 cloudflared。
 - 一个可用的云 Sandbox 账户和模型端点，用于后续真实任务。
 
 当前仓库提供本地构建与安装方式。不要假设同名 npm / PyPI 包已经公开发布。控制平面安装不会自动安装 PostgreSQL，也不会自动创建供应商账户。
 
 ## 启动
 
-在仓库根目录执行：
+克隆主仓库并进入目录。若已有此仓库检出，从仓库根目录的 `npm ci` 开始：
 
 ```sh
+git clone https://github.com/NexusFox88/Hexagon.git
+cd Hexagon
 npm ci
 export DATABASE_URL='postgres://YOUR_USER@127.0.0.1:5432/hexagon'
 npm run local -- doctor
@@ -43,10 +47,11 @@ npm run local -- status
 Python 建议使用独立虚拟环境：
 
 ```sh
-python3 -m venv .venv-docs
-. .venv-docs/bin/activate
-python3 -m pip install -e sdk/python
+python3 -m venv .local/docs-example-venv
+.local/docs-example-venv/bin/python -m pip install -e sdk/python
 ```
+
+教程使用这个明确的 Python 路径，换一个终端也无需重新激活环境。若使用其他虚拟环境，请在后续命令中一致地替换解释器路径。
 
 TypeScript 从仓库构建：
 
@@ -57,6 +62,30 @@ npm --prefix sdk/typescript run build
 仓库内程序可导入 `sdk/typescript/dist/index.js`。独立应用可以使用[本地包构建与安装流程](../../../local-installation.md#local-package-distribution)。
 
 Python 使用 `Hexagon.local()`，TypeScript 使用 `await Hexagon.local()` 发现当前工作区，不需要手工复制 owner token。多个工作区时显式指定 Python 的 `data_directory` 或 TypeScript 的 `dataDirectory`。远程 hosted 连接使用明确 URL 和 Token，不使用本地发现身份。
+
+## 分层判断是否准备完成
+
+| 检查 | 通过依据 | 未就绪时处理 |
+| --- | --- | --- |
+| `doctor` 的 Node／database 字段 | Node 版本满足要求，数据库连接探测成功 | 启动前先修正运行环境或专用数据库连接 |
+| `doctor` 的可选依赖字段 | 按路径需要具备 Python SDK 所用 Python、Instabox 所用 OpenSSH、开发入口所用 cloudflared | 安装所选路径需要的依赖；退出码为零不证明所有字段都已 ready |
+| `status` | 取得已鉴权健康响应，API／数据库 ready，执行与凭据状态可用 | 检查私有服务日志及失败子系统；`unreachable` 与 `stopped` 不同 |
+| Console | 工作区打开，预期的已保存连接元数据可见 | 核对启动器报告的真实 URL、选定工作区及本地身份 |
+| SDK 导入 | 本地包能由目标解释器／运行环境加载 | 修正虚拟环境或重新构建 TypeScript 包 |
+| 首个云任务 | 后续教程观察到完成的 Run、有效产物和已确认清理 | 调查原 ID；本地安装本身没有验证这一层 |
+
+当前 `doctor` 在 Node 不满足要求或数据库不可达时返回失败退出码。Python、OpenSSH 或 cloudflared 缺失会体现在 JSON 字段中，但命令仍可能返回零。它检查的是命令可用性，不证明所有支持版本或 Provider 行为；数据库连接探测也不证明拥有迁移权限，启动时仍需成功应用迁移。
+
+本页命令采用 POSIX 风格 shell 和本地路径，不代表已经认证干净 Windows 安装或全部操作系统／包管理器组合。[本地安装契约](../../../local-installation.md)说明启动器与分发边界；应使用能实际验证的环境，不从 SDK 可用直接推断操作系统支持。
+
+完成 SDK 安装／构建步骤后，可以运行以下导入检查；它们不创建 Session、不调用模型，也不分配云资源：
+
+```sh
+.local/docs-example-venv/bin/python -c 'from hexagon import Hexagon; print("Python SDK import OK")'
+node --input-type=module -e 'import { Hexagon } from "./sdk/typescript/dist/index.js"; console.log(typeof Hexagon === "function" ? "TypeScript SDK import OK" : "Unexpected SDK export")'
+```
+
+Python 包的最低解释器版本与控制平面的 Node 要求是不同前提。运行仓库教程时，即使 SDK 包声明的最低 Node 版本更低，也应采用控制平面的 Node 要求。
 
 ## 确认完成与停止
 
@@ -70,4 +99,10 @@ npm run local -- stop
 
 停止本地控制平面不等于删除云 Sandbox。依赖控制平面执行的到期清理在服务停止期间无法按时执行。
 
-下一步按[首个 Session](first-session.md)或 API Playground 创建 Session；部署、代理、备份与恢复见[本地运维手册](../../../local-installation.md)。
+下一步按[首个 Session](first-session.md)或 API Playground 创建 Session；日常管理见[本地工作区](../operate/local-workspace.md)，部署、代理、备份与恢复的底层契约见[本地启动器说明](../../../local-installation.md)。
+
+## 已记录的安装范围
+
+[11 月 20 日隔离源码安装检查](../../../../testing/evidence/2026-11-20-docs-isolated-install.json)从当前工作区副本开始，副本没有 `node_modules`，使用全新数据目录和专用数据库。`npm ci`、doctor/start/status、Python 虚拟环境安装、TypeScript 构建、双 SDK 本地发现、重启与停止均通过。已保存的定义、owner 身份和加密密钥在重启后保持；服务已停止，临时数据库已移除。
+
+执行环境是已有 macOS 主机，预装 Node 24.8.0、Python、PostgreSQL、OpenSSH、cloudflared，并保留包缓存；这不是全新操作系统安装声明。管理启动阶段有意不配置凭据入口。真实云任务继续按首个 Session 教程执行，其独立双 SDK 云证据具有自己的配置范围。验证脚本首轮误设了不支持的 tunnel 环境值，失败记录单独保留，随后纠正并完成检查。

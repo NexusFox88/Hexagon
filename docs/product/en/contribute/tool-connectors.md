@@ -2,6 +2,8 @@
 
 Application connectors run upstream requests in the control plane using tenant-owned Connections. The shared Tool broker owns authorization, approval, request identity and uncertain outcomes. Sandbox and Harness integrations consume the existing Tool contract; they do not need application-specific code or account credentials.
 
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
+
 Read [application architecture](../../../application-connectors.md), [the broker](../../../../modules/tools/broker.ts), and [acceptance](../../../../testing/acceptance.md) before changing behavior.
 
 ## Choose the integration surface
@@ -61,6 +63,32 @@ Use the shared error classification. In the current application transport, 401 r
 
 For a lost write response, stop and retain the original call. Query remote records using safe read operations or the provider UI. Then follow [Tool reconciliation](../../../tool-reconciliation.md): resolve with the exact `request_hash`, observed outcome, result text and evidence. Resolution records an operator conclusion and does not send another upstream request. Repeating an identical resolution is idempotent; conflicting or stale decisions fail. If the remote result cannot be established, keep it unknown or cancel the Run; do not fabricate success or issue another create.
 
+## Similar waits require different decisions
+
+| Observation | Meaning | Behavior the integration must preserve |
+| --- | --- | --- |
+| Run waiting_authorization and Tool call awaiting authorization | Account access is insufficient | Use shared reauthorization or denial for this invocation; changing call ID is not recovery |
+| Run waiting_approval with a pending approval | This specific effect still needs a decision | Do not dispatch before approval; bind the decision to original request identity and policy |
+| Run waiting_approval with Tool call unknown | The upstream operation may have happened but its result is uncertain | Investigate and resolve the original operation; approving again is not a safe retry |
+
+Run state alone cannot distinguish approval from an unknown outcome. Inspect Tool call state, approval_id, execution_policy and resolution, and query the approval record where needed. An executing call after worker failure also requires a decision based on its persisted policy, not an assumption that no request was sent.
+
+The broker has rules for replayable reads and explicit `idempotency_key` policies. Named application writes currently use `replay: never`. An upstream POST used for reading can be represented as GET in the broker's semantic policy; do not blindly copy upstream HTTP methods into replay decisions. If the invocation's pinned connection_version differs from the current version, an unknown result cannot be replayed through the new configuration. Extending policy requires verifying upstream deduplication constraints; adding a field does not establish exactly-once effects.
+
+## Completed does not necessarily mean upstream success
+
+A completed Tool call has a deliverable result, which can carry `isError: true`. `AppRequestError` produces a completed error result, as does authorization denial. A manual resolution with `outcome: failed` also completes the call and delivers failure content to the Harness.
+
+Assert call state, `isError` / error code, external write count and expected Run continuation together. Checking completed alone mistakes permission denial or reconciled failure for business success.
+
+## Repeated and concurrent reconciliation
+
+Resolve takes the same invocation lock as the broker. An in-flight request returns `tool_call_in_flight`, even if the worker lease has expired. The first decision requires an eligible active Run, an unknown call and its exact request_hash.
+
+An identical saved decision can return idempotently; that check precedes the active-state requirement for a first decision. This does not let an old terminal Run accept a new decision. Different text, evidence or outcome conflicts with the prior resolution. Cancellation-race tests must distinguish returning an existing decision from submitting a new one rather than asserting that every resolve after cancellation fails.
+
+Sources: [ToolBroker](../../../../modules/tools/broker.ts), [reconciliation transaction](../../../../modules/tools/reconciliation.ts), and [application request classification](../../../../integrations/apps/registry.ts). See [approval and Tool recovery contracts](../reference/approvals-tools.md) for HTTP requests and errors.
+
 ## Test the concrete read/write pair
 
 Use fake transport plus database-backed broker tests. For the example above, maintain an in-memory report store and a request counter in the test fixture. Return a known report for reads; let the write fixture store a report and deliberately lose its response to exercise uncertainty.
@@ -85,6 +113,26 @@ npx vitest run integrations/apps/registry.test.ts modules/tools/applications.tes
 ```
 
 Use an isolated `TEST_DATABASE_URL` as described in [testing](testing.md). Add assertions for the new provider rather than treating existing suite success as its coverage. OAuth changes also require state replay/expiry, refresh concurrency and permission-change tests.
+
+### Reuse the repository fixtures before adding another example
+
+The report mapping above explains the extension seam; it is not a prerequisite to build a second application solely to test the broker. Reuse the existing concrete fixtures at the appropriate layer:
+
+| Required behavior | Existing implementation / assertions |
+| --- | --- |
+| Bounded read/write request mapping and semantic write classification | [Application registry tests](../../../../integrations/apps/registry.test.ts) validate catalog schemas, request mappings, approval metadata, redirect refusal and unknown-effect classification |
+| Approval before dispatch, one write after approval, repeated call without another write | [Application broker tests](../../../../modules/tools/applications.test.ts) exercise Todoist, Linear, Feishu and Lark against fake transports with a real test database |
+| Response lost or ambiguous after a write; restart does not replay it | The same broker suite reconstructs ToolBroker against the persisted call and requires the write count to remain unchanged |
+| Authorization denied with no external write, tenant boundary and repeated decision | [Authorization-denial tests](../../../../modules/tools/authorization-denial.test.ts) use both SDKs and a controlled local HTTP service |
+| Cancellation prevents later dispatch or continuation | [Cancellation tests](../../../../modules/tools/cancellation.test.ts) cover the related broker/Run boundary |
+
+These suites are existing executable examples of the shared contracts, not proof that a newly added provider works. Add only the new provider’s mapping/authentication differences and any missing contract case. Database-dependent suites skip when `TEST_DATABASE_URL` is absent; a skipped test cannot support an acceptance claim. Keep real-account status separate as described below.
+
+## Keep mapping tests separate from dispatch tests
+
+For `read_report`, an ID containing `/` must remain one encoded path segment; extra arguments must fail schema validation before any request. For `create_report`, inspect the fixed POST URL and JSON body independently of approval. A mapping test can prove those request shapes without an account, but it cannot prove that the broker waits, rejects a tenant mismatch or avoids a second write.
+
+For the lost-response fixture, insert the report into the fake upstream store before throwing. Reconstruct the broker against the same database and keep the upstream store and counter. Read back the report using its business reference, then resolve the original call using its saved request_hash. Assert the upstream write counter remains one before and after resolution. Starting a new empty database or upstream store would make this test unable to detect replay. Real-account verification remains a separate step.
 
 ## Finish the user journey and evidence
 

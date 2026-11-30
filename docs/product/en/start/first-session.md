@@ -2,11 +2,13 @@
 
 Run built-in Pi 1.5.2 in a cloud sandbox, create a small text artifact, and verify that the artifact remains readable after closing the Session.
 
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
+
 ## Prerequisites and evidence scope
 
-Start a [local control plane](../../../local-installation.md). Verify and enable a Sandbox connection and a compatible model connection in Console. Select an exact combination from the [execution matrix](../../../../testing/execution-matrix.md): a Provider name alone does not establish compatibility with every model endpoint or protocol.
+Start a [local control plane](install.md). Verify and enable a Sandbox connection and a compatible model connection in Console. Select an exact combination from the [execution matrix](../integrations/verified-combinations.md): a Provider name alone does not establish compatibility with every model endpoint or protocol.
 
-The programs linked below have syntax / type checks. They have not yet received a fresh cloud acceptance run as part of this documentation work. Running them consumes your Provider and model resources. No saved Agent template or additional Tool is required.
+Both programs passed independent real-cloud runs on 2026-11-20 with **Vercel + built-in Pi 1.5.2 + the configured Messages endpoint using deepseek-ai/DeepSeek-V4-Flash**. The [execution record](../../../../testing/evidence/2026-11-20-first-session-docs-cloud.json) covers task completion, artifact size/hash/content, closed Sessions, completed deletion operations and identical bytes downloaded after closure. It does not certify another endpoint, account or combination, nor Tools, approvals, multi-turn or preview behavior. Running the programs consumes your Provider and model resources. No saved Agent template or additional Tool is required.
 
 ## Run the complete example
 
@@ -22,7 +24,7 @@ Choose one language. The programs create independent Sessions; running both crea
 Python: install the local SDK, then run the [complete program](../../../../examples/documentation/first-session.py):
 
 ```sh
-python3 examples/documentation/first-session.py
+.local/docs-example-venv/bin/python examples/documentation/first-session.py
 ```
 
 TypeScript: with repository dependencies installed, build the SDK and run the [complete program](../../../../examples/documentation/first-session.ts):
@@ -38,9 +40,11 @@ The program creates a Session directly with a pinned Pi version and your connect
 
 Look for the Session and Run IDs, the final answer, and `Completed; artifacts and journal:`. Python uses `.local/docs-first-python/`; TypeScript uses `.local/docs-first-typescript/`.
 
-Each directory contains a private `journal.json` and locally named artifact files. Remote paths are not used as local write destinations. At least one exported file must contain `Hello from Hexagon`, allowing surrounding whitespace.
+Each directory contains a private `journal.json` and locally named artifact files. Remote paths are not used as local write destinations. At least one exported file must equal `Hello from Hexagon` after trimming surrounding whitespace.
 
 The final journal phase, `closed_and_retention_checked`, records that this program observed successful execution, matching output bytes, a `closed` response, and a successful artifact download after closure. It is evidence only for that execution and combination.
+
+The successful Run's `output` is an object with `role: "assistant"`, `text` and artifact metadata. Read `output.text` and compare its claims with the downloaded file: it should describe creating `hello.txt` with `Hello from Hexagon` and a newline. The wording may vary. A reported workspace path is not a download URL; use the Artifact ID. Check the final answer, terminal state and actual exported bytes independently. The [answer review](../../../../testing/evidence/2026-11-20-first-session-answer-review.json) matched both recorded answers to the retained bytes and their actual read/command events; it does not promise deterministic model wording.
 
 ## Recover from interruption
 
@@ -58,10 +62,12 @@ The program refuses to overwrite an existing journal. Do not delete it simply to
 
 Request cancellation with Python `client.cancel(run_id)` or TypeScript `await client.cancel(runId)`, then query the terminal state. Cancellation does not reverse dispatched external effects and does not replace Session closure.
 
-Close with Python `client.close(session_id)` or TypeScript `await client.close(sessionId)`. Check the returned state and Console resource operations. An exception is not proof that resources are absent. Unknown external effects require [reconciliation](../../../tool-reconciliation.md).
+Close with Python `client.close(session_id)` or TypeScript `await client.close(sessionId)`. Check the returned state and Console resource operations. An exception is not proof that resources are absent. Unknown external effects require [reconciliation](../operate/reconciliation.md).
 
 Use each journal from one process only. After confirming cleanup, archive the directory before starting a new independent experiment.
 
 Next: [Understand what happened](what-happened.md).
 
 Continue with a larger task: [Complete a real project task](project-task.md).
+
+To integrate this lifecycle, continue with [backend integration](../build/backend-integration.md). Contract sources: [SDK guide](../../../../sdk/README.md), [Session initialization](../../../session-initialization.md) and [acceptance journey](../../../../testing/acceptance.md).

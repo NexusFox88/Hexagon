@@ -2,6 +2,8 @@
 
 A private preview gives a browser temporary authorized access to an HTTP port inside a Session. Use it to inspect Agent-generated pages and interactions. It is not a production publishing service.
 
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
+
 You need an open Session with allocated cloud resources, a Provider supporting private access, and a running HTTP server. Creating a grant does not start the server.
 
 ## Start the application
@@ -44,6 +46,20 @@ Current support covers HTTP pages, assets, forms, and API requests within the pr
 
 Run completion neither guarantees that the preview process is still alive nor automatically means it was stopped. Background-process lifetime, idle suspension, expiry, and Session closure affect access. Provider-specific process preservation is not a permanent-URL guarantee.
 
+## Renew access without restarting the task
+
+A grant's lifetime is separate from the HTTP process, Run and Session lifetimes. Revoking a grant only removes that grant's access; it does not stop the server or close the Session. Conversely, a still-unexpired grant cannot make a paused, closed or expired Session available. Recreating a grant does not repair a dead process.
+
+| Situation | Action |
+| --- | --- |
+| Known grant expired; Session open and server healthy | Explicitly request a new grant and replace the link shown to the authorized user. |
+| Link should no longer be usable | Revoke the saved grant ID, then verify the old URL/cookie is rejected. |
+| Grant creation response lost | Preserve the request time, Session and requested lifetime. There is no grant-creation idempotency key or public grant-list endpoint in this flow. Do not claim the first grant was absent or revoked; account for its possible lifetime before deciding whether another grant is needed. |
+| Browser was closed | Reopen still-valid access if available; no new Run is needed just to inspect the same server. |
+| Session was closed | Use retained artifacts for delivery. A new preview grant cannot reopen its removed workspace. |
+
+Persist the returned grant ID and expiry privately so access can be revoked later. A new grant has a different origin; it is not a stable URL alias and does not preserve the previous origin's browser storage. Keep production application data and credentials out of the generated preview.
+
 ## Diagnose and verify
 
 For `preview_session_unavailable`, inspect Session state, allocated resources, and expiry. If a grant exists but loading fails, inspect the process and port, Provider private transport, control-plane proxy, then browser origin and TLS. Do not create duplicate Runs or expose Provider ports to work around the issue.
@@ -51,3 +67,17 @@ For `preview_session_unavailable`, inspect Session state, allocated resources, a
 Test real browser interaction, anonymous rejection, natural expiry, explicit revocation, and denial after Session closure. Cookies from different grants must not be interchangeable. This article is source-reviewed; it does not claim a new browser acceptance run.
 
 Sources: [grant lifecycle](../../../../modules/sandboxes/previews.ts), [SDK support boundaries](../../../../sdk/README.md#web-previews). Next: [Artifacts](artifacts.md) for deliverables that must outlive the preview.
+
+## Reproduce browser checks without confusing access and liveness
+
+Use the [project tutorial](../start/project-task.md) for a concrete interactive page. While its first Run is completed and Session remains open, inspect filtering and empty results. After the follow-up, inspect Reset. Record the grant ID/expiry privately and keep any ticket-bearing URL out of shared screenshots or logs.
+
+Test anonymous access in a separate browser context without the ticket or existing preview cookie. For natural expiry, use a short-lived grant and compare the wall clock with its declared expiry; keep the Session and HTTP process alive so a dead server does not masquerade as expiry enforcement. For explicit revocation, revoke only the saved test grant, then retry its old cookie and ticket. Finally close the Session, confirm cleanup, and check that an otherwise valid old preview no longer serves the page. None of these access checks replaces checking the page's behavior.
+
+| Existing record | What it establishes |
+| --- | --- |
+| [November 20 project tutorial](../../../../testing/evidence/2026-11-20-project-docs-cloud.json) | Independent Python/TypeScript Vercel/Pi project execution, real browser filtering/Reset, retained exports and denial after closure. It does not cover natural expiry. |
+| [November 15 natural expiry](../../../../testing/evidence/2026-11-15-preview-natural-expiry.md) | E2B/OpenCode cloud HTTP service, wall-clock 30-second expiry, rejection of old ticket/cookie, cross-grant rejection, revocation and anonymous/closed access. Network transport preserves virtual Host; this is distinct from browser interaction. |
+| [November 15 browser journey](../../../../testing/evidence/2026-11-15-web-preview-journey.md) | Actual browser filter interactions, ticket removed from address bar, inaccessible HttpOnly cookie and access while Run was completed. |
+
+These are dated, bounded records; historical provider capability descriptions are not the current support matrix. Check [current Sandbox capabilities](../integrations/sandboxes.md) for your target combination. Sources: [preview proxy](../../../../apps/control-plane/preview-server.ts), [acceptance journey](../../../../testing/acceptance.md). Next: [preview networking](../operate/networking.md), [persistence](../concepts/persistence.md), [Sandbox capabilities](../integrations/sandboxes.md).

@@ -30,12 +30,12 @@ it('rejects unsupported egress policy before allocating a resource', async () =>
   expect(create).not.toHaveBeenCalled();
 });
 
-it('injects only scoped proxy grants outside the guest and preserves the network contract',async()=>{
-  const updateNetworkPolicy=vi.fn().mockResolvedValue(undefined);
-  vi.spyOn(Sandbox,'get').mockResolvedValue({persistent:false,status:'running',updateNetworkPolicy} as unknown as Sandbox);
-  const id='11111111-1111-4111-8111-111111111111',token='a'.repeat(64);
-  await connector().configureCredentialAccess('owned',{mode:'unrestricted',allowed_hosts:[]},[{base_url:`https://credentials.example.com/access/${id}`,token}]);
-  expect(updateNetworkPolicy).toHaveBeenCalledWith({allow:{'credentials.example.com':[{match:{path:{startsWith:`/access/${id}/`}},transform:[{headers:{authorization:`Bearer ${token}`,'x-api-key':token}}]}],'*':[]}},expect.anything());
-  await expect(connector().configureCredentialAccess('owned',{mode:'unrestricted',allowed_hosts:[]},[{base_url:'https://evil.example.com/anything',token}])).rejects.toThrow('invalid_native_access_binding');
-  expect(updateNetworkPolicy).toHaveBeenCalledTimes(1);
+it.each(['openai-compatible','openai-responses','anthropic-compatible'])('injects upstream credentials only at the provider egress for %s',async provider=>{
+ const updateNetworkPolicy=vi.fn().mockResolvedValue(undefined);
+ vi.spyOn(Sandbox,'get').mockResolvedValue({status:'running',updateNetworkPolicy} as unknown as Sandbox);
+ await connector().configureCredentialAccess('owned',{mode:'unrestricted',allowed_hosts:[]},[{base_url:'https://model.example.com/v1',credential:'test-key',provider}]);
+ const path=provider==='openai-compatible'?'/v1/chat/completions':provider==='openai-responses'?'/v1/responses':'/v1/messages';
+ const headers=provider==='anthropic-compatible'?{'x-api-key':'test-key'}:{authorization:'Bearer test-key'};
+ expect(updateNetworkPolicy).toHaveBeenCalledWith({allow:{'model.example.com':[{match:{path:{exact:path},method:['POST']},transform:[{headers}]}],'*':[]}},expect.anything());
+ await expect(connector().configureCredentialAccess('owned',{mode:'unrestricted',allowed_hosts:[]},[{base_url:'http://model.example.com',credential:'test-key',provider}])).rejects.toThrow('invalid_native_access_binding');
 });

@@ -2,6 +2,8 @@
 
 本页使用 Vercel 的持久 Sandbox 执行 Hexagon Harness，不涉及将应用发布成 Vercel 网站。Session 管理任务和工作区；平台私有预览不等于公开部署。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../../changelog.md#文档快照2026-年-11-月-20-日)。
+
 ## 凭据与项目绑定
 
 准备有目标 team/project 访问和 Sandbox 操作权限的 Vercel Token。连接 config 必须同时提供真实 project_id 与 team_id，不能使用项目显示名或浏览器当前团队代替。
@@ -56,7 +58,7 @@ await client.updateConnection(connection.id, { enabled: true });
 
 ## 网络和原生凭据注入
 
-当前能力包括 native_credential_auth：连接器为控制平面的受限访问地址配置网络层凭据注入，按路径添加委托 Token；原始模型和 Tool 账户密钥仍在控制平面。访问代理继续检查请求方法、路径、Run 状态、版本与撤销，不因 Provider 注入就绕过平台授权。
+native_credential_auth 使用原厂网络层，将模型凭据注入真实模型上游的精确 host、方法和路径。没有控制面请求代理。这只覆盖模型凭据，不覆盖 Tool 凭据，也不承诺控制面离线时即时撤销或逐请求鉴权。
 
 这项内部机制不等于向应用开放 network_allowlist。当前连接器不声明普通 Sandbox allowlist 或 OCI，创建要求 unrestricted。需要出站域名限制的应用应选择支持该能力的 Provider，而不是给 Vercel 配置增加未支持字段。
 
@@ -83,6 +85,32 @@ await client.updateConnection(connection.id, { enabled: true });
 | 恢复后预览失败 | 文件保留与服务运行分开检查 |
 | vercel_deletion_unconfirmed | 保留原名字，重新核查删除与快照清理 |
 
-本页核对连接器配置、私有访问与生命周期，未重新运行实云任务。历史组合见[执行矩阵](../../../../../testing/execution-matrix.md)，当前恢复分支按[Harness serverless 记录](../../../../../testing/evidence/2026-11-19-harness-serverless-matrix.json)的精确范围解读。
+## 已验证的范围
+
+使用以下记录区分任务执行与恢复。每条记录只适用于对应程序、组合和日期。
+
+| 记录 | 实际结果 | 范围限制 |
+| --- | --- | --- |
+| [首个 Session，2026-11-20](../../../../../testing/evidence/2026-11-20-first-session-docs-cloud.json) | Python 与 TypeScript 独立执行，内置 Pi 1.5.2 与已配置的 Messages / DeepSeek-V4-Flash 端点完成 Run；产物文本与哈希匹配；Session 已关闭，删除操作已完成 | 每个 SDK 一轮；没有空闲唤醒或预览断言 |
+| [项目任务，2026-11-20](../../../../../testing/evidence/2026-11-20-project-docs-cloud.json) | 每个 SDK 在同一 Session 完成两轮、实际固定测试、私有预览中的筛选与 Reset 浏览器检查；关闭后旧预览被拒绝，产物字节仍可读取 | 不证明进程存活、授权自然过期、外部 Tools 或审批 |
+| [空闲唤醒记录，2026-11-19](../../../../../testing/evidence/2026-11-19-harness-serverless-matrix.json) | Vercel/OpenCode/MiniMax-M3 记录包括空闲、唤醒、文件、原生 Session、对话和关闭：Python 使用 Chat Completions，TypeScript 使用 Messages | 属于历史 OpenCode 证据，不能当作 Pi/DeepSeek 的恢复结果或全部 SDK/协议交叉组合 |
+
+当前连接器源码另行支持 stop/resume、查看状态不唤醒、Runtime 命令传输和确认删除的机制说明。文件系统连续性与进程运行是不同主张：恢复记录不承诺任意进程在暂停后存活。教程使用已有的已验证连接，不证明从全新账户配置凭据的过程。按[安装指南](../../start/install.md)准备环境、配置本页连接，再在自己的环境执行关联教程；确认删除前保留 journal。
+
+浏览器访问 Hexagon 预览路由；根据连接器和传输实现，Provider 凭据留在控制平面。浏览器行为检查本身不是对所有凭据边界的审计。历史组合仍见[执行矩阵](../../../../../testing/execution-matrix.md)，这些限定范围内的成功都不证明账户级全局清理。
 
 依据：[Vercel 连接器](../../../../../integrations/sandboxes/vercel.ts)、[私有传输](../../../../../integrations/sandboxes/vercel-transport.ts)。下一步：[Sandbox 总览](../sandboxes.md)、[凭据边界](../../concepts/security-boundaries.md)。
+
+## 分开判断账户、资源与任务就绪
+
+| 检查 | 能证明什么 | 不能证明什么 |
+| --- | --- | --- |
+| schema 接受 project/team ID | 标识形态和支持的 CPU 字段 | Token 对这些真实资源有权限 |
+| 连接验证能列举 Sandbox | 作用域内账户请求成功 | 分配配额、任务执行或清理 |
+| Run 完成并导出已核对文件 | 该任务执行及导出结果 | 空闲恢复或后台 Web 服务仍健康 |
+| stopped 资源仍可查询 | 资源保留，可以不唤醒地观察 | 已删除、无存储费用或任意进程保留 |
+| 产品关闭且 Provider 确认不存在 | 所追踪资源已处置 | 全账户无孤立资源或公开网站已部署 |
+
+新的 team/project 绑定是连接变更，不会迁移已有 Sandbox。保留原资源身份及对账所需权限，使用教程 journal 恢复观察；重建连接或 Session 不是响应丢失时的默认处理。
+
+依据：[执行架构](../../../../architecture.md)。下一步：[私有预览](../../build/private-preview.md)、[空闲唤醒](../../build/idle-and-wake.md)、[部署网络](../../operate/networking.md)。

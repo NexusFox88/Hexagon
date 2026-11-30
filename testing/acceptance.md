@@ -1,14 +1,24 @@
+# Current credential acceptance boundary
+
+**Core execution boundary:** ordinary model and Tool execution stays inside Sandbox; control-plane unavailability must not block noninteractive execution. [Execution contract](../docs/sandbox-execution.md) defines migration, credential consent, explicit enterprise exceptions and task-boundary lifecycle limits. Earlier universal ToolBroker descriptions are superseded.
+
+The 2026-11-21 direct-delivery contract in [secret management](../docs/secret-management.md) supersedes historical proxy-based credential evidence below. New acceptance must run without credential listeners or public tunnels, cover both SDKs, explicit guest consent, native rejection on unsupported adapters, legacy Session rejection, and real upstream execution. Old matrix passes do not establish this replacement contract.
+
 # Acceptance ledger
+
+Clean distribution onboarding and readiness semantics: [2026-11-30 release-readiness journey](evidence/2026-11-30-release-readiness-journey.md). This separates control-plane credential verification, configuration-only preflight, installed SDK tests, and exact real-cloud execution evidence.
+
+Current autonomous execution acceptance: [matrix and method](autonomous-execution-matrix.md), [actual results](expanded-autonomous-results.json), and [repair evidence](evidence/2026-11-29-expanded-autonomous-matrix.md). Only a passed row in this matrix certifies the disconnected model/Tool plus pause/wake journey for that exact Sandbox/Harness/SDK combination.
 
 Latest Session credential UX: [env, Secret references and per-Session revocation](evidence/2026-11-19-session-credentials-ui.md), including limited Vercel cloud success and an unresolved initial creation outcome.
 
-Current expanded MiniMax acceptance: [Sandbox × Harness × protocol matrix](evidence/2026-11-18-minimax-matrix.md). This record separates exact dual-SDK passes, failures, unverified images and unresolved resource operations. Historical checked items below do not certify untested expanded combinations.
+Historical expanded MiniMax acceptance: [Sandbox × Harness × protocol matrix](evidence/2026-11-18-minimax-matrix.md). This record separates exact dual-SDK passes, failures, unverified images and unresolved resource operations. Historical checked items below do not certify untested expanded combinations.
 
 Latest observability: [Session initialization across Console and both SDKs](evidence/2026-11-18-session-initialization.md).
 
 Latest integration expansion: [remote MCP, Feishu/Lark and Responses](evidence/2026-11-18-mcp-lark-responses.md), with separate real cloud MCP and deterministic Lark/Responses evidence.
 
-Latest local dependency readiness: [automatic credential ingress and dual-SDK recovery](evidence/2026-11-18-automatic-credential-ingress.md).
+Retired architecture evidence: [automatic credential ingress and dual-SDK recovery](evidence/2026-11-18-automatic-credential-ingress.md). This ingress dependency has been removed; it is not a current setup requirement.
 
 Latest entry experience: [2026-11-17 minimal Session Console and direct dual-SDK cloud journey](evidence/2026-11-17-minimal-session-console.md).
 
@@ -25,6 +35,8 @@ Checked items have direct evidence linked below. Unchecked items remain incomple
 The entry experience is: connect and verify at least one Sandbox and model → create Sessions and converse via API with harness/model/Sandbox/env parameters → optionally authorize third-party Tools → create more Sessions with selected Tool bindings → observe each Session's execution and tool activity in Console. Reusable Agent registration is optional. This replaces the previous mandatory saved-Agent entry flow; the full Web, authorization, approval and recovery acceptance below remains in scope.
 
 ## Main journey
+
+The checked items below record historical baseline acceptance. They do not certify the replacement autonomous execution contract or every currently registered combination. Current certification is limited to exact passed rows in [the expanded matrix](expanded-autonomous-results.json); failure and unverified rows remain open.
 - [x] Clean application startup, Console, authenticated API, health of DB/worker/secrets; restart persistence (local prerequisites installed).
 - [x] GUI cloud connection creation, scoped verification, enablement, masked credentials (E2B).
 - [x] GUI authenticated requirements Tool onboarding and actual ACCEPTANCE-001 read.
@@ -49,7 +61,7 @@ The entry experience is: connect and verify at least one Sandbox and model → c
 - [x] Alternate actual harness through the same client API (Pi and OpenCode on E2B).
 - [x] Alternate cloud provider through the same client API.
 - [x] Registered custom harness package executes in cloud sandbox (tenant-owned Python package on E2B).
-- [x] Current executable provider/Harness/MiniMax protocol matrix: 84 combinations / 168 independent Python and TypeScript journeys / 336 completed Runs. Anthropic, Chat Completions and Responses are separately tested. Recipe-only images remain unverified, unsupported intersections remain unsupported, and Daytona remains excluded. See [exact scope and unresolved early creation outcomes](evidence/2026-11-18-minimax-matrix.md).
+- [x] Historical 2026-11-18 provider/Harness/MiniMax protocol matrix: 84 combinations / 168 independent Python and TypeScript journeys / 336 completed Runs. Anthropic, Chat Completions and Responses are separately tested. Recipe-only images remain unverified, unsupported intersections remain unsupported, and Daytona remains excluded. See [exact scope and unresolved early creation outcomes](evidence/2026-11-18-minimax-matrix.md).
 
 ## Branches
 - [x] Connection configuration update, credential replacement and revalidation.

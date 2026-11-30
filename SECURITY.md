@@ -1,14 +1,18 @@
 # Security boundaries and reporting
 
-Status: developer preview preparation. No stable security support policy or private vulnerability contact has been approved yet. **Public release is blocked until a working private reporting channel is recorded in `release-policy.json`.** Do not publish exploit details or credentials in public issues. Do not invent an email address; use an already established private maintainer channel if one exists.
+No stable security support SLA or private vulnerability contact has been approved yet. **Distribution and package publication require a working private reporting channel recorded in `release-policy.json`.** Do not publish exploit details or credentials in public issues. Do not invent an email address; use an already established private maintainer channel if one exists.
 
 ## Trust model
 
-The control plane is trusted with encrypted provider/model/Tool credentials and cloud resource authority. Database ciphertext and the matching master key must be protected separately and backed up together. Local discovery and browser bootstrap are local-workspace conveniences, not anonymous hosted access. Hosted mode requires explicit credentials and stable HTTPS ingress. Do not expose local management listeners to the internet.
+The control plane is trusted with encrypted provider/model/Tool credentials and cloud resource authority. Database ciphertext and the matching master key must be protected separately and backed up together. Local discovery and browser bootstrap are local-workspace conveniences, not anonymous hosted access. Hosted mode requires explicit credentials and appropriately protected management access. Do not expose local management listeners to the internet.
 
-Cloud Sandbox isolation is provided by the selected provider. Guest code and Harness plugins are untrusted relative to the control plane. Original upstream credentials stay in the control plane; scoped access grants in the guest can still authorize permitted operations. Protect their audience, lifetime and bindings. Persona/identity text never grants access to another account.
+Cloud Sandbox isolation is provided by the selected provider. Guest code and Harness plugins are untrusted relative to the control plane. Sandbox provider management credentials remain outside the guest. Model keys use explicitly selected provider-native injection where implemented, or explicit guest delivery. Authenticated Sandbox-local Tools currently require guest delivery; there is no universal Tool-native credential isolation backend.
 
-Credential-only ingress carries request content and scoped grants. A temporary tunnel introduces an external transport dependency; do not expose API/Console ports through it. Provider network policies and native pause semantics vary. A paused Session is not proof of zero billing. Control-plane-enforced resource expiry cannot run while every control-plane process is offline.
+Guest-held credentials can be read or copied by task code. Operation selection in the managed Tool adapter does not constrain arbitrary code possessing the same upstream key. Use upstream scopes and revoke/rotate upstream when necessary. Disabling or revoking a Hexagon binding blocks later delivery, not already held authority. Provider-native policies may remain until replaced or the resource is destroyed. Persona/identity text never grants account access.
+
+No credential-only ingress or reverse tunnel is required. Ordinary model and Tool execution stays inside the Sandbox; control-plane Tools are an explicit online-dependent exception for private endpoints and per-call approval. Runtime observations originate in the guest and are not a tamper-proof audit.
+
+Provider network policies and native pause semantics vary. A paused Session is not proof of zero billing. Pause/wake is a task-boundary contract, not universal in-flight checkpointing. Control-plane-enforced expiry and reconciliation cannot run while every control-plane process is offline; provider lifetimes remain authoritative.
 
 ## Failure and diagnostics
 

@@ -12,7 +12,7 @@
     <a href="#quickstart" data-view="quickstart"><span data-icon="terminal"></span><span data-i18n="ui.api_playground"></span></a>
     <a href="#sessions" data-view="sessions"><span data-icon="activity"></span><span data-i18n="ui.sessions"></span></a>
     <a href="#runtime" data-view="runtime"><span data-icon="box"></span><span data-i18n="ui.simple_runtime"></span></a>
-    <div class="infrastructure-children"><a href="#sandboxes" data-view="sandboxes"><span data-i18n="ui.dense_sandbox"></span></a><a href="#models" data-view="models"><span data-i18n="ui.dense_llm"></span></a><a href="#harnesses" data-view="harnesses"><span data-i18n="ui.harnesses"></span></a><a href="#secrets" data-view="secrets"><span data-i18n="ui.credentials_secrets"></span></a><a href="#http" data-view="http"><span data-i18n="ui.protected_apis"></span></a></div>
+    <div class="infrastructure-children"><a href="#sandboxes" data-view="sandboxes"><span data-i18n="ui.dense_sandbox"></span></a><a href="#models" data-view="models"><span data-i18n="ui.dense_llm"></span></a><a href="#harnesses" data-view="harnesses"><span data-i18n="ui.harnesses"></span></a><a href="#secrets" data-view="secrets"><span data-i18n="ui.credentials_secrets"></span></a></div>
     <a href="#tools" data-view="tools"><span data-icon="tool"></span><span data-i18n="ui.simple_tool_connections"></span></a>
   </nav>
   <div class="rail-settings">
@@ -35,7 +35,7 @@
     <div class="section-tabs" data-i18n-aria-label="ui.current_page" aria-label=""><span class="selected" id="section-label"><span data-i18n="ui.provider_connections"></span></span><span class="scope-label" id="scope-label"><span data-i18n="ui.platform_infrastructure"></span></span></div>
     <div class="workspace-toolbar"><div class="search-field"><span data-icon="search"></span><input id="search" type="text" data-i18n-aria-label="ui.search_this_list" aria-label="" autocomplete="off" data-i18n-placeholder="ui.search_names_or_providers" placeholder=""><kbd>/</kbd></div><hx-select id="status-filter" data-i18n-aria-label="ui.filter_by_status" aria-label=""></hx-select></div>
     <div id="content"></div>
-    <footer class="page-footer"><span>Hexagon <span class="footer-dot">·</span><span data-i18n="ui.control_plane"></span></span><span id="ingress-status" role="status"></span></footer>
+    <footer class="page-footer"><span>Hexagon <span class="footer-dot">·</span><span data-i18n="ui.control_plane"></span></span></footer>
   </section>
   </div>
 </main>
@@ -46,7 +46,7 @@
   <div id="provider-search-group"><label for="provider-search" data-i18n="ui.search_providers"></label><input id="provider-search" type="text" autocomplete="off" aria-controls="provider" aria-describedby="provider-search-help"><p id="provider-search-help" class="hint" data-i18n="ui.provider_search_help"></p><p id="provider-no-matches" class="hint" role="status" data-i18n="ui.no_provider_matches" hidden></p></div>
   <label for="provider"><span data-i18n="ui.provider"></span></label><hx-select id="provider" data-i18n-aria-label="ui.provider" aria-label=""></hx-select>
   <label for="name"><span data-i18n="ui.connection_name"></span><span class="required-mark">*</span></label><input id="name" required maxlength="200" autocomplete="off"  placeholder="">
-  <div id="connection-auth-method"></div><div id="sandbox-credentials"></div><div id="sandbox-required"></div><div id="sandbox-setup"></div><details id="sandbox-advanced" open><summary data-i18n="ui.sandbox_advanced"></summary><div id="provider-fields"></div></details>
+  <div id="tool-execution-settings" hidden></div><div id="connection-auth-method"></div><div id="sandbox-credentials"></div><div id="sandbox-required"></div><div id="sandbox-setup"></div><details id="sandbox-advanced" open><summary data-i18n="ui.sandbox_advanced"></summary><div id="provider-fields"></div></details>
   <div class="form-section" id="connection-auth-heading"><h3><span data-i18n="ui.authentication"></span></h3><p class="hint"><span data-i18n="ui.credentials_are_encrypted_and_stored_in_the_control_plane"></span></p></div>
   <details id="sandbox-secret-choice" open><summary data-i18n="ui.sandbox_use_saved"></summary><label for="secret-reference"><span data-i18n="ui.credential_source"></span></label><hx-select id="secret-reference" data-i18n-aria-label="ui.credential_source" aria-label=""></hx-select></details>
   <label for="credential"><span data-i18n="ui.access_credentials"></span></label><input id="credential" type="password" autocomplete="new-password" data-i18n-placeholder="ui.enter_credentials_or_leave_blank_to_configure_later" placeholder=""><p id="credential-hint" class="hint"></p></div>

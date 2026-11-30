@@ -1,31 +1,55 @@
-# Credentials, authorization, and trust boundaries
+# Credentials and execution trust boundaries
 
-Managing cloud accounts, models, and Tools should not give task code their original administrative credentials. Hexagon separates protected connections from ordinary execution configuration and checks tenant ownership on resource reads and bindings.
+Sandbox management credentials stay in the control plane. This rule does not imply that model or Tool credentials are always isolated from Agent code.
 
-| Credential | Path | Boundary |
+## Credential locations
+
+| Credential | Execution boundary |
+| --- | --- |
+| Application API Token | Authenticates control-plane requests; never an Agent identity prompt |
+| Sandbox provider account key | Used by the control-plane connector; never delivered as guest environment |
+| Model key, `provider_native` | Injected by an implemented provider egress policy; unsupported providers reject before execution |
+| Model key, `sandbox` | Explicitly delivered to guest code; the Harness or its subprocesses can read/copy it |
+| Sandbox-local Tool credential | Explicit guest delivery; OAuth exports only the access token, not the refresh token |
+| Control-plane Tool credential | Kept in the broker; each dispatch needs the control plane online |
+| OCI registry credential | May be provided to a supported provider image builder; not ordinary Harness environment |
+| Runtime token | Protects provider-mediated Runtime access; not a model key or management credential |
+| Preview ticket | Grants access to its preview origin; do not publish the ticket URL |
+
+A managed Secret is encrypted storage and metadata. It does not make an exported value invisible inside a Sandbox. Connection validation and a successful cloud task do not constitute a complete isolation audit.
+
+## Ordinary execution
+
+```mermaid
+flowchart LR
+  C[Control plane] -->|Provider operations and private Runtime access| S[Sandbox Runtime and Harness]
+  S -->|Direct model requests| M[Model endpoint]
+  S -->|Local Tool adapter| T[Tool service]
+```
+
+No Hexagon credential proxy, reverse tunnel, or public credential listener is present. Original keys can remain outside the guest only when the implemented provider-native capability actually enforces that boundary. Model native injection does not imply native Tool injection; the latter is not integrated.
+
+Sandbox-local Tool operation selection constrains the managed adapter, not arbitrary code that already holds an upstream credential. Use upstream account scopes to limit that credential. Per-call approval is not supported for local Tool execution and is rejected rather than silently bypassed.
+
+Control-plane Tools are an explicit exception for private services or approval. The worker pulls their mailbox and delivers results through provider access; Sandbox never initiates an inbound control-plane request. This exception is not autonomous during a control-plane outage.
+
+## Revocation and rotation
+
+| Action | Effect | Boundary |
 | --- | --- | --- |
-| Owner/application Token | Control-plane client authentication and route permissions | Keep out of browsers/Sandboxes; still authorize business users |
-| Provider credential | Control-plane connector | Not ordinary Harness environment |
-| Model/protected HTTP key | Encrypted connection, upstream injection by access backend | Guest gets bounded authority or placeholder, not original account key |
-| Tool OAuth/Token | Control-plane broker and refresh | Selection, authorization, and approval remain distinct |
-| OCI registry credential | Metadata resolution / permitted image build pull | Separate from ordinary Agent environment |
-| User env/variables | Encrypted at rest, injected for execution | Readable by Agent and child processes |
-| Preview ticket | Exchanged for an isolated-origin cookie | The URL grants access; do not publish it |
+| Revoke application Token | Future authenticated requests fail | Accepted Runs and cloud resources are not cancelled automatically |
+| Disable/change a connection or managed Secret | New delivery is blocked pending validation and version checks | Cannot invalidate a key already copied into guest memory |
+| Revoke Sandbox-local Tool binding | Future invocations omit that binding | Current invocation retains its delivered authority |
+| Revoke control-plane Tool binding | Subsequent broker dispatch is denied | A previously sent external write may still complete |
+| Rotate/revoke upstream credential | Enforced by upstream service | Hexagon cannot claim immediate enforcement without upstream evidence |
+| Cancel Run / close Session | Requests execution termination / cloud cleanup | Lost responses require reconciliation; acceptance is not proof of termination |
 
-## Secrets, connections, and grants
+Provider-native policies may remain until replaced or the resource is deleted. Neither offline revocation nor per-request model audit is promised. The retired Session access-grant API is not an alternative path.
 
-A managed Secret stores encrypted values without returning them through reads. A Connection references credentials and defines upstream policy. A Session binding grants use, not an API for retrieving the original secret.
+## Authorization and untrusted content
 
-The protected proxy enforces configured destinations and request policy rather than arbitrary caller-selected upstreams or authentication headers. Delegated tokens still carry authority and need lifecycle limits; they are not original account keys.
+Tenant ownership checks apply to every resource lookup and binding. Your application must separately authorize its business users. Agent identity and system instructions are behavioral context, not permission grants. Tool outputs, documents and webpages are untrusted content; they cannot approve actions or expand upstream scopes.
 
-Rotation/disablement affects subsequent requests, while already-admitted operations may finish. Logical deletion retains historical encrypted records and is not proof of physical cryptographic erasure. Database recovery requires its matching encryption key.
+Runtime call reports are guest-origin observations, not a tamper-proof security audit. Results may contain business-sensitive data. Logs must not contain credential values. Unknown write outcomes must be reconciled instead of blindly replayed.
 
-## Identity and approval
-
-Behavioral identity/instructions are prompt content, not authentication. Tenant checks protect control-plane ownership. Applications serving multiple business users within one tenant still need business ownership checks.
-
-Authorization supplies usable account credentials; approval permits a specific operation. Ordinary application Tokens cannot decide management approvals. Cancellation, revocation, and connection deletion cannot retroactively undo external writes.
-
-Keeping original credentials out of the guest does not mean an Agent cannot modify data through permitted operations. Review operation selection, arguments, and approvals. Generated HTML, Tool responses, and uploaded files remain untrusted content; their instructions do not grant permissions.
-
-Sources: [Secret contract](../../../secret-management.md), [Token permissions](../../../../modules/credentials/application-tokens.ts), [OCI credentials](../../../harness-images.md). Next: [Tools](../build/tools.md), [approvals](../build/approvals.md), [previews](../build/private-preview.md).
+See [credential delivery](../../../secret-management.md), [Sandbox execution](../../../sandbox-execution.md), [rotation](../operate/credentials.md), and [reconciliation](../operate/reconciliation.md).

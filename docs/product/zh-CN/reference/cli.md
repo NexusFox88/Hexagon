@@ -2,6 +2,8 @@
 
 Hexagon 当前提供 npm 脚本和本地管理启动器，没有独立的 `hexagon deploy` 命令。源码命令在仓库根目录完成 `npm ci` 后执行。权威实现是 [package.json](../../../../package.json)与 [tooling/local.ts](../../../../tooling/local.ts)。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
+
 ## 调用方式与环境
 
 ```sh
@@ -70,7 +72,7 @@ npm run local -- diagnostics /absolute/path/new-diagnostics.json
 npm run local -- backup /absolute/path/new-private-backup
 ```
 
-先关闭全部 Session 并停止服务，显式选择对应的源数据库和数据目录。目标必须是新目录，父目录需存在。备份检查本地身份与加密材料匹配，用 `pg_dump` 导出所选 schema，并包含 `master.key`、`owner.json`、可选部署配置、数据库 dump 和完整性 manifest。结果报告目录、schema、文件与 `state: verified`。备份含秘密，必须保持私有。失败可能留下不完整目标，不能把它作为已验证备份复用。
+先关闭全部 Session、确认清理完成，再停止服务，显式选择对应的源数据库和数据目录。目标必须是新目录，父目录需存在。备份检查本地身份与加密材料匹配，用 `pg_dump` 导出所选 schema，并包含 `master.key`、`owner.json`、可选部署配置、数据库 dump 和完整性 manifest。结果报告目录、schema、文件与 `state: verified`。备份含秘密，必须保持私有。失败可能留下不完整目标，不能把它作为已验证备份复用。
 
 ```sh
 DATABASE_URL='postgres://hexagon@127.0.0.1:5432/hexagon_restore' \
@@ -81,6 +83,21 @@ npm run local -- restore /absolute/path/private-backup
 目标数据库必须已经存在，且不含用户表、视图或序列。数据目录应不存在或为空，启动器锁除外。恢复检查 manifest 和哈希，执行 `pg_restore`，验证身份，返回 `requires_start: true` 和恢复的 schema，不自动启动服务或重建云资源。恢复的 schema 非默认值时，需配置对应 search path。备份恢复要求 PostgreSQL 客户端工具与相应权限。
 
 恢复失败后不要盲目重试，可能已有数据库或 staging 变化。按[备份恢复指南](../operate/backup-restore.md)调查。`backup_close_sessions_first`、`backup_identity_mismatch`、`restore_database_not_empty`、`restore_integrity_failed` 指向不同问题，不能删除源身份来绕过检查。
+
+## 失败、超时与部分完成
+
+| 观察结果 | 可能已经发生的事 | 下一步 |
+| --- | --- | --- |
+| `start` 达到健康等待期限 | 已应用迁移、启动独立子进程、写入 PID 和日志 | 再次 start 前检查认证状态、原进程身份和私有日志；等待超时不会杀死子进程 |
+| `stop` 报告优雅停止仍在等待 | 已发送 SIGTERM，worker 与监听可能仍在退出 | 复查同一进程和健康状态；不能认定已停止，也不要用另一实例替代 |
+| `configure` 拒绝 schema | 原部署文件保持不变 | 修正完整 JSON 后重跑；没有发生服务重启 |
+| `diagnostics` 报告目标已存在 | 原报告保持不变 | 选择新路径，不要假定生成了新报告 |
+| `backup_postgres_timeout` | 可能留下部分 dump、备份目录或恢复 staging 目录 | 确定当时执行的是备份还是恢复，检查目标，保留原始来源备份 |
+| PostgreSQL 操作之后恢复失败 | 数据库可能已经恢复，但身份校验或私有文件移动失败 | 联合检查数据库和 staging；不能直接对已经非空的目标重跑 |
+
+PostgreSQL 子进程辅助函数的期限为 120 秒，之后发送 SIGTERM，再过五秒可能发送 SIGKILL。这只针对其 `pg_dump`／`pg_restore` 子进程，**不是**本地启动器的控制平面 stop 命令；后者不会强杀。恢复子进程使用单个 PostgreSQL 事务，但后续身份检查和私有文件移动是另外的步骤，整个恢复过程不是一个原子操作。
+
+备份结果 `state: verified` 表示备份过程完成了来源身份检查并写出 dump 与哈希，不代表已经演练恢复该备份。同样，恢复返回 `requires_start: true` 表示还需要验证服务启动与就绪。完整操作见[备份恢复手册](../operate/backup-restore.md)。
 
 ## 源码开发与验证脚本
 
@@ -104,6 +121,8 @@ build:local 产出的发行目录使用不同的生成 package manifest，只提
 
 ## 本页验证范围
 
-本轮实际执行 `npm run`，退出码为 0，只枚举脚本，没有执行它们。上述操作语义核对了启动器、配置、备份、诊断与构建源码。本次文档检查没有启动或停止服务、迁移数据库、恢复备份或执行实云验收。历史操作证据保持自己的日期与范围。
+命令清单通过 `npm run`（退出 0）核对，该命令只列举脚本。随后在临时数据目录中执行了[隔离启动器检查](../../../../testing/evidence/2026-11-20-cli-reference-review.json)：stopped 状态、有效配置、服务不可达时导出诊断、拒绝覆盖诊断、未知命令、缺少配置输入、无效配置，共七项。确认了退出码、原文件保留、私有文件权限和锁释放，临时文件已清理。
+
+这些检查不使用数据库，也没有启动或停止服务。迁移、备份恢复、运行实例就绪和云验收未在本检查中执行；上述操作语义依据启动器、配置、备份、诊断与构建实现核对，历史运维证据仍保留自己的范围和日期。
 
 下一步：[安装](../start/install.md)、[本地工作区](../operate/local-workspace.md)、[测试指南](../contribute/testing.md)。

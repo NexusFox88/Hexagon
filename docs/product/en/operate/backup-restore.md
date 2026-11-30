@@ -2,6 +2,21 @@
 
 This page covers existing local offline commands. A bundle contains one database schema and matching private identity/key material, not a complete live Sandbox snapshot or hosted infrastructure backup.
 
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
+
+## Know what the bundle can recover
+
+| Component | Included or reconstructed | Boundary |
+| --- | --- | --- |
+| Selected PostgreSQL schema | Custom-format database dump | Not every schema/database on the server |
+| Exported artifacts | Stored `artifacts.content` bytes in that schema | Files never exported from a Sandbox are not included |
+| Encrypted credentials | Database envelopes plus matching `master.key` | Neither component alone restores usable credentials |
+| Local owner/settings | `owner.json` and optional `deployment.json` | Hosted external identity, environment and TLS require separate backup |
+| Discovery/PID files | Regenerated at startup | Old process identity must not be reused |
+| Cloud compute, snapshots, templates and external Tool records | Not copied into the bundle | Keep provider identifiers and reconcile independently |
+
+A closed-Session guard is not a provider-wide orphan audit. Confirm the resources associated with the backed-up workload and retain unresolved records separately. Offline consistency also requires that no other process writes the selected database/settings while the backup is taken; stopping one launcher is not proof that every external writer is stopped.
+
 ## Prepare an offline backup
 
 Install pg_dump/pg_restore and select the correct DATABASE_URL/HEXAGON_DATA_DIR. Settle Runs, close every cloud Session with confirmed cleanup, and stop the local service. The implementation rejects running services, unclosed Sessions, and mismatched identity/decryption.
@@ -27,6 +42,18 @@ Restore validates the manifest, file types, and hashes, rejects a nonempty datab
 
 Discovery and PID files are regenerated. If failure occurs after database restoration, the target may no longer be empty. Preserve diagnostics and inspect staging/database state instead of blindly repeating or removing data.
 
+## Recover from an interrupted restore
+
+| Failure point | Possible target state | Safe next step |
+| --- | --- | --- |
+| Manifest, file type or checksum rejected | Database restore has not started | Inspect the trusted source bundle; do not edit hashes to conceal corruption |
+| Target nonempty check rejected | Existing target data was preserved | Select a genuinely empty dedicated target |
+| `pg_restore` fails | Its single transaction should roll back; staging files can remain | Inspect the actual database and private staging record before retrying |
+| Identity/decryption or private-file installation fails after `pg_restore` | Database can already be populated; private files may be staged or partly installed | Keep the target offline, preserve diagnostics, and recover into another fresh target after identifying the cause |
+| Restore returns verified | Database and identity checks passed, service is not yet running | Configure returned schema/search_path, then start and perform task-level acceptance |
+
+The entire command is not one atomic transaction across PostgreSQL and the filesystem. A second attempt against a populated target is correctly refused. Do not delete that target as a generic retry step or start both old and restored deployments against the same remote resources.
+
 ## Trust and consistency
 
 Restore only trusted bundles. Hashes establish integrity against a manifest, not author trust. The database and key must match.
@@ -39,4 +66,6 @@ Hosted external key storage, identity, TLS, and deployment configuration need th
 
 In an isolated target, read history, initialization, events, and artifacts; verify decryption; run a fresh task and confirm cleanup; ensure old state did not unexpectedly recreate resources. Record commands, schema, scope, and failures without publishing backup files or secrets.
 
-Implementation: [offline backup/restore](../../../../modules/deployment/backup.ts). Next: [upgrades](upgrades.md), [reconciliation](reconciliation.md).
+Implementation: [offline backup/restore](../../../../modules/deployment/backup.ts). Next: [reconciliation](reconciliation.md), [upgrades](upgrades.md), [persistence](../concepts/persistence.md).
+
+The [November 18 isolated restore drill](../../../../testing/evidence/2026-11-18-local-beta-delivery.md) compared all 27 then-existing tables by sorted-row hash, including Sessions, Runs, events, artifacts, connections and encrypted secrets, and subsequently ran both SDK cloud journeys from the restored deployment. These counts describe that checkpoint, not today’s schema inventory. It is local-mode evidence; no new restore was performed for this page.

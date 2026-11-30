@@ -1,35 +1,55 @@
-# 凭据、授权与信任边界
+# 凭据与执行信任边界
 
-控制平面需要管理云账户、模型和工具，但任务代码不应因此获得这些账户的原始管理凭据。Hexagon 将受保护连接与普通执行配置分开，并在每个资源查询和绑定处验证租户归属。
+Sandbox 供应商管理凭据始终留在控制平面。这不等于模型和 Tool 的凭据始终对 Agent 不可见。
 
-## 不同凭据走不同路径
+## 凭据位置
 
-| 类型 | 保存 / 使用方式 | 用户需要理解的边界 |
+| 凭据 | 执行边界 |
+| --- | --- |
+| 应用 API Token | 鉴权控制平面请求，与 Agent 身份提示词无关 |
+| Sandbox 账户密钥 | 由控制平面 connector 使用，不进入 guest 环境 |
+| 模型密钥：`provider_native` | 由已实现的原厂出站策略注入；不支持的供应商在执行前拒绝 |
+| 模型密钥：`sandbox` | 显式交付到 guest，Harness 及其子进程可读、可复制 |
+| Sandbox 内 Tool 凭据 | 显式 guest 交付；OAuth 只交付 access token，不交付 refresh token |
+| 控制平面 Tool 凭据 | 保留在 broker；每次派发依赖控制平面在线 |
+| OCI registry 凭据 | 可能交给受支持的供应商镜像构建器，不属于 Harness 普通环境变量 |
+| Runtime Token | 保护经供应商通道访问 Runtime 的请求，不是模型或管理凭据 |
+| 预览票据 | 授予预览访问权限，不应公开票据 URL |
+
+Managed Secret 是加密存储与元数据管理。它不会让已交付到 Sandbox 的值对任务代码不可见。连接验证和单次云任务通过，也不等于完整的隔离审计。
+
+## 普通执行
+
+```mermaid
+flowchart LR
+  C[控制平面] -->|供应商操作及私有 Runtime 访问| S[Sandbox Runtime 与 Harness]
+  S -->|直连模型| M[模型服务]
+  S -->|本地 Tool 适配器| T[Tool 服务]
+```
+
+没有 Hexagon 凭据代理、反向隧道或公共凭据监听器。只有原厂能力确实实现了隔离，才可以承诺原始密钥不进入 guest。模型原生注入不代表 Tool 原生注入；后者尚未接入。
+
+Sandbox 内 Tool 的操作选择约束托管适配器，不约束已经拿到凭据的任意任务代码。应使用上游账户权限限制凭据。当地执行不支持逐次人工审批，会在执行前拒绝，不会默默跳过审批。
+
+控制平面 Tool 是访问私有服务、人工审批等场景的显式例外。worker 主动拉取邮箱并通过供应商通道交回结果，Sandbox 不反向连接控制平面。这条路径不承诺控制平面离线后的自主执行。
+
+## 撤销与轮换
+
+| 操作 | 效果 | 限制 |
 | --- | --- | --- |
-| 控制平面 owner / application Token | 客户端鉴权，能力受路由权限约束 | 不发送给浏览器或 Sandbox；应用仍检查业务用户归属 |
-| Provider 管理凭据 | 控制平面 connector 使用 | 不作为普通 guest 环境交给 Harness |
-| 模型 / 受保护 HTTP 密钥 | 加密连接，由受限访问后端注入上游请求 | guest 获得限定授权或占位，不获得原始账户 key |
-| Tool OAuth / Token | 控制平面 broker 调用与刷新 | 操作选择、授权、审批分别生效 |
-| OCI registry 凭据 | 元数据解析 / 获准镜像构建拉取 | 镜像分发路径与 Agent 普通环境不同 |
-| 用户 env / variables | 加密存储后注入执行环境 | Agent 及其子进程可以读取，不能当作受保护 Secret |
-| 预览 ticket | 换取独立 origin 的访问 cookie | URL 本身具有访问能力，不公开记录 |
+| 撤销应用 Token | 后续鉴权失败 | 不自动取消已接受的 Run 或云资源 |
+| 禁用或改变连接、Managed Secret | 阻止后续交付，要求重新验证并检查版本 | 无法使 guest 已复制的密钥失效 |
+| 撤销 Sandbox Tool 绑定 | 后续 invocation 不再交付该绑定 | 当前 invocation 保留已交付权限 |
+| 撤销控制平面 Tool 绑定 | 后续 broker 派发被拒绝 | 已发送的外部写入仍可能完成 |
+| 在上游撤销或轮换凭据 | 由上游执行 | 没有上游证据不能声称立即生效 |
+| 取消 Run 或关闭 Session | 请求终止执行或清理云资源 | 响应丢失需要对账；接受请求不是终止证明 |
 
-## Secret、Connection 与绑定
+原厂策略可能保留到被替换或资源删除。不承诺离线即时撤销或逐请求模型审计。已退役的 Session access-grant API 不能作为替代路径。
 
-Managed Secret 是写入后不回显值的加密资源。Connection 引用凭据并定义上游位置和策略。Session 绑定授予使用某个连接的能力，不授予读取原始 Secret 值的接口。
+## 授权与不可信内容
 
-受保护代理检查固定目标和请求策略，不接受调用者任意选择上游或转发鉴权 header。委托 token 本身仍是权限，必须限制生命周期；它不等于原始账户密钥。
+资源查询和绑定均要求租户所有权检查。业务用户权限仍由应用后端负责。Agent 身份及系统指令是行为上下文，不是权限授予。Tool 返回、文档和网页是不可信内容，不能替用户批准操作或扩张上游权限。
 
-轮换或禁用会影响后续请求，已经被接受的上游操作仍可能完成。逻辑删除保留历史加密记录，不能作为物理密码学擦除证明。数据库备份需要对应加密密钥，不能分别随意替换。
+Runtime 调用记录来自 guest，不是不可篡改的安全审计。结果可能包含敏感业务数据；日志不能包含凭据值。外部写入结果不明时必须先对账，不能盲目重放。
 
-## 身份与审批
-
-行为定义的 identity / instructions 是提示内容，不是认证身份。租户检查确保资源属于当前控制平面身份；应用若在同一租户中服务多个业务用户，还需自己的归属校验。
-
-授权提供可用账户凭据，审批批准具体操作。普通 application Token 不能提交管理审批决定。取消、撤销授权和删除连接也无法追溯撤回已发生的外部写入。
-
-## 边界的实际含义
-
-“不提供原始凭据”不代表 Agent 不能通过获准操作改变数据。审查允许的操作范围、输入和审批策略同样重要。生成的 HTML、工具返回文本与上传文件均为不可信内容；权限决策不能由其中的指令决定。
-
-依据：[Secret 契约](../../../secret-management.md)、[Token 权限](../../../../modules/credentials/application-tokens.ts)、[OCI 路径](../../../harness-images.md)。下一步：[Tools](../build/tools.md)、[审批](../build/approvals.md)、[预览](../build/private-preview.md)。
+参阅[凭据交付](../../../secret-management.md)、[Sandbox 执行](../../../sandbox-execution.md)、[轮换](../operate/credentials.md)和[对账](../operate/reconciliation.md)。

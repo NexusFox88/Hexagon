@@ -33,6 +33,7 @@ export class Runs {
         if (prior.rows[0].request_hash !== hash) throw new ExecutionError('idempotency_conflict', 409);
         return prior.rows[0];
       }
+      if(owner.rows[0].definition?.credential_boundary==='external-v1')throw new ExecutionError('legacy_credentials_require_new_session',409);
       if (!['open','paused','pausing','resuming'].includes(owner.rows[0].state)) throw new ExecutionError('session_closed',409);
       if ((await db.query("SELECT 1 FROM resource_operations WHERE tenant_id=$1 AND session_id=$2 AND kind='create' AND detail->>'expiry'='control_plane' AND (detail->>'expires_at')::timestamptz<=now() AND $3='open'", [tenant, session,owner.rows[0].state])).rowCount) throw new ExecutionError('sandbox_expired', 409);
       const files=owner.rows[0].definition?.context?.files??[];
@@ -113,6 +114,13 @@ export class Runs {
         if (!Number.isSafeInteger(item.cursor) || item.cursor < 0) throw new ExecutionError('invalid_runtime_cursor', 400);
         if (BigInt(item.cursor) <= cursor) continue;
         await db.query('INSERT INTO events(tenant_id,run_id,type,data,source_key) VALUES($1,$2,$3,$4,$5) ON CONFLICT(tenant_id,run_id,source_key) DO NOTHING', [lease.tenant_id, lease.id, item.type, JSON.stringify(item.data), `runtime:${item.cursor}`]);
+        if(item.type==='tool.sandbox.completed'){
+          const d=z.object({call_id:z.string().uuid(),binding:z.string(),operation:z.string(),result:z.unknown()}).parse(item.data);
+          const bound=(await db.query('SELECT definition FROM sessions WHERE tenant_id=$1 AND id=$2',[lease.tenant_id,run.session_id])).rows[0]?.definition;
+          const connection=bound?.connections.find((c:any)=>c.id===bound.tool_bindings[d.binding]);
+          if(connection?.execution?.location==='sandbox')await db.query(`INSERT INTO tool_calls(tenant_id,run_id,id,binding,operation,arguments,request_hash,state,result,execution_policy)
+            VALUES($1,$2,$3,$4,$5,'{}',$6,'completed',$7,$8) ON CONFLICT DO NOTHING`,[lease.tenant_id,lease.id,d.call_id,d.binding,d.operation,createHash('sha256').update(JSON.stringify([d.binding,d.operation])).digest('hex'),d.result,{connection_id:connection.id,connection_version:connection.version,location:'sandbox',source:'runtime_report'}]);
+        }
         const activity=item.type==='harness.stdout'?harnessActivity(item.data):undefined;
         if(activity)await db.query('INSERT INTO events(tenant_id,run_id,type,data,source_key) VALUES($1,$2,$3,$4,$5) ON CONFLICT(tenant_id,run_id,source_key) DO NOTHING',[lease.tenant_id,lease.id,activity.type,JSON.stringify(activity.data),`runtime:${item.cursor}:activity`]);
         cursor = BigInt(item.cursor);

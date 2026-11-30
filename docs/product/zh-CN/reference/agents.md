@@ -1,6 +1,10 @@
+> 执行契约更新（2026-11-29）：Session 与 Agent 定义支持可选的 `output_schema`。Run 将输出校验与执行状态分开记录，并保留原始回答；preflight 区分声明能力和限定范围的云端验证。参见[执行契约与结果恢复](../../../execution-result-contract.md)和[本次验收记录](../../../../testing/evidence/2026-11-29-execution-contracts.md)。
+
 # Agent 模板 HTTP 契约
 
 Agent 是可选的复用配置模板，修订不会改写已有 Session。不需要模板时可以直接创建 Session。全部操作检查租户归属；应用 Token 可列出、读取、创建和预检 Agent，修订、归档、复制要求 owner。
+
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
 
 ## 定义 schema
 
@@ -66,7 +70,7 @@ curl --fail-with-body --silent --show-error \
   --data-binary @agent-preflight.json "$HEXAGON_API_URL/v1/agents/preflight"
 ```
 
-成功返回 **200**，形状与 Session 预检的 readiness/combination/lifecycle/连接边界对象相同，不插入 Agent 或 Session。它调用凭据入口就绪与本地兼容性检查，不执行云任务。范围与错误见 [Session 预检](sessions.md)。
+成功返回 **200**，形状与 Session 预检的 readiness/combination/lifecycle/连接边界对象相同，不插入 Agent 或 Session。它执行本地配置及兼容性检查，不执行云任务。范围与错误见 [Session 预检](sessions.md)。
 
 ## 使用乐观并发修订
 

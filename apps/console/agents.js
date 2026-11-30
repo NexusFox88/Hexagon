@@ -1,3 +1,4 @@
+import {renderCredentialMode} from './credential-mode.js';
 import {renderAgentBehavior} from './agent-behavior.js';
 import {t,formatDate,formatNumber} from './i18n.js';
 import {confirmAction,markServerFields} from './components.js';
@@ -49,9 +50,10 @@ export function renderAgents(root,agents,connections,catalog,api,refresh,onError
   if(!draft.id&&definition.harness.id==='pi')form.append(node('p',t('ui.walk_engine_default'),'hint'));
   select('agent-harness',t('ui.walk_engine'),catalog.harnesses.filter(h=>!model||h.model_providers.includes(model.provider)).map(h=>({value:`${h.id}@${h.version}`,label:`${h.id} · ${h.version}`})),`${definition.harness.id}@${definition.harness.version}`,value=>{const h=catalog.harnesses.find(h=>`${h.id}@${h.version}`===value);definition.harness=h?{id:h.id,version:h.version}:{id:'',version:''};});
   for(const [kind,key] of [['sandbox','ui.sandbox_connections'],['model','ui.model_endpoints']])select(`agent-${kind}`,t(key),connections.filter(c=>c.kind===kind).map(c=>({value:c.id,label:`${c.name} · ${c.provider} · ${t(c.enabled&&c.status==='ready'?'ui.ready':'ui.needs_attention')}`})),bindings[`${kind}_connection_id`],value=>{bindings[`${kind}_connection_id`]=value;if(kind==='model'){const model=connections.find(c=>c.id===value);const current=catalog.harnesses.find(h=>h.id===definition.harness.id&&h.version===definition.harness.version);if(current&&!current.model_providers.includes(model?.provider))definition.harness={id:'',version:''};draw();}});
+  renderCredentialMode(form,definition,()=>{});
   const timeout=field('agent-timeout',t('ui.agent_timeout'),String(definition.resources?.timeout_seconds??600));timeout.inputMode='numeric';timeout.oninput=()=>definition.resources={timeout_seconds:Number(timeout.value)};
   const optional=node('details');optional.append(node('summary',t('ui.walk_optional')));form.append(optional);
-  for(const [kind,bindingKey,title] of [['tool','tools','ui.qs_tools'],['http','connections','ui.qs_http']]){
+  for(const [kind,bindingKey,title] of [['tool','tools','ui.qs_tools']]){
    const group=node('fieldset',undefined,'quickstart-bindings');group.append(node('legend',t(title)));bindings[bindingKey]??={};
    connections.filter(c=>c.kind===kind).forEach(c=>{const label=node('label'),input=node('input');input.type='checkbox';input.disabled=!!draft.archived;input.checked=Object.values(bindings[bindingKey]).includes(c.id);label.append(input,node('span',c.name));group.append(label);input.onchange=()=>{
     const existing=Object.keys(bindings[bindingKey]).find(key=>bindings[bindingKey][key]===c.id);

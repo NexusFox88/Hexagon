@@ -2,6 +2,8 @@
 
 Use application tokens in trusted application backends to execute configured work. Token administration requires an owner identity. These endpoints do not create tenants, rotate owner credentials or grant arbitrary per-token scopes. The application role uses the server's route allowlist; your application must still authorize its own users and business resources.
 
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
+
 All routes below are under `/v1`. Missing, expired or revoked authentication returns `401 unauthorized`; an application identity attempting token administration returns `403 owner_token_required`. Examples use an owner token in `HEXAGON_API_TOKEN` and an origin without `/v1` in `HEXAGON_API_URL`. Do not enable shell tracing or record token-bearing responses in public logs.
 
 ## List metadata
@@ -25,7 +27,7 @@ Authentication updates last_used_at when accepting an API key. This timestamp is
 | `label` | Required string, trimmed before checking 1–200 characters |
 | `expires_in_days` | Optional integer 1–365, default 30 |
 
-Success returns **200**, not 201, with `id`, `label`, `role:"application"`, `expires_at`, `created_at` and `token`. The response has `Cache-Control: no-store`. The generated token begins `hx_app_`; the server stores its SHA-256 digest. This response is the retrieval opportunity for its plaintext value; the list endpoint cannot recover it.
+Success returns **201**, with `id`, `label`, `role:"application"`, `expires_at`, `created_at` and `token`. The response has `Cache-Control: no-store`. The generated token begins `hx_app_`; the server stores its SHA-256 digest. This response is the retrieval opportunity for its plaintext value; the list endpoint cannot recover it.
 
 Run in a new private directory. These commands create a credential and save its full response to a private file:
 
@@ -76,4 +78,17 @@ Application tokens can use the allowed task routes, including Session creation, 
 
 After installing a replacement credential, verify an allowed read using it, and check that the old credential receives 401 on a new request. Keep owner credentials separate from the application backend's runtime token and browser clients. Rotation is a credential operation, not an application deployment or a guarantee of zero downtime.
 
-Sources: [token operations and role allowlist](../../../../modules/credentials/application-tokens.ts), [authentication](../../../../modules/credentials/api-auth.ts), [route status and headers](../../../../apps/control-plane/server.ts). These examples are source-reviewed; no credential has been created, rotated or revoked by this documentation pass. Next: [identity operations guide](../operate/access-control.md), [HTTP overview](http.md).
+Sources: [token operations and role allowlist](../../../../modules/credentials/application-tokens.ts), [authentication](../../../../modules/credentials/api-auth.ts), [route status and headers](../../../../apps/control-plane/server.ts). The [credential contract review](../../../../testing/evidence/2026-11-20-credential-http-contract-review.json) exercised current handlers with real PostgreSQL and isolated test identities: creation status and no-store headers, metadata redaction, rotation preserving expiry, old-token rejection, replacement-token acceptance, repeated revoke, invalid input and foreign-tenant denial. Test credentials were removed afterward. This used Fastify injection, not a network proxy/TLS test or a cloud task.
+
+## Choose recovery by operation
+
+| Operation | Successful response | If the response is lost |
+| --- | --- | --- |
+| List | `200`, metadata only | Repeat the read; it cannot recover plaintext |
+| Create | `201`, new ID and plaintext token | Inspect owner metadata, identify and revoke the unused entry before deliberately creating another; labels are not unique request identifiers |
+| Rotate | `200`, replacement ID/token, original expiry | The old credential may already be invalid. Inspect metadata and reconcile replacement delivery; do not retry old-ID rotation expecting the token back |
+| Revoke | `200`, ID and first revoked timestamp | Repeating revocation of the same application ID preserves that timestamp; already authenticated work is not rolled back |
+
+A client should classify creation as successful at `201`; it must not treat that status as an unexpected response and create another token. Rotation and revocation retain their `200` responses. Check the exact endpoint contract rather than applying one status to all Token mutations.
+
+Next: [identity operations guide](../operate/access-control.md), [HTTP overview](http.md).

@@ -2,6 +2,8 @@
 
 The [first Session tutorial](first-session.md) produces three distinct results: a durable Session identity, one Run execution record, and exported files from the cloud workspace.
 
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
+
 ## Follow the request
 
 1. **Connections establish prerequisites.** The Sandbox connection identifies cloud access; the model connection identifies an endpoint, model, and protocol. Both must be verified and enabled.
@@ -11,6 +13,42 @@ The [first Session tutorial](first-session.md) produces three distinct results: 
 5. **State and events are persisted.** Observers read durable execution state. This example polls; an event-stream client can also reconnect to observe the original Run.
 6. **Artifacts are exported before completion.** The Harness receives a Run-specific output directory. Ordinary workspace files are not automatically exported artifacts.
 7. **Closing releases cloud resources.** Run completion and Session closure are separate actions. Exported artifacts remain in control-plane storage and can be downloaded after closure.
+
+## Match the tutorial's output to the work
+
+| What the program shows or saves | What it identifies | What it does not prove by itself |
+| --- | --- | --- |
+| `Session: … Run: …` | The continuing context and this particular accepted submission | Successful execution or completed cleanup |
+| Printed `output` | The final assistant result returned by the Run query | That every promised file was exported correctly |
+| `artifact-0.bin` and other local files | Downloaded bytes; local filenames deliberately differ from remote paths | A new live workspace or a deployable Web service |
+| Journal `artifacts` | Remote Artifact IDs, names, sizes and hashes | A complete backup of every Sandbox file |
+| `closed_and_retention_checked` | The program observed closed state and re-downloaded the first listed Artifact unchanged | That every possible artifact, another Provider or every recovery branch was tested |
+
+Both programs validate the size/hash of every listed download before closure and require at least one file containing `Hello from Hexagon`, allowing surrounding whitespace. After closure, they re-download the **first listed Artifact** and compare its bytes. In the [recorded cloud runs](../../../../testing/evidence/2026-11-20-first-session-docs-cloud.json), each SDK produced one 19-byte artifact, so that single-file retention check covered the entire exported set for those runs. Do not generalize the program's first-file recheck into an all-files retention check for a different task.
+
+## The same tutorial as a short sequence
+
+```mermaid
+sequenceDiagram
+  participant P as Tutorial program
+  participant C as Control plane and database
+  participant R as Cloud Sandbox
+  P->>C: Create Session, submit Run
+  C->>C: Commit Run and queued event
+  C-->>P: Return identifiers
+  C->>R: Prepare and execute invocation
+  R-->>C: Result and exported files
+  C->>C: Capture artifacts, commit completion
+  P->>C: Poll Run, download and verify
+  P->>C: Close Session
+  C->>R: Clean up cloud resources
+  C-->>P: Confirm closed
+  P->>C: Download retained Artifact
+```
+
+This diagram summarizes the successful path; waiting, unknown remote outcomes and retries follow the failure guidance in the tutorial. Runtime is the supervisor inside the Sandbox; Harness is the Agent engine it runs. Your Python or TypeScript process is a client of the control plane. The diagram's combined control-plane/database participant keeps the sequence short; events are committed before observation, and exported bytes are stored independently of the cloud resource.
+
+The tutorial polls rather than subscribing to SSE. Polling does not prevent durable events from being recorded: Console and the event API can inspect the same Run later. Console's Initialization view describes the pinned configuration; Run input/output and events describe the execution; Fleet/resource-operation records describe allocation and cleanup. Do not read those separate records as one shared success flag.
 
 ## Compare the records in Console
 
@@ -28,4 +66,15 @@ For another turn, submit a new Run to the same still-open Session. The tutorial 
 
 Idle suspension has different preservation rules from closure. Memory, filesystem, and process continuity also vary by Provider. Read [Serverless Sessions](../../../serverless-sessions.md) before depending on a particular behavior.
 
-Next, use the [SDK guide](../../../../sdk/README.md) for uploads, follow-up turns, streaming, and previews. The [architecture](../../../architecture.md) explains implementation ownership.
+## Choose your next experiment
+
+| You want to… | Continue with | Keep in mind |
+| --- | --- | --- |
+| See a useful project change | [Complete project task](project-task.md) | Creates new resources; includes two turns, tests, preview and cleanup |
+| Integrate into your own product | [Backend integration](../build/backend-integration.md) | Persist business ownership and submission intent before network calls |
+| Show progress in your interface | [Event delivery](../build/stream-events.md) | Backend consumption and browser delivery have separate cursors |
+| Understand preservation | [Persistence boundaries](../concepts/persistence.md) | Stored history, workspace files and process memory differ |
+
+The completed tutorial is a fixed example, not a background Agent waiting for new work. Keep its journal as evidence and create a new Session for the next experiment. Learn the public object model in [Session, Run and Agent](../concepts/sessions-runs-agents.md); implementation ownership is described in the [architecture](../../../architecture.md).
+
+For another execution setup, read [choosing a combination](../integrations/choose.md); for event persistence and replay, read [events and recovery](../concepts/events-and-recovery.md).

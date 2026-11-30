@@ -37,3 +37,6 @@ master.key
 # Video exports remain local; do not upload them to the repository.
 *.mp4
 *.MP4
+
+# Local go-to-market plans and research
+/GTM/

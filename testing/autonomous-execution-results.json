@@ -1,0 +1,1740 @@
+{
+  "schema_version": 1,
+  "contract": "sandbox-local-v1",
+  "generated_at": "2026-11-21T16:35:05.021Z",
+  "notes": [
+    "Actual MiniMax and Exa calls. No reverse tunnel.",
+    "Unsupported OCI is an adapter boundary, not a failed model task.",
+    "DeepSeek and Claude Code recipes have no registered built image in this workspace: unverified.",
+    "Aider does not declare Tools or native continuation; the full journey is unsupported.",
+    "Arbitrary custom Harness source/images are not certified by a sample.",
+    "Session pause/wake is distinct from actual compute suspension. Provider-managed standby remains unverified where the provider exposes no observable paused state; no idle billing claim is made."
+  ],
+  "rows": [
+    {
+      "sandbox": "e2b",
+      "harness": "pi",
+      "sdk": "python",
+      "status": "passed",
+      "model_protocol": "openai-compatible",
+      "tested_harness": {
+        "id": "pi",
+        "version": "1.5.2"
+      },
+      "observer_mode": "process-offline-v1",
+      "quiet_window_verified": true,
+      "control_plane_process_terminated": true,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": true,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "memory",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 15
+      },
+      "compute_pause_observation": "provider_operation_completed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "pi",
+      "sdk": "typescript",
+      "status": "passed",
+      "model_protocol": "anthropic-compatible",
+      "tested_harness": {
+        "id": "pi",
+        "version": "1.5.2"
+      },
+      "observer_mode": "process-offline-v1",
+      "quiet_window_verified": true,
+      "control_plane_process_terminated": true,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": true,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "memory",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 15
+      },
+      "compute_pause_observation": "provider_operation_completed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "opencode",
+      "sdk": "python",
+      "status": "passed",
+      "model_protocol": "openai-compatible",
+      "tested_harness": {
+        "id": "opencode",
+        "version": "1.2.27"
+      },
+      "observer_mode": "process-offline-v1",
+      "quiet_window_verified": true,
+      "control_plane_process_terminated": true,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": true,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "memory",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 60
+      },
+      "compute_pause_observation": "provider_operation_completed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "opencode",
+      "sdk": "typescript",
+      "status": "passed",
+      "model_protocol": "anthropic-compatible",
+      "tested_harness": {
+        "id": "opencode",
+        "version": "1.2.27"
+      },
+      "observer_mode": "process-offline-v1",
+      "quiet_window_verified": true,
+      "control_plane_process_terminated": true,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": true,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "memory",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 60
+      },
+      "compute_pause_observation": "provider_operation_completed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "oci-codex",
+      "sdk": "python",
+      "status": "passed",
+      "model_protocol": "openai-responses",
+      "tested_harness": {
+        "id": "custom.matrix-python-oci-codex",
+        "version": "0.169.0",
+        "image": {
+          "reference": "ghcr.io/stuffbucket/ai-cli-codex@sha256:73ca8ee424a9ee4a23cbce99482ab94321cb23366d9c93dcad56098f84cf54e1",
+          "digest": "sha256:73ca8ee424a9ee4a23cbce99482ab94321cb23366d9c93dcad56098f84cf54e1",
+          "platform": "linux/amd64"
+        }
+      },
+      "observer_mode": "process-offline-v1",
+      "quiet_window_verified": true,
+      "control_plane_process_terminated": true,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": true,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "memory",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 60
+      },
+      "compute_pause_observation": "provider_operation_completed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "oci-codex",
+      "sdk": "typescript",
+      "status": "passed",
+      "model_protocol": "openai-responses",
+      "tested_harness": {
+        "id": "custom.matrix-typescript-oci-codex",
+        "version": "0.169.0",
+        "image": {
+          "reference": "ghcr.io/stuffbucket/ai-cli-codex@sha256:73ca8ee424a9ee4a23cbce99482ab94321cb23366d9c93dcad56098f84cf54e1",
+          "digest": "sha256:73ca8ee424a9ee4a23cbce99482ab94321cb23366d9c93dcad56098f84cf54e1",
+          "platform": "linux/amd64"
+        }
+      },
+      "observer_mode": "process-offline-v1",
+      "quiet_window_verified": true,
+      "control_plane_process_terminated": true,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": true,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "memory",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 60
+      },
+      "compute_pause_observation": "provider_operation_completed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "oci-hermes",
+      "sdk": "python",
+      "status": "in_progress",
+      "model_protocol": "openai-compatible",
+      "tested_harness": {
+        "id": "custom.matrix-python-oci-hermes",
+        "version": "2026.9.24",
+        "image": {
+          "reference": "docker.io/nousresearch/hermes-agent@sha256:2fd023efbb8d3d2b0ce1a73d028b07370cff34f567cfe0e999553e8c327ea283",
+          "digest": "sha256:2fd023efbb8d3d2b0ce1a73d028b07370cff34f567cfe0e999553e8c327ea283",
+          "platform": "linux/amd64"
+        }
+      },
+      "observer_mode": "read-only-polling",
+      "quiet_window_verified": false,
+      "control_plane_process_terminated": false,
+      "control_plane_inactive_execution": false,
+      "disconnected_execution": false,
+      "session_pause_wake": false,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "memory",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 60
+      },
+      "compute_pause_observation": "unverified",
+      "file_retained": false,
+      "conversation_retained": false,
+      "cleanup": "unconfirmed"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "oci-hermes",
+      "sdk": "typescript",
+      "status": "failed",
+      "model_protocol": "openai-compatible",
+      "tested_harness": {
+        "id": "custom.matrix-typescript-oci-hermes",
+        "version": "2026.9.24",
+        "image": {
+          "reference": "docker.io/nousresearch/hermes-agent@sha256:2fd023efbb8d3d2b0ce1a73d028b07370cff34f567cfe0e999553e8c327ea283",
+          "digest": "sha256:2fd023efbb8d3d2b0ce1a73d028b07370cff34f567cfe0e999553e8c327ea283",
+          "platform": "linux/amd64"
+        }
+      },
+      "observer_mode": "read-only-polling",
+      "quiet_window_verified": false,
+      "control_plane_process_terminated": false,
+      "control_plane_inactive_execution": false,
+      "disconnected_execution": false,
+      "session_pause_wake": false,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "memory",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 60
+      },
+      "compute_pause_observation": "unverified",
+      "file_retained": false,
+      "conversation_retained": false,
+      "cleanup": "closed",
+      "failure": "runtime_unreachable"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "oci-openclaw",
+      "sdk": "python",
+      "status": "process_disconnect_unverified",
+      "model_protocol": "openai-compatible",
+      "tested_harness": {
+        "id": "custom.matrix-python-oci-openclaw",
+        "version": "2026.11.5",
+        "image": {
+          "reference": "ghcr.io/openclaw/openclaw@sha256:97781490d6cd01cec8d1f0ad300ff8bedfaae18ec5b8c30666aaebc470a6309f",
+          "digest": "sha256:97781490d6cd01cec8d1f0ad300ff8bedfaae18ec5b8c30666aaebc470a6309f",
+          "platform": "linux/amd64"
+        }
+      },
+      "observer_mode": "read-only-polling",
+      "quiet_window_verified": false,
+      "control_plane_process_terminated": false,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": false,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "memory",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 15
+      },
+      "compute_pause_observation": "provider_operation_completed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "oci-openclaw",
+      "sdk": "typescript",
+      "status": "process_disconnect_unverified",
+      "model_protocol": "anthropic-compatible",
+      "tested_harness": {
+        "id": "custom.matrix-typescript-oci-openclaw",
+        "version": "2026.11.5",
+        "image": {
+          "reference": "ghcr.io/openclaw/openclaw@sha256:97781490d6cd01cec8d1f0ad300ff8bedfaae18ec5b8c30666aaebc470a6309f",
+          "digest": "sha256:97781490d6cd01cec8d1f0ad300ff8bedfaae18ec5b8c30666aaebc470a6309f",
+          "platform": "linux/amd64"
+        }
+      },
+      "observer_mode": "read-only-polling",
+      "quiet_window_verified": false,
+      "control_plane_process_terminated": false,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": false,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "memory",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 15
+      },
+      "compute_pause_observation": "provider_operation_completed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "oci-opencode",
+      "sdk": "python",
+      "status": "process_disconnect_unverified",
+      "model_protocol": "openai-compatible",
+      "tested_harness": {
+        "id": "custom.matrix-python-oci-opencode",
+        "version": "1.2.27",
+        "image": {
+          "reference": "ghcr.io/anomalyco/opencode@sha256:763ea3bce6bdaee6d6092775c83c03a90b11b2a74dcfb89942a4cb82a99f974e",
+          "digest": "sha256:763ea3bce6bdaee6d6092775c83c03a90b11b2a74dcfb89942a4cb82a99f974e",
+          "platform": "linux/amd64"
+        }
+      },
+      "observer_mode": "read-only-polling",
+      "quiet_window_verified": false,
+      "control_plane_process_terminated": false,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": false,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "memory",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 15
+      },
+      "compute_pause_observation": "provider_operation_completed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "oci-opencode",
+      "sdk": "typescript",
+      "status": "process_disconnect_unverified",
+      "model_protocol": "anthropic-compatible",
+      "tested_harness": {
+        "id": "custom.matrix-typescript-oci-opencode",
+        "version": "1.2.27",
+        "image": {
+          "reference": "ghcr.io/anomalyco/opencode@sha256:763ea3bce6bdaee6d6092775c83c03a90b11b2a74dcfb89942a4cb82a99f974e",
+          "digest": "sha256:763ea3bce6bdaee6d6092775c83c03a90b11b2a74dcfb89942a4cb82a99f974e",
+          "platform": "linux/amd64"
+        }
+      },
+      "observer_mode": "read-only-polling",
+      "quiet_window_verified": false,
+      "control_plane_process_terminated": false,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": false,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "memory",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 15
+      },
+      "compute_pause_observation": "provider_operation_completed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "custom.applications",
+      "sdk": "python",
+      "status": "process_disconnect_unverified",
+      "model_protocol": "anthropic-compatible",
+      "tested_harness": {
+        "id": "custom.applications",
+        "version": "4fce9351486e6f9b"
+      },
+      "observer_mode": "read-only-polling",
+      "quiet_window_verified": false,
+      "control_plane_process_terminated": false,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": false,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "memory",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 15
+      },
+      "compute_pause_observation": "provider_operation_completed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "custom.applications",
+      "sdk": "typescript",
+      "status": "process_disconnect_unverified",
+      "model_protocol": "anthropic-compatible",
+      "tested_harness": {
+        "id": "custom.applications",
+        "version": "4fce9351486e6f9b"
+      },
+      "observer_mode": "read-only-polling",
+      "quiet_window_verified": false,
+      "control_plane_process_terminated": false,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": false,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "memory",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 15
+      },
+      "compute_pause_observation": "provider_operation_completed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "oci-python",
+      "sdk": "python",
+      "status": "process_disconnect_unverified",
+      "model_protocol": "anthropic-compatible",
+      "tested_harness": {
+        "id": "custom.oci-python",
+        "version": "1.0.0",
+        "image": {
+          "reference": "docker.io/library/python@sha256:05a994d2344eb364cc186910f4fc8786a38215f39f00d0acc25bff33a08f4177",
+          "digest": "sha256:05a994d2344eb364cc186910f4fc8786a38215f39f00d0acc25bff33a08f4177",
+          "platform": "linux/amd64"
+        }
+      },
+      "observer_mode": "read-only-polling",
+      "quiet_window_verified": false,
+      "control_plane_process_terminated": false,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": false,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "memory",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 15
+      },
+      "compute_pause_observation": "provider_operation_completed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "e2b",
+      "harness": "oci-python",
+      "sdk": "typescript",
+      "status": "process_disconnect_unverified",
+      "model_protocol": "anthropic-compatible",
+      "tested_harness": {
+        "id": "custom.oci-python",
+        "version": "1.0.0",
+        "image": {
+          "reference": "docker.io/library/python@sha256:05a994d2344eb364cc186910f4fc8786a38215f39f00d0acc25bff33a08f4177",
+          "digest": "sha256:05a994d2344eb364cc186910f4fc8786a38215f39f00d0acc25bff33a08f4177",
+          "platform": "linux/amd64"
+        }
+      },
+      "observer_mode": "read-only-polling",
+      "quiet_window_verified": false,
+      "control_plane_process_terminated": false,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": false,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "memory",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 15
+      },
+      "compute_pause_observation": "provider_operation_completed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "pi",
+      "sdk": "python",
+      "status": "process_disconnect_unverified",
+      "model_protocol": "openai-compatible",
+      "tested_harness": {
+        "id": "pi",
+        "version": "1.5.2"
+      },
+      "observer_mode": "read-only-polling",
+      "quiet_window_verified": false,
+      "control_plane_process_terminated": false,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": false,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "filesystem",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 15
+      },
+      "compute_pause_observation": "provider_operation_completed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "pi",
+      "sdk": "typescript",
+      "status": "process_disconnect_unverified",
+      "model_protocol": "anthropic-compatible",
+      "tested_harness": {
+        "id": "pi",
+        "version": "1.5.2"
+      },
+      "observer_mode": "read-only-polling",
+      "quiet_window_verified": false,
+      "control_plane_process_terminated": false,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": false,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "filesystem",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 15
+      },
+      "compute_pause_observation": "provider_operation_completed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "opencode",
+      "sdk": "python",
+      "status": "process_disconnect_unverified",
+      "model_protocol": "openai-compatible",
+      "tested_harness": {
+        "id": "opencode",
+        "version": "1.2.27"
+      },
+      "observer_mode": "read-only-polling",
+      "quiet_window_verified": false,
+      "control_plane_process_terminated": false,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": false,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "filesystem",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 15
+      },
+      "compute_pause_observation": "provider_operation_completed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "opencode",
+      "sdk": "typescript",
+      "status": "process_disconnect_unverified",
+      "model_protocol": "anthropic-compatible",
+      "tested_harness": {
+        "id": "opencode",
+        "version": "1.2.27"
+      },
+      "observer_mode": "read-only-polling",
+      "quiet_window_verified": false,
+      "control_plane_process_terminated": false,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": false,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "filesystem",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 15
+      },
+      "compute_pause_observation": "provider_operation_completed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "oci-codex",
+      "sdk": "python",
+      "status": "process_disconnect_unverified",
+      "model_protocol": "openai-responses",
+      "tested_harness": {
+        "id": "custom.matrix-python-oci-codex",
+        "version": "0.169.0",
+        "image": {
+          "reference": "ghcr.io/stuffbucket/ai-cli-codex@sha256:73ca8ee424a9ee4a23cbce99482ab94321cb23366d9c93dcad56098f84cf54e1",
+          "digest": "sha256:73ca8ee424a9ee4a23cbce99482ab94321cb23366d9c93dcad56098f84cf54e1",
+          "platform": "linux/amd64"
+        }
+      },
+      "observer_mode": "read-only-polling",
+      "quiet_window_verified": false,
+      "control_plane_process_terminated": false,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": false,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "filesystem",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 15
+      },
+      "compute_pause_observation": "provider_operation_completed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "oci-codex",
+      "sdk": "typescript",
+      "status": "process_disconnect_unverified",
+      "model_protocol": "openai-responses",
+      "tested_harness": {
+        "id": "custom.matrix-typescript-oci-codex",
+        "version": "0.169.0",
+        "image": {
+          "reference": "ghcr.io/stuffbucket/ai-cli-codex@sha256:73ca8ee424a9ee4a23cbce99482ab94321cb23366d9c93dcad56098f84cf54e1",
+          "digest": "sha256:73ca8ee424a9ee4a23cbce99482ab94321cb23366d9c93dcad56098f84cf54e1",
+          "platform": "linux/amd64"
+        }
+      },
+      "observer_mode": "read-only-polling",
+      "quiet_window_verified": false,
+      "control_plane_process_terminated": false,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": false,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "filesystem",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 15
+      },
+      "compute_pause_observation": "provider_operation_completed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "oci-hermes",
+      "sdk": "python",
+      "status": "process_disconnect_unverified",
+      "model_protocol": "openai-compatible",
+      "tested_harness": {
+        "id": "custom.matrix-python-oci-hermes",
+        "version": "2026.9.24",
+        "image": {
+          "reference": "docker.io/nousresearch/hermes-agent@sha256:2fd023efbb8d3d2b0ce1a73d028b07370cff34f567cfe0e999553e8c327ea283",
+          "digest": "sha256:2fd023efbb8d3d2b0ce1a73d028b07370cff34f567cfe0e999553e8c327ea283",
+          "platform": "linux/amd64"
+        }
+      },
+      "observer_mode": "quiet-window-v1",
+      "quiet_window_verified": false,
+      "control_plane_process_terminated": false,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": false,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "filesystem",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 15
+      },
+      "compute_pause_observation": "provider_operation_completed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "oci-hermes",
+      "sdk": "typescript",
+      "status": "process_disconnect_unverified",
+      "model_protocol": "openai-compatible",
+      "tested_harness": {
+        "id": "custom.matrix-typescript-oci-hermes",
+        "version": "2026.9.24",
+        "image": {
+          "reference": "docker.io/nousresearch/hermes-agent@sha256:2fd023efbb8d3d2b0ce1a73d028b07370cff34f567cfe0e999553e8c327ea283",
+          "digest": "sha256:2fd023efbb8d3d2b0ce1a73d028b07370cff34f567cfe0e999553e8c327ea283",
+          "platform": "linux/amd64"
+        }
+      },
+      "observer_mode": "quiet-window-v1",
+      "quiet_window_verified": false,
+      "control_plane_process_terminated": false,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": false,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "serverless",
+        "preservation": "filesystem",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 15
+      },
+      "compute_pause_observation": "provider_operation_completed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "oci-openclaw",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "oci-openclaw",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "oci-opencode",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "oci-opencode",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "custom.applications",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "custom.applications",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "oci-python",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "modal",
+      "harness": "oci-python",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "pi",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "pi",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "opencode",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "opencode",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "oci-codex",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "oci-codex",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "oci-hermes",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "oci-hermes",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "oci-openclaw",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "oci-openclaw",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "oci-opencode",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "oci-opencode",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "custom.applications",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "custom.applications",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "oci-python",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "fly-machines",
+      "harness": "oci-python",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "pi",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "pi",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "opencode",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "opencode",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "oci-codex",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "oci-codex",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "oci-hermes",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "oci-hermes",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "oci-openclaw",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "oci-openclaw",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "oci-opencode",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "oci-opencode",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "custom.applications",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "custom.applications",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "oci-python",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "vercel",
+      "harness": "oci-python",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "pi",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "pi",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "opencode",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "opencode",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "oci-codex",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "oci-codex",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "oci-hermes",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "oci-hermes",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "oci-openclaw",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "oci-openclaw",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "oci-opencode",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "oci-opencode",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "custom.applications",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "custom.applications",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "oci-python",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "boat",
+      "harness": "oci-python",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "pi",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "pi",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "opencode",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "opencode",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "oci-codex",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "oci-codex",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "oci-hermes",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "oci-hermes",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "oci-openclaw",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "oci-openclaw",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "oci-opencode",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "oci-opencode",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "custom.applications",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "custom.applications",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "oci-python",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "instabox",
+      "harness": "oci-python",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "pi",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "pi",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "opencode",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "opencode",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "oci-codex",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "oci-codex",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "oci-hermes",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "oci-hermes",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "oci-openclaw",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "oci-openclaw",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "oci-opencode",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "oci-opencode",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "custom.applications",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "custom.applications",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "oci-python",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "freestyle",
+      "harness": "oci-python",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "pi",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "pi",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "opencode",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "opencode",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "oci-codex",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "oci-codex",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "oci-hermes",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "oci-hermes",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "oci-openclaw",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "oci-openclaw",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "oci-opencode",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "oci-opencode",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "custom.applications",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "custom.applications",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "oci-python",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "agent37",
+      "harness": "oci-python",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "pi",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "pi",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "opencode",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "opencode",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "oci-codex",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "oci-codex",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "oci-hermes",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "oci-hermes",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "oci-openclaw",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "oci-openclaw",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "oci-opencode",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "oci-opencode",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "custom.applications",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "custom.applications",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "oci-python",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "upstash",
+      "harness": "oci-python",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "pi",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "pi",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "opencode",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "opencode",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "oci-codex",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "oci-codex",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "oci-hermes",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "oci-hermes",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "oci-openclaw",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "oci-openclaw",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "oci-opencode",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "oci-opencode",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "custom.applications",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "custom.applications",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "oci-python",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "sprites",
+      "harness": "oci-python",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "pi",
+      "sdk": "python",
+      "status": "passed",
+      "model_protocol": "openai-compatible",
+      "tested_harness": {
+        "id": "pi",
+        "version": "1.5.2"
+      },
+      "observer_mode": "process-offline-v1",
+      "quiet_window_verified": true,
+      "control_plane_process_terminated": true,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": true,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "provider_managed",
+        "preservation": "provider_managed",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 15
+      },
+      "compute_pause_observation": "unverified_provider_managed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "pi",
+      "sdk": "typescript",
+      "status": "passed",
+      "model_protocol": "anthropic-compatible",
+      "tested_harness": {
+        "id": "pi",
+        "version": "1.5.2"
+      },
+      "observer_mode": "process-offline-v1",
+      "quiet_window_verified": true,
+      "control_plane_process_terminated": true,
+      "control_plane_inactive_execution": true,
+      "disconnected_execution": true,
+      "session_pause_wake": true,
+      "lifecycle": {
+        "mode": "provider_managed",
+        "preservation": "provider_managed",
+        "automatic_wake": true,
+        "task_boundary_only": true,
+        "in_flight_suspend": false,
+        "idle_timeout_seconds": 15
+      },
+      "compute_pause_observation": "unverified_provider_managed",
+      "file_retained": true,
+      "conversation_retained": true,
+      "cleanup": "closed"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "opencode",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "opencode",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "oci-codex",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "oci-codex",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "oci-hermes",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "oci-hermes",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "oci-openclaw",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "oci-openclaw",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "oci-opencode",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "oci-opencode",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "custom.applications",
+      "sdk": "python",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "custom.applications",
+      "sdk": "typescript",
+      "status": "unverified"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "oci-python",
+      "sdk": "python",
+      "status": "unsupported_oci_provider"
+    },
+    {
+      "sandbox": "blaxel",
+      "harness": "oci-python",
+      "sdk": "typescript",
+      "status": "unsupported_oci_provider"
+    }
+  ]
+}

@@ -51,15 +51,9 @@ if c.get('serial_sdks'):
     h.close(c['ts_session'])
     assert h.session(c['ts_session'])['state'] == 'closed'
 
-http_bindings = {}
-if os.environ.get('HEXAGON_HTTP_ACCESS_SMOKE') == '1':
-    # Discover the test's scoped HTTP fixture through the public Session API.
-    http_connections = [row for row in h.session(c['ts_session'])['definition']['connections'] if row['kind'] == 'http']
-    assert len(http_connections) == 1
-    http_bindings['catalog'] = http_connections[0]['id']
-report = h.create_connection(kind='tool', provider='http-json', name='Python Web report', config=c['report_config'])
+report = h.create_connection(kind='tool', execution={'location': 'control_plane'}, provider='http-json', name='Python Web report', config=c['report_config'])
 agent = h.create_agent(name='Python independent Web task', harness=c['harness'], tools=[{'name': 'requirements'}, {'name': 'reports', 'required_at_start': False}])
-session = h.create_session(agent_id=agent['id'], sandbox_connection_id=c['sandbox'], model_connection_id=c['model'], connections=http_bindings, tools={'requirements': c['requirements'], 'reports': report['id']})
+session = h.create_session(agent_id=agent['id'], sandbox_connection_id=c['sandbox'], model_connection_id=c['model'], credential_mode='sandbox', tools={'requirements': c['requirements'], 'reports': report['id']})
 files = {path.name: path.read_bytes() for path in Path(c['fixture']).iterdir() if path.is_file()}
 h.upload(session['id'], files)
 prompt = 'First call the requirements read MCP tool for ACCEPTANCE-001 and implement filter.mjs following README.md. Do not modify acceptance.mjs. Run node acceptance.mjs and place test-report.txt and filter.mjs in the Run artifact directory. Start python3 serve.py and retain the port 3000 preview. Finally call reports write MCP; wait for platform authorization and approval, then summarize in English.'

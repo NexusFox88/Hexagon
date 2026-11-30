@@ -2,7 +2,9 @@
 
 Hexagon 是可自托管的开源 Agent 控制平面。你的应用创建持续工作的 Session，在云 Sandbox 执行任务，读取持久事件，并获取结果和产物。例如上传 Web 项目，让 Agent 实现筛选功能，检查测试与预览，然后在同一工作区继续修改。
 
-**[创建第一个 Session](start/first-session.md)** · [准备项目任务](build/project-context.md) · [English](../en/index.md)
+> 适用版本：[2026 年 11 月 20 日开发快照](changelog.md#文档快照2026-年-11-月-20-日)。
+
+**[创建第一个 Session](start/first-session.md)** · [完成一个项目任务](start/project-task.md)
 
 ## 看得见的完成结果
 
@@ -26,6 +28,17 @@ session = client.create_session(
 
 这些是教程要求的检查，不是伪造输出，也不代表本轮新执行了云任务。模型声称“完成”不能替代检查；云资源与模型使用由已配置账户计费。
 
+[2026-11-20 首个 Session 验收记录](../../../testing/evidence/2026-11-20-first-session-docs-cloud.json)给出了上述完整程序的实际结果及其范围：
+
+| 已记录的观察 | Python | TypeScript |
+| --- | --- | --- |
+| 清理后的 Run / Session | `completed` / `closed` | `completed` / `closed` |
+| 导出内容 | 19 bytes，已核对预期问候文本 | 19 bytes，已核对预期问候文本 |
+| 删除操作记录 | `completed` | `completed` |
+| 关闭后下载 | 字节完全一致 | 字节完全一致 |
+
+两条路径都使用 Vercel Sandbox、Pi 1.5.2，以及配置为 `deepseek-ai/DeepSeek-V4-Flash` 的 Messages 端点。这份带日期的结果覆盖首个任务与产物保留，不证明 Tools、审批、预览或其他组合。原始资源 ID 保留在私有记录中。可运行入口是完整示例；只复制创建片段会留下需要继续管理和关闭的 Session。
+
 ## 选择下一项工作
 
 | 目标 | 主要指南 |
@@ -34,7 +47,7 @@ session = client.create_session(
 | 给 Agent 项目文件并验证修改 | [项目文件与上下文](build/project-context.md) |
 | 选择和管理不同执行组合 | [选择集成](integrations/choose.md) |
 
-[完整项目任务教程](start/project-task.md)覆盖上传、固定测试、私有预览、第二轮修改和产物留存；新一轮双 SDK 实云验收仍待执行。[适用场景](start/use-cases.md)说明产品适合什么工作及其边界。
+[完整项目任务教程](start/project-task.md)覆盖上传、固定测试、私有预览、第二轮修改和产物留存；记录中的 Vercel/Pi/Messages 组合已通过[双 SDK 独立实云与浏览器检查](../../../testing/evidence/2026-11-20-project-docs-cloud.json)。[适用场景](start/use-cases.md)说明产品适合什么工作及其边界。
 
 ## 工作在哪里运行
 
@@ -48,7 +61,7 @@ flowchart LR
   C --> T[外部 Tools]
 ```
 
-控制平面管理 Session、Run、持久事件、凭据和云资源；Runtime 在云 Sandbox 内监督 Harness 进程。Provider、模型、Tool 的原始凭据留在控制平面，guest 获得作用域受限的访问。“Local”和“hosted”表示控制平面部署位置，不表示任务在本地或云端执行。详见[执行架构](concepts/execution-architecture.md)与[安全边界](concepts/security-boundaries.md)。
+控制平面管理 Session、Run、持久事件、凭据和云资源；Runtime 在云 Sandbox 内监督 Harness 进程。Sandbox 账户凭据留在控制面；模型原厂隔离需供应商适配支持，显式选择 Sandbox 交付的模型和 Tool 凭据可被 guest 读取。“Local”和“hosted”表示控制平面部署位置，不表示任务在本地或云端执行。详见[执行架构](concepts/execution-architecture.md)与[安全边界](concepts/security-boundaries.md)。
 
 ## 按职责进入
 

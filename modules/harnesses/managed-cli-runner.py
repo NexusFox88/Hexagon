@@ -65,6 +65,8 @@ def configure(request):
     initialization = request.get('initialization') or {}
     if initialization.get('context') and not native:
         request['input'] = initialization['context'] + '\n\nCurrent user task:\n' + request['input']
+    if initialization.get('output_schema') is not None:
+        request['input'] += '\n\nFinal response format: return ONLY one JSON value matching ' + json.dumps(initialization['output_schema']) + '. Put the full answer inside the JSON fields; no text before or after the JSON.'
     system = initialization.get('system', '')
     command = request['command']
     if protocol == 'codex-v1':
@@ -116,8 +118,8 @@ def configure(request):
         config = {'models': {'mode': 'replace', 'providers': {'hexagon': provider}, 'catalogRefresh': {'enabled': False}},
                   'agents': {'defaults': {'workspace': os.getcwd(), 'model': {'primary': 'hexagon/' + model['model']},
                                           'skipBootstrap': True, 'sandbox': {'mode': 'off'}}},
-                  # The mailbox crosses a cloud transport and can wait for authorization.
-                  # OpenClaw's default 60s expires before a recovered transport returns results.
+                  # External services and explicitly online approval flows can be slow.
+                  # This timeout does not require a control-plane Tool transport.
                   'mcp': {'servers': {'hexagon': {**bridge, 'requestTimeoutMs': 300000}} if request.get('tools') else {}},
                   'tools': {'profile': 'coding', 'alsoAllow': ['group:mcp']},
                   'plugins': {'slots': {'memory': 'none'}}, 'cron': {'enabled': False}}

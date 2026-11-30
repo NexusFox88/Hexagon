@@ -1,6 +1,10 @@
 # 选择 Sandbox Provider
 
+> **当前证据（2026-11-29）：** 普通 Agent 的模型与工具执行在 Sandbox 内闭环，不回连控制面。下文代理时代的验收属于历史记录，不能证明新架构已通过。请以[自主执行验收矩阵](../../../../testing/autonomous-execution-matrix.md)和[逐 SDK／协议当前结果](../../../../testing/expanded-autonomous-results.json)为准。只有明确通过的行证明断开执行及暂停唤醒保留能力；其余按记录保持未验证、失败或不支持。
+
 Sandbox 提供云执行环境；Harness 在其中执行 Agent 任务。local / hosted 描述控制平面位置，两者都可以使用这些云 Provider。先按所需能力筛选，再核验具体 Harness、模型协议与 SDK 的组合证据。
+
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
 
 ## 当前注册能力
 
@@ -22,7 +26,7 @@ Sandbox 提供云执行环境；Harness 在其中执行 Agent 任务。local / h
 
 ## 如何理解条件
 
-- **网络**：只有 E2B 和 Modal 声明 network_allowlist。请求不支持的限制会在分配前失败，不能默默退化为开放网络。还需考虑控制平面凭据入口、模型和 Tools 的实际调用路径。
+- **网络**：只有 E2B 和 Modal 声明 network_allowlist。请求不支持的限制会在分配前失败，不能默默退化为开放网络。还需考虑模型和 Tools 的实际调用路径。
 - **OCI**：Modal 直接使用 OCI 并可处理私有镜像；Fly Machines 为公开镜像；E2B 通过 Session 自有 Template 准备公开镜像。镜像可解析、可构建和 Harness 可执行是三个检查，具体看 [OCI 指南](harnesses/oci.md)。
 - **暂停**：E2B、Freestyle、Instabox 使用保留内存的策略；文件系统策略不保证任意进程或内存继续。Fly Machines 允许冷启动回退。Modal 快照重建会改变底层资源 ID，Session ID 保持稳定。
 - **自动 standby**：Blaxel / Sprites 由 Provider 控制时机，不是 Hexagon 确认的显式暂停。无法观察的实际计算或计费状态属于未知，不能从空闲计时器推断。
@@ -47,3 +51,16 @@ Fly Sprites 与 Fly Machines 使用不同 API 和生命周期，不能交换配�
 错误应先定位在连接鉴权、配额、模板准备、创建、Runtime、模型、预览或清理。创建响应丢失时保留原 operation 与资源记录并对账，不能新建一批来验证上一批是否存在。
 
 依据：[注册表](../../../../integrations/sandboxes/registry.ts)、[生命周期策略](../../../serverless-sessions.md)。下一步：[组合选择](choose.md)、[网络策略](../build/sandbox-policy.md)、[资源对账](../operate/reconciliation.md)。
+
+## 能力标签与验证状态分开阅读
+
+| 标签 | 本页中的含义 |
+| --- | --- |
+| 支持 | 当前连接器声明对应接口，例如十一项均声明 files、commands、preview；实际权限和目标场景仍需另行验证。 |
+| 有条件 | 接口有明确分发或生命周期前提，例如 E2B 公有 OCI 准备，或只保留文件系统而不承诺进程内存。 |
+| 不支持 | 当前连接器缺少该接口，上表以“否”表示；不能由此推断供应商其他产品也无此能力。 |
+| 未知 | 证据不足以确定目标真实行为、账户条件或计费状态；其他能力通过不能将其改成“支持”。 |
+
+允许列表的“是”表示连接器支持，不是所有域名或绕过情形的统一保证。OCI 单元格带镜像分发条件；空闲列只命名策略，不表示清理状态，也不证明内存保留。执行和恢复结果见[已验证组合](verified-combinations.md)，配置与生命周期细节见[Sandbox Provider 契约](../../../sandbox-providers.md)。
+
+编辑依据：十一行及能力标记已与导出的 `sandboxConnections` 注册表比较，策略描述另行依据生命周期契约。注册表 `evidence` 标签仍是声明，不独立证明每个单元格的真实旅程。注册表或连接器变化后，需要重新核对本表及对应 Provider 页。

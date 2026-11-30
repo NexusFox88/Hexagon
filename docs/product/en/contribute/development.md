@@ -1,6 +1,8 @@
 # Set up a development environment
 
-Use this tutorial to run the control plane and make a first documentation change without provider or model credentials. Local development refers to the control plane; real execution still uses cloud sandboxes. Project code is Apache-2.0. The public repository and contribution intake are not yet configured, so use your supplied source checkout rather than an invented clone URL.
+Use this tutorial to run the control plane and make a first documentation change without provider or model credentials. Local development refers to the control plane; real execution still uses cloud sandboxes. Project code is Apache-2.0. Get the source from the main repository, [NexusFox88/Hexagon](https://github.com/NexusFox88/Hexagon).
+
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
 
 ## Prepare isolated dependencies
 
@@ -16,9 +18,13 @@ npm --prefix sdk/typescript run build
 export DATABASE_URL='postgres://hexagon@127.0.0.1:5432/hexagon_dev'
 export TEST_DATABASE_URL='postgres://hexagon@127.0.0.1:5432/hexagon_test'
 export HEXAGON_DATA_DIR="$PWD/.local/contributor-dev"
+export PORT=18787
+export PREVIEW_PORT=18788
 ```
 
 The URLs are examples: substitute existing databases and your local authentication configuration. These commands do not create PostgreSQL or its databases. Keep credentials out of committed files. The virtual environment supplies Python packaging tools required by installed-package verification; package installation may access registries.
+
+The two ports isolate the management API and private preview listener. Verify they are free and keep the same settings for start/status/stop. No credential listener or tunnel is required. A different data directory alone does not isolate a reused database.
 
 ## Start and inspect the control plane
 
@@ -28,7 +34,7 @@ npm run local -- start
 npm run local -- status
 ```
 
-The managed launcher applies migrations and stores identity, encryption material, settings, and logs in the selected data directory. Open `http://127.0.0.1:8787/console/`. Inspect authenticated health through the launcher; a listening socket alone is not readiness. `doctor` reports optional cloudflared and OpenSSH availability too: cloudflared is needed for temporary development credential ingress, and OpenSSH is needed for Instabox. See [installation](../start/install.md) for ingress configuration before cloud execution.
+The managed launcher applies migrations and stores identity, encryption material, settings, and logs in the selected data directory. Open `http://127.0.0.1:18787/console/`. Inspect authenticated health through the launcher; a listening socket alone is not readiness. `doctor` reports Python and OpenSSH availability for connectors that require them. No cloudflared or public ingress is required for model execution.
 
 A development Console can be inspected without creating cloud connections. Do not enable cloud runners as part of this first change. If the port is occupied or startup remains pending, inspect the selected private service log and process identity before attempting another start. Keep development and personal installations in separate databases/data directories and use distinct ports if running simultaneously.
 
@@ -55,6 +61,16 @@ npm run release:check
 ```
 
 Both verification commands require the exported `TEST_DATABASE_URL`. `verify` runs TypeScript checking and Vitest; installed-package verification builds and consumes a Python wheel and npm tarball in temporary directories. Neither command is real cloud acceptance. Review the exact scope and additional startup/backup requirements in [testing](testing.md). A release audit is a check, not publication authorization.
+
+## Identify the check that failed
+
+| Failure | Inspect and resolve before continuing |
+| --- | --- |
+| `TEST_DATABASE_URL is required` | The verification gate has stopped before its checks. Export the disposable test database URL in this shell; do not remove the guard or count the run as passed. |
+| Connection refused or authentication failure | Check the intended PostgreSQL server, role and database. Installing npm dependencies does not start PostgreSQL. |
+| Python wheel build cannot find setuptools | Confirm the active Python environment contains the documented build tools; package verification uses `--no-build-isolation`. |
+| Service process exists but cannot be authenticated | Inspect this data directory's process identity, selected API port and private log. The launcher intentionally avoids signalling an unverified process. |
+| Source checks pass but package consumption fails | Inspect the built wheel/tarball and installed consumer test; source imports alone do not validate the distributed SDK. |
 
 ## Finish the local exercise
 

@@ -2,6 +2,8 @@
 
 应用 Token 用于可信应用后端执行已配置任务，管理 Token 要求 owner 身份。这些接口不会创建租户、轮换 owner 凭据或赋予任意自定义 scope。Application 角色采用服务端路由白名单，应用仍须对自己的用户和业务资源做授权。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
+
 以下路由均位于 `/v1`。认证缺失、过期或撤销返回 `401 unauthorized`；application 身份尝试管理 Token 返回 `403 owner_token_required`。示例的 HEXAGON_API_TOKEN 必须是 owner Token，HEXAGON_API_URL 不包含 `/v1`。不要开启 shell 跟踪或将含 Token 的响应放入公共日志。
 
 ## 列出元数据
@@ -25,7 +27,7 @@ curl --fail-with-body --silent --show-error \
 | label | 必填字符串，先 trim，再检查 1–200 字符 |
 | expires_in_days | 可选 1–365 整数，默认 30 |
 
-成功返回 **200**，不是 201；包含 id、label、role:application、expires_at、created_at、token，响应头为 Cache-Control:no-store。生成值以 hx_app_ 开头，服务端存储 SHA-256 摘要。本次响应是取得明文值的机会，列表接口不能恢复明文。
+成功返回 **201**；包含 id、label、role:application、expires_at、created_at、token，响应头为 Cache-Control:no-store。生成值以 hx_app_ 开头，服务端存储 SHA-256 摘要。本次响应是取得明文值的机会，列表接口不能恢复明文。
 
 请在新的私有目录执行。以下命令会创建凭据，并将完整响应保存到私有文件：
 
@@ -76,4 +78,17 @@ Application Token 可以使用允许的任务路由，包括创建 Session、提
 
 安装替代凭据后，使用它执行一个允许的读取，并确认旧凭据的新请求返回 401。Owner 凭据与应用后端运行 Token、浏览器客户端分开管理。轮换是凭据操作，不是应用部署，也不保证零停机。
 
-来源：[Token 操作与角色白名单](../../../../modules/credentials/application-tokens.ts)、[认证](../../../../modules/credentials/api-auth.ts)、[路由状态码和响应头](../../../../apps/control-plane/server.ts)。示例经过源码审阅，本轮没有创建、轮换或撤销任何凭据。下一步：[身份操作指南](../operate/access-control.md)、[HTTP 总览](http.md)。
+来源：[Token 操作与角色白名单](../../../../modules/credentials/application-tokens.ts)、[认证](../../../../modules/credentials/api-auth.ts)、[路由状态码和响应头](../../../../apps/control-plane/server.ts)。[凭据契约审阅](../../../../testing/evidence/2026-11-20-credential-http-contract-review.json)使用当前处理器、真实 PostgreSQL 与独立测试身份验证了创建状态码和 no-store 响应头、元数据脱敏、轮换保留到期时间、旧 Token 拒绝、新 Token 可用、重复撤销、无效输入和跨租户拒绝。测试凭据随后已清理。检查使用 Fastify 注入，不是网络代理/TLS 测试或云任务验收。
+
+## 按操作选择恢复方式
+
+| 操作 | 成功响应 | 响应丢失后的处理 |
+| --- | --- | --- |
+| 列表 | `200`，只有元数据 | 可以重新读取，但无法恢复明文 |
+| 创建 | `201`，新 ID 与明文 Token | 用 owner 查询元数据，确认并撤销未使用项后再明确创建；label 不是唯一请求标识 |
+| 轮换 | `200`，替代 ID/Token，保留原到期时间 | 旧凭据可能已经失效；检查元数据并对账替代凭据的交付，不要期望重试旧 ID 轮换能取回明文 |
+| 撤销 | `200`，ID 与首次撤销时间 | 对同一 application ID 重复撤销保留时间戳，但不会回滚已经认证通过的工作 |
+
+客户端应将创建的 `201` 识别为成功，不能因状态码意外而再次创建 Token。轮换与撤销仍返回 `200`。应按精确端点契约处理，不要给所有 Token 变更套用同一个状态码。
+
+下一步：[身份操作指南](../operate/access-control.md)、[HTTP 总览](http.md)。

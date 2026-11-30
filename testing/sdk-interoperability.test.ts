@@ -33,7 +33,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Python/TypeScript public SDK in
       expect(catalog.applications.find((item: any) => item.id === 'trello').credential_fields.map((field: any) => field.name)).toEqual(['api_key', 'token']);
       await client.configureApplicationOAuth('notion', {client_id:'sdk-client',client_secret:'sdk-oauth-private',redirect_uri:`${base}/oauth/callback`});
       expect(JSON.stringify(await client.applications())).not.toContain('sdk-oauth-private');
-      const appConnection = await client.createConnection({kind:'tool',provider:'notion',name:'SDK OAuth fixture',config:{authentication:'oauth',operations:['read_page']}});
+      const appConnection = await client.createConnection({kind:'tool',execution:{location:'control_plane'},provider:'notion',name:'SDK OAuth fixture',config:{authentication:'oauth',operations:['read_page']}});
       const appFlow = await client.authorizeConnection(appConnection.id);
       expect(new URL(appFlow.authorization_url).origin).toBe('https://api.notion.com');
       expect((await client.authorizationFlow(appFlow.id)).status).toBe('pending');
@@ -47,10 +47,17 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Python/TypeScript public SDK in
       }
       const managed = await client.createSecret({name:'SDK credential',value:'sdk-secret-original'});
       expect(JSON.stringify(await client.listSecrets())).not.toContain('sdk-secret-original');
-      const http = await client.createConnection({kind:'http',provider:'http',name:'SDK HTTP',secret_id:managed.id,config:{endpoint:'https://example.com',authentication:{type:'bearer'},access:{rules:[{methods:['GET'],path:'/data'}]}}});
-      await client.validateConnection(http.id);await client.updateConnection(http.id,{enabled:true});
-      const agent = await client.createAgent({ name: 'Protocol fixture',identity:{name:'Atlas'},instructions:'Cite evidence',context:{text:'ORBIT'}, harness: { id: 'fixture', version: '1' }, env: { APP_MODE: 'default-value', DEFAULT_ONLY: 'inherited-value' } });
-      const definition = { agent_id: agent.id, sandbox_connection_id: ids.sandbox!, model_connection_id: ids.model!,connections:{data:http.id} };
+      await expect(client.createConnection({kind:'http',provider:'http',name:'Retired HTTP',secret_id:managed.id,config:{}})).rejects.toMatchObject({code:'protected_http_retired_use_tools'});
+      const legacyConnection=randomUUID();
+      await pool.query("INSERT INTO connections(tenant_id,id,kind,provider,name,config,status,enabled) VALUES($1,$2,'http','http','Historical protected API','{}','ready',true)",[tenant,legacyConnection]);
+      expect(await client.connection(legacyConnection)).toMatchObject({kind:'http'});
+      await expect(client.validateConnection(legacyConnection)).rejects.toMatchObject({code:'protected_http_retired_use_tools'});
+      await expect(client.updateConnection(legacyConnection,{enabled:true})).rejects.toMatchObject({code:'protected_http_retired_use_tools'});
+      await expect(client.updateConnection(legacyConnection,{credential:'replacement'})).rejects.toMatchObject({code:'protected_http_retired_use_tools'});
+      await client.updateConnection(legacyConnection,{enabled:false});
+      await client.deleteConnection(legacyConnection);
+      const agent = await client.createAgent({ credential_mode:'sandbox', name: 'Protocol fixture',identity:{name:'Atlas'},instructions:'Cite evidence',context:{text:'ORBIT'}, harness: { id: 'fixture', version: '1' }, env: { APP_MODE: 'default-value', DEFAULT_ONLY: 'inherited-value' } });
+      const definition = { credential_mode:'sandbox' as const, agent_id: agent.id, sandbox_connection_id: ids.sandbox!, model_connection_id: ids.model!,connections:{} };
       expect((await client.preflightSession(definition)).ready).toBe(true);
       const session = await client.createSession({ ...definition, env: { APP_MODE: 'typescript-value' } });
       expect(session.env_names).toEqual(['APP_MODE', 'DEFAULT_ONLY']);
@@ -60,13 +67,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Python/TypeScript public SDK in
       expect((await client.sessionActivity('24h')).buckets).toHaveLength(24);
 
       expect(await client.sessionEnvironment(session.id)).toMatchObject({env:{APP_MODE:'typescript-value',DEFAULT_ONLY:'inherited-value'}});
-      expect((await client.sessionAuthorization(session.id)).connections.find((c:any)=>c.id===http.id).state).toBe('ready');
+      expect((await client.sessionAuthorization(session.id)).connections.find((c:any)=>c.id===ids.model).raw_secret_in_sandbox).toBe(true);
       const initialization=await client.sessionInitialization(session.id);
       expect(initialization.definition.identity).toEqual({name:'Atlas'});
       expect(initialization.definition.instructions).toBe('Cite evidence');
       expect(initialization.source).toEqual({kind:'agent',agent_id:agent.id,agent_revision:1});
       expect(initialization.environment).toEqual({names:['APP_MODE','DEFAULT_ONLY'],values_redacted:true});
-      expect(initialization.definition.protected_api_bindings).toEqual({data:http.id});
+      expect(initialization.definition.protected_api_bindings).toEqual({});
       expect(initialization.definition.connections.find(c=>c.id===ids.model)?.name).toBe('model');
       expect(JSON.stringify(initialization)).not.toContain('typescript-value');
       expect(JSON.stringify(initialization)).not.toContain('sdk-secret-original');
@@ -120,7 +127,20 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Python/TypeScript public SDK in
       await client.cancel(continued.id);
       await client.close(result.session); await client.close(session.id);
       const changed=await client.updateSecret(managed.id,{value:'sdk-secret-rotated'});expect(changed.version).toBe(2);
-      await client.deleteConnection(http.id);await client.deleteSecret(managed.id);
+      await client.deleteSecret(managed.id);
+      // An active event subscriber must not keep shutdown alive or cancel a Run.
+      const offlineRun = randomUUID();
+      await pool.query("INSERT INTO runs(tenant_id,id,session_id,idempotency_key,request_hash,input,state) VALUES($1,$2,$3,$2,'fixture','Shutdown fixture','running')", [tenant, offlineRun, session.id]);
+      await pool.query("INSERT INTO events(tenant_id,run_id,type,data) VALUES($1,$2,'run.running','{}')", [tenant, offlineRun]);
+      const abort = new AbortController();
+      const response = await fetch(`${base}/v1/runs/${offlineRun}/stream`, { headers: { authorization: `Bearer ${token}` }, signal: abort.signal });
+      const reader = response.body!.getReader();
+      expect((await reader.read()).done).toBe(false);
+      let forced = false;
+      const timeout = setTimeout(() => { forced = true; abort.abort(); }, 2000);
+      try { await app.close(); expect(forced).toBe(false); }
+      finally { clearTimeout(timeout); await reader.cancel().catch(() => {}); }
+      expect((await pool.query('SELECT state,cancel_requested FROM runs WHERE tenant_id=$1 AND id=$2', [tenant, offlineRun])).rows[0]).toEqual({state:'running',cancel_requested:false});
     } finally {
       await app.close();
       for (const table of ['session_lifecycle_events','application_oauth_flows','application_oauth_clients','access_grants','session_connections','events', 'runs', 'session_inputs', 'sessions', 'agents', 'connections', 'managed_secrets','secrets', 'api_keys', 'harness_packages', 'tenants']) await pool.query(`DELETE FROM ${table} WHERE ${table === 'tenants' ? 'id' : 'tenant_id'}=$1`, [tenant]);
@@ -151,10 +171,7 @@ temp=h.create_secret(name='Python credential',value='python-secret')
 assert h.update_secret(temp['id'],name='Renamed')['name']=='Renamed'
 h.delete_secret(temp['id'])
 assert h.preflight_session(**c['definition'])['ready']
-grant=h.create_access(c['session'],c['definition']['connections']['data'])
-assert len(grant['token'])==64
-assert 'token' not in json.dumps(h.list_access(c['session']))
-h.revoke_access(grant['id'])
+assert not hasattr(h,'create_access')
 
 a=h.create_agent(name='Python env fixture',harness={'id':'fixture','version':'1'},env={'PY_DEFAULT':'python-agent-default'})
 assert a['env_names']==['PY_DEFAULT']
@@ -164,7 +181,7 @@ assert h.session_environment(c['session'])['env']['APP_MODE']=='typescript-value
 assert h.session_authorization(c['session'])['session_id']==c['session']
 assert snapshot['schema_version']==1
 assert snapshot['source']['agent_revision']==1
-assert snapshot['definition']['protected_api_bindings']=={'data':c['definition']['connections']['data']}
+assert snapshot['definition']['protected_api_bindings']=={}
 assert snapshot['environment']=={'names':['APP_MODE','DEFAULT_ONLY'],'values_redacted':True}
 assert 'typescript-value' not in json.dumps(snapshot)
 assert h.tool_calls(c['run'])['calls']==[]
@@ -195,9 +212,9 @@ print(json.dumps({'app_flow':app_flow['id'],'package_digest':registered['digest'
     const child = spawn('python3', ['-c', script], { env: { ...process.env, PYTHONPATH: process.env.HEXAGON_TEST_PYTHON_PATH || resolve('sdk/python') }, stdio: ['pipe', 'pipe', 'pipe'] });
     let output = '';
     child.stdout.on('data', chunk => { output += chunk; });
-    child.stderr.resume();
+    let diagnostic='';child.stderr.on('data',chunk=>diagnostic+=chunk);
     child.on('error', reject);
-    child.on('close', code => { if (code !== 0) reject(new Error(`Python SDK protocol test exited ${code}`)); else { try { done(JSON.parse(output)); } catch (error) { reject(error); } } });
+    child.on('close', code => { if (code !== 0) reject(new Error(`Python SDK protocol test exited ${code}: ${diagnostic}`)); else { try { done(JSON.parse(output)); } catch (error) { reject(error); } } });
     child.stdin.end(JSON.stringify(config));
   });
 }

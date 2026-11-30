@@ -2,9 +2,9 @@
 
 **面向应用、可自托管的 Agent 控制平面。** 通过 Python、TypeScript 或 REST 创建有状态的 Session，在云 Sandbox 执行 Agent 任务，读取持久事件，并获取结果与产物。Console 管理连接和执行，所选 Harness 在 Sandbox 内运行 Agent。
 
-[**访问官网 ↗**](https://hexagon.autos) · [English](README.md) · [产品文档](https://docs.hexagon.autos/zh-CN) · [第一个 Session](https://docs.hexagon.autos/zh-CN/start/first-session) · [编程 Agent 指南](https://docs.hexagon.autos/zh-CN/agents)
+[**访问官网 ↗**](https://hexagon.autos) · [GitHub 主仓库](https://github.com/NexusFox88/Hexagon) · [English](README.md) · [产品文档](https://docs.hexagon.autos/zh-CN) · [第一个 Session](https://docs.hexagon.autos/zh-CN/start/first-session) · [编程 Agent 指南](https://docs.hexagon.autos/zh-CN/agents)
 
-**当前处于 Developer Preview 准备阶段，不是稳定公开发行版。** 本 checkout 有限定范围的真实云证据，不证明所有 Sandbox × Harness 组合兼容。[release-policy.json](release-policy.json)中的公开发布批准仍未完成。项目代码采用 [Apache-2.0](LICENSE)，并保留适用的[第三方声明](THIRD_PARTY_NOTICES.md)。
+Hexagon 是开源、自托管的 Agent 控制平面，采用 [Apache-2.0](LICENSE)，并保留适用的[第三方声明](THIRD_PARTY_NOTICES.md)。请按所选 Sandbox、Harness、模型协议和 SDK 查看[兼容性与验收证据](docs/release/support.md)；集成存在不代表所有组合都已验证。
 
 ## 可以构建什么
 
@@ -24,15 +24,16 @@ flowchart LR
   A[应用 / SDK] --> C[控制平面]
   B[Console] --> C
   C --> S[云 Sandbox: Runtime + Harness]
-  S -->|作用域受限的访问| C
-  C --> E[模型端点与 Tools]
+  S -->|直连调用| E[模型端点与普通 Tools]
 ```
 
 ## 从源码启动
 
-准备 Node.js 22.19+、已创建的专用 PostgreSQL 数据库；Python 客户端需要 Python 3.10+。临时开发凭据入口使用 cloudflared，Provider 专属依赖见[安装指南](https://docs.hexagon.autos/zh-CN/start/install)。
+准备 Node.js 22.19+、已创建的专用 PostgreSQL 数据库；Python 客户端需要 Python 3.10+。无需临时凭证隧道，Provider 专属依赖见[安装指南](https://docs.hexagon.autos/zh-CN/start/install)。
 
 ```sh
+git clone https://github.com/NexusFox88/Hexagon.git
+cd Hexagon
 npm ci
 # 替换为已存在的专用数据库及本机认证配置。
 export DATABASE_URL='postgres://YOUR_USER@127.0.0.1:5432/hexagon'
@@ -41,11 +42,15 @@ npm run local -- start
 npm run local -- status
 ```
 
-打开[本地 Console](http://127.0.0.1:8787/console/)。本地 Console 与 `Hexagon.local()` 使用工作区发现，hosted 客户端使用显式凭据。以上命令不会创建 PostgreSQL 或数据库。执行云任务前，按[安装指南](https://docs.hexagon.autos/zh-CN/start/install)准备数据目录、ingress 和 SDK。
+已有源码检出时直接在仓库根目录执行，无需再次克隆。打开[本地 Console](http://127.0.0.1:8787/console/)。本地 Console 与 `Hexagon.local()` 使用工作区发现，hosted 客户端使用显式凭据。以上命令不会创建 PostgreSQL 或数据库。执行云任务前，按[安装指南](https://docs.hexagon.autos/zh-CN/start/install)准备数据目录和 SDK。
 
-然后完成[第一个 Session](https://docs.hexagon.autos/zh-CN/start/first-session)：接入并验证一个 Sandbox 和模型，选择兼容 Harness，提交任务，检查结果与产物，关闭 Session 并验证产物保留。不必先保存 Agent，也不需要先接入 Tools 或 OAuth。云资源与模型调用使用你的账户，可能产生费用。
+然后完成[第一个 Session](https://docs.hexagon.autos/zh-CN/start/first-session)：接入、验证并显式启用一个 Sandbox 和模型，选择兼容 Harness，提交任务，检查结果与产物，关闭 Session 并验证产物保留。不必先保存 Agent，也不需要先接入 Tools 或 OAuth。云资源与模型调用使用你的账户，可能产生费用。
 
 教程提供完整的 [Python](examples/documentation/first-session.py) 和 [TypeScript](examples/documentation/first-session.ts) 程序，保留私有执行记录并检查清理。按教程配置依赖和连接 ID 后运行，不应脱离前置条件直接执行。Console 的 API Playground 也可以根据所选连接生成调用。
+
+[2026-11-30 干净安装验收](testing/evidence/2026-11-30-release-readiness-journey.md)覆盖 GUI 配置、Python／TypeScript SDK、E2B／Pi 1.5.2／MiniMax Chat Completions 与真实 Exa 调用。两种 SDK 均验证暂停唤醒、文件与会话恢复、控制面进程离线三分钟期间继续执行、重启后取回结果；三个测试 Session 及云资源已全部清理。更多组合见[系统验收矩阵](testing/evidence/2026-11-29-expanded-autonomous-matrix.md)，失败、未验证与不支持的情况分别记录。
+
+公开源码与发行包、包仓库发布是不同事项；[发行检查](release-policy.json)仍保留相应审查要求，不承诺所有组合兼容或稳定版 SLA。
 
 ## 继续构建产品
 
@@ -59,7 +64,7 @@ npm run local -- status
 
 ## 执行与安全边界
 
-Local 与 hosted 描述控制平面，真实执行使用云 Sandbox。Runtime 监督 Harness 进程；Provider 及上游原始凭据保留在控制平面。guest 获得作用域受限的访问，其权限仍需管理。数据库与匹配的加密密钥一起保护；临时凭据入口不能暴露管理 API，hosted 部署需配置适当的稳定 HTTPS 入口。参见[安全说明](SECURITY.md)。
+Local 与 hosted 描述控制平面，真实执行使用云 Sandbox。Runtime 监督 Harness，普通模型与 Tool 调用在 Sandbox 内闭环。Sandbox 管理凭据留在控制平面；模型采用已实现的原厂注入或显式 guest 交付，带鉴权的本地 Tool 需要显式 guest 交付。需要人工审批或访问企业内网的 Tool 可选择控制平面执行，但依赖其在线。无需反向凭据隧道。数据库与匹配加密密钥一起保护，参见[安全说明](SECURITY.md)。
 
 断开事件流不取消 Run。不再使用的 Session 需要显式关闭并确认清理。暂停不统一等于免费，部分过期与清理机制依赖控制平面持续在线。远程结果未知时先[对账](https://docs.hexagon.autos/zh-CN/operate/reconciliation)，不能盲重试。
 
@@ -67,7 +72,7 @@ Local 与 hosted 描述控制平面，真实执行使用云 Sandbox。Runtime �
 
 ## 参与贡献
 
-从[开发环境](https://docs.hexagon.autos/zh-CN/contribute/development)、[代码边界](https://docs.hexagon.autos/zh-CN/contribute/codebase)和 [CONTRIBUTING.md](CONTRIBUTING.md)开始。公共贡献入口尚未配置，这些指南说明仓库的工程要求。
+从[开发环境](https://docs.hexagon.autos/zh-CN/contribute/development)、[代码边界](https://docs.hexagon.autos/zh-CN/contribute/codebase)和 [CONTRIBUTING.md](CONTRIBUTING.md)开始。使用[主仓库](https://github.com/NexusFox88/Hexagon)实际提供的贡献入口与规则；这些指南说明仓库的工程要求。
 
 安装开发依赖后，使用隔离测试数据库：
 
@@ -81,3 +86,5 @@ npm run release:check
 两个验证门禁都要求测试数据库；安装包验证还需要 Python 打包工具。不配置数据库而只运行 `npm test` 可能缺少数据库覆盖。确定性检查与显式、可能计费的实云验收分开。按[测试指南](https://docs.hexagon.autos/zh-CN/contribute/testing)记录实际结果并保留失败证据。
 
 [发布清单](docs/release/checklist.md) · [支持范围与证据](docs/release/support.md) · [第三方声明](THIRD_PARTY_NOTICES.md)。发布检查不会执行发布，公开发布前置条件仍未完成。
+
+[自主执行矩阵](testing/autonomous-execution-matrix.md)重新验证控制平面停止期间的模型／Tool 执行、结果取回和暂停唤醒连续性。历史代理架构的通过记录不能证明这一新契约。

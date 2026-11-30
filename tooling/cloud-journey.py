@@ -29,11 +29,11 @@ try:
  else:r['registered']=cfg['harnesses'][name]
  save()
  if cfg.get('profile')=='conversation':
-  s=c.create_session(harness=r['registered'],sandbox_connection_id=cfg['sandbox'],model_connection_id=cfg['model'],name=name+' · Python conversation acceptance',resources={'timeout_seconds':1800});r['session']=s['id'];save()
+  s=c.create_session(harness=r['registered'],sandbox_connection_id=cfg['sandbox'],credential_mode=cfg.get('credential_mode','provider_native'),model_connection_id=cfg['model'],name=name+' · Python conversation acceptance',resources={'timeout_seconds':1800});r['session']=s['id'];save()
   first=c.submit(s['id'],'Remember OCTAGON-73 for the next turn. Reply OCTAGON-73.',str(uuid.uuid4()));r['first_run']=first['id'];save();r['first']=wait(first['id']);assert r['first']['state']=='completed' and 'OCTAGON-73' in r['first']['output']['text']
   second=c.submit(s['id'],'What exact passphrase did I ask you to remember?',str(uuid.uuid4()));r['second_run']=second['id'];save();r['second']=wait(second['id']);assert r['second']['state']=='completed' and 'OCTAGON-73' in r['second']['output']['text'];r['passed']=True;r['profile']='conversation'
  else:
-  s=c.create_session(harness=r['registered'],sandbox_connection_id=cfg['sandbox'],model_connection_id=cfg.get('model_by_harness',{}).get(name,cfg.get('chat') if name=='hermes' else cfg['model']),name=name+' · Python cloud journey',tools={'wiki':cfg['tool']},env={'APP_ACCEPTANCE_CLIENT':'python'},resources={'timeout_seconds':1800});r['session']=s['id'];save()
+  s=c.create_session(harness=r['registered'],sandbox_connection_id=cfg['sandbox'],credential_mode=cfg.get('credential_mode','provider_native'),model_connection_id=cfg.get('model_by_harness',{}).get(name,cfg.get('chat') if name=='hermes' else cfg['model']),name=name+' · Python cloud journey',tools={'wiki':cfg['tool']},env={'APP_ACCEPTANCE_CLIENT':'python'},resources={'timeout_seconds':1800});r['session']=s['id'];save()
   r['initialization']=c.session_initialization(s['id']);c.upload(s['id'],{'input.txt':b'PYTHON_INPUT_OK'})
   key=str(uuid.uuid4());first=c.submit(s['id'],'This is the FIRST turn. For the next turn remember the literal passphrase OCTAGON-73 supplied here; do not search for it. Read only ./input.txt, then immediately reply CLOUD_PYTHON_OK, the file contents, and OCTAGON-73. Do not search directories or call remote tools.',key);r['first_run']=first['id'];save()
   assert c.submit(s['id'],'This is the FIRST turn. For the next turn remember the literal passphrase OCTAGON-73 supplied here; do not search for it. Read only ./input.txt, then immediately reply CLOUD_PYTHON_OK, the file contents, and OCTAGON-73. Do not search directories or call remote tools.',key)['id']==first['id']

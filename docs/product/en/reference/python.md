@@ -1,6 +1,10 @@
+> Execution contract update (2026-11-29): Sessions and Agent definitions accept optional `output_schema`. Run output reports validation separately from execution state and retains the original answer. Preflight separates declared capabilities from scoped cloud observations. See [execution contracts and result recovery](../../../execution-result-contract.md) and [fresh verification evidence](../../../../testing/evidence/2026-11-29-execution-contracts.md).
+
 # Python SDK reference
 
 The current package is `hexagon-agent-sdk` version `0.1.0`, imported as `hexagon`, requiring Python 3.10+. Install from this checkout until a verified public distribution is available:
+
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
 
 ```sh
 python3 -m venv .venv
@@ -36,84 +40,80 @@ The following signatures and request expressions are generated from the Python A
 
 <!-- python-methods:begin -->
 
-| Signature (self/cls omitted) | HTTP mapping / return mode |
-| --- | --- |
-| `local(*, data_directory=None, base_url=None, timeout=90)` | Local discovery → Hexagon instance / 本地发现 |
-| `__init__(base_url, token, timeout=90)` | Hexagon instance; no HTTP request / 无请求 |
-| `request(method, path, body=None, headers=None)` | JSON-decoded value; 204 → None |
-| `create_preview(session_id, port, ttl_seconds=600)` | `POST` `f"/sessions/{quote(session_id, safe='')}/previews"` |
-| `revoke_preview(preview_id)` | `DELETE` `f"/previews/{quote(preview_id, safe='')}"` |
-| `register_harness(*, image, **configuration)` | `POST` `'/harnesses'` |
-| `register_harness_package(**package)` | `POST` `'/harness-packages'` |
-| `catalog()` | `GET` `'/catalog'` |
-| `applications()` | `GET` `'/applications'` |
-| `configure_application_oauth(provider, **configuration)` | `PUT` `f"/applications/{quote(provider, safe='')}/oauth-client"` |
-| `authorize_connection(connection_id)` | `POST` `f"/connections/{quote(connection_id, safe='')}/authorize"` |
-| `authorization_flow(flow_id)` | `GET` `f"/authorization-flows/{quote(flow_id, safe='')}"` |
-| `cancel_authorization(flow_id)` | `DELETE` `f"/authorization-flows/{quote(flow_id, safe='')}"` |
-| `create_secret(*, name, value)` | `POST` `'/secrets'` |
-| `session_environment(session_id)` | `GET` `f"/sessions/{quote(session_id, safe='')}/environment"` |
-| `session_authorization(session_id)` | `GET` `f"/sessions/{quote(session_id, safe='')}/authorization"` |
-| `revoke_session_connection(session_id, connection_id)` | `DELETE` `f"/sessions/{quote(session_id, safe='')}/connections/{quote(connection_id, safe='')}"` |
-| `list_secrets()` | `GET` `'/secrets'` |
-| `secret(secret_id)` | `GET` `f"/secrets/{quote(secret_id, safe='')}"` |
-| `update_secret(secret_id, **changes)` | `PATCH` `f"/secrets/{quote(secret_id, safe='')}"` |
-| `delete_secret(secret_id)` | `DELETE` `f"/secrets/{quote(secret_id, safe='')}"` |
-| `create_access(session, connection_id)` | `POST` `f"/sessions/{quote(session, safe='')}/access"` |
-| `list_access(session)` | `GET` `f"/sessions/{quote(session, safe='')}/access"` |
-| `revoke_access(grant_id)` | `DELETE` `f"/access/{quote(grant_id, safe='')}"` |
-| `overview()` | `GET` `'/overview'` |
-| `list_sessions(**query)` | `GET` `'/sessions?' + urlencode(query)` |
-| `list_runs(**query)` | `GET` `'/runs?' + urlencode(query)` |
-| `pending(limit=25, offset=0)` | `GET` `f'/pending?limit={limit}&offset={offset}'` |
-| `approvals(run_id)` | `GET` `f"/runs/{quote(run_id, safe='')}/approvals"` |
-| `connection_dependencies(connection_id)` | `GET` `f"/connections/{quote(connection_id, safe='')}/dependencies"` |
-| `list_tokens()` | `GET` `'/tokens'` |
-| `create_token(label, expires_in_days=30)` | `POST` `'/tokens'` |
-| `rotate_token(token_id)` | `POST` `f"/tokens/{quote(token_id, safe='')}/rotate"` |
-| `revoke_token(token_id)` | `DELETE` `f"/tokens/{quote(token_id, safe='')}"` |
-| `deployment()` | `GET` `'/deployment'` |
-| `update_deployment(config, expected_revision)` | `PUT` `'/deployment'` |
-| `retry_ingress()` | `POST` `'/deployment/ingress/retry'` |
-| `resource_operations(limit=50, offset=0)` | `GET` `f'/resource-operations?limit={limit}&offset={offset}'` |
-| `resource_operation(operation_id)` | `GET` `f"/resource-operations/{quote(operation_id, safe='')}"` |
-| `review_resource_operation(operation_id, action, note='')` | `POST` `f"/resource-operations/{quote(operation_id, safe='')}/review"` |
-| `list_agents()` | `GET` `'/agents'` |
-| `agent(agent_id)` | `GET` `f"/agents/{quote(agent_id, safe='')}"` |
-| `revise_agent(agent_id, definition, expected_revision)` | `PUT` `f"/agents/{quote(agent_id, safe='')}"` |
-| `archive_agent(agent_id)` | `POST` `f"/agents/{quote(agent_id, safe='')}/archive"` |
-| `copy_agent(agent_id, name)` | `POST` `f"/agents/{quote(agent_id, safe='')}/copy"` |
-| `preflight_agent(definition, bindings)` | `POST` `'/agents/preflight'` |
-| `preflight_session(**definition)` | `POST` `'/sessions/preflight'` |
-| `list_connections()` | `GET` `'/connections'` |
-| `connection(connection_id)` | `GET` `f"/connections/{quote(connection_id, safe='')}"` |
-| `create_connection(**definition)` | `POST` `'/connections'` |
-| `discover_mcp_tools(connection_id)` | `POST` `f"/connections/{quote(connection_id, safe='')}/discover-mcp"` |
-| `connection_authorization(connection_id)` | `GET` `f"/connections/{quote(connection_id, safe='')}/authorization"` |
-| `disconnect_connection(connection_id)` | `POST` `f"/connections/{quote(connection_id, safe='')}/disconnect"` |
-| `validate_connection(connection_id)` | `POST` `f"/connections/{quote(connection_id, safe='')}/validate"` |
-| `update_connection(connection_id, **changes)` | `PATCH` `f"/connections/{quote(connection_id, safe='')}"` |
-| `delete_connection(connection_id)` | `DELETE` `f"/connections/{quote(connection_id, safe='')}"` |
-| `create_agent(*, env=None, **definition)` | `POST` `'/agents'` |
-| `create_session(*, env=None, **definition)` | `POST` `'/sessions'` |
-| `session_initialization(session_id)` | `GET` `f"/sessions/{quote(session_id, safe='')}/initialization"` |
-| `session(session_id)` | `GET` `f"/sessions/{quote(session_id, safe='')}"` |
-| `upload(session_id, files)` | `POST` `f"/sessions/{quote(session_id, safe='')}/files"` |
-| `submit(session_id, text, idempotency_key, *, origin=None)` | `POST` `f"/sessions/{quote(session_id, safe='')}/runs"` |
-| `run(run_id)` | `GET` `f"/runs/{quote(run_id, safe='')}"` |
-| `tool_calls(run_id)` | `GET` `f"/runs/{quote(run_id, safe='')}/tool-calls"` |
-| `deny_tool_authorization(run_id, call_id, request_hash)` | `POST` `f"/runs/{quote(run_id, safe='')}/tool-calls/{quote(call_id, safe='')}/deny-authorization"` |
-| `resolve_tool_call(run_id, call_id, **resolution)` | `POST` `f"/runs/{quote(run_id, safe='')}/tool-calls/{quote(call_id, safe='')}/resolve"` |
-| `cancel(run_id)` | `POST` `f"/runs/{quote(run_id, safe='')}/cancel"` |
-| `pause(session_id, scope='session')` | `POST` `f"/sessions/{quote(session_id, safe='')}/pause"` |
-| `resume(session_id)` | `POST` `f"/sessions/{quote(session_id, safe='')}/resume"` |
-| `session_activity(period='24h')` | `GET` `f'/sessions/activity?period={period}'` |
-| `close(session_id)` | `POST` `f"/sessions/{quote(session_id, safe='')}/close"` |
-| `decide(approval_id, approved)` | `POST` `f"/approvals/{quote(approval_id, safe='')}/decision"` |
-| `events(run_id, after='0')` | `GET` `f"/runs/{quote(run_id, safe='')}/events?after={quote(str(after), safe='')}"` |
-| `artifacts(run_id)` | `GET` `f"/runs/{quote(run_id, safe='')}/artifacts"` |
-| `download_artifact(artifact_id)` | `GET` `f"/artifacts/{quote(artifact_id, safe='')}/content"`; bytes |
-| `stream(run_id, after='0')` | `GET` `f"/runs/{quote(run_id, safe='')}/stream?after={quote(str(after), safe='')}"`; generator[dict] |
+| Signature (self/cls omitted) | HTTP mapping / return mode | Call context |
+| --- | --- | --- |
+| `local(*, data_directory=None, base_url=None, timeout=90)` | Local discovery → Hexagon instance | [Contract/errors](../operate/local-workspace.md) · [Example](python.md#client-and-identity) |
+| `__init__(base_url, token, timeout=90)` | Hexagon instance; no HTTP request | [Contract/errors](../operate/local-workspace.md) · [Example](python.md#client-and-identity) |
+| `request(method, path, body=None, headers=None)` | JSON-decoded value; 204 → None | [Contract/errors](http.md) · [Example](monitoring.md) |
+| `create_preview(session_id, port, ttl_seconds=600)` | `POST` `f"/sessions/{quote(session_id, safe='')}/previews"` | [Contract/errors](artifacts-previews.md) · [Example](../build/private-preview.md) |
+| `revoke_preview(preview_id)` | `DELETE` `f"/previews/{quote(preview_id, safe='')}"` | [Contract/errors](artifacts-previews.md) · [Example](../build/private-preview.md) |
+| `register_harness(*, image, **configuration)` | `POST` `'/harnesses'` | [Contract/errors](harness-registration.md) · [Example](../integrations/harnesses/oci.md) |
+| `register_harness_package(**package)` | `POST` `'/harness-packages'` | [Contract/errors](harness-registration.md) · [Example](../integrations/harnesses/source-package.md) |
+| `catalog()` | `GET` `'/catalog'` | [Contract/errors](harness-registration.md) · [Example](python.md#catalogs-and-oauth-consent-calls) |
+| `applications()` | `GET` `'/applications'` | [Contract/errors](oauth.md) · [Example](python.md#catalogs-and-oauth-consent-calls) |
+| `configure_application_oauth(provider, **configuration)` | `PUT` `f"/applications/{quote(provider, safe='')}/oauth-client"` | [Contract/errors](oauth.md) · [Example](python.md#catalogs-and-oauth-consent-calls) |
+| `authorize_connection(connection_id)` | `POST` `f"/connections/{quote(connection_id, safe='')}/authorize"` | [Contract/errors](oauth.md) · [Example](python.md#catalogs-and-oauth-consent-calls) |
+| `authorization_flow(flow_id)` | `GET` `f"/authorization-flows/{quote(flow_id, safe='')}"` | [Contract/errors](oauth.md) · [Example](python.md#catalogs-and-oauth-consent-calls) |
+| `cancel_authorization(flow_id)` | `DELETE` `f"/authorization-flows/{quote(flow_id, safe='')}"` | [Contract/errors](oauth.md) · [Example](python.md#catalogs-and-oauth-consent-calls) |
+| `create_secret(*, name, value)` | `POST` `'/secrets'` | [Contract/errors](secrets.md) · [Example](python.md#managed-secret-and-application-token-calls) |
+| `session_environment(session_id)` | `GET` `f"/sessions/{quote(session_id, safe='')}/environment"` | [Contract/errors](session-access.md) · [Example](session-access.md) |
+| `session_authorization(session_id)` | `GET` `f"/sessions/{quote(session_id, safe='')}/authorization"` | [Contract/errors](session-access.md) · [Example](session-access.md) |
+| `revoke_session_connection(session_id, connection_id)` | `DELETE` `f"/sessions/{quote(session_id, safe='')}/connections/{quote(connection_id, safe='')}"` | [Contract/errors](session-access.md) · [Example](session-access.md) |
+| `list_secrets()` | `GET` `'/secrets'` | [Contract/errors](secrets.md) · [Example](python.md#managed-secret-and-application-token-calls) |
+| `secret(secret_id)` | `GET` `f"/secrets/{quote(secret_id, safe='')}"` | [Contract/errors](secrets.md) · [Example](python.md#managed-secret-and-application-token-calls) |
+| `update_secret(secret_id, **changes)` | `PATCH` `f"/secrets/{quote(secret_id, safe='')}"` | [Contract/errors](secrets.md) · [Example](python.md#managed-secret-and-application-token-calls) |
+| `delete_secret(secret_id)` | `DELETE` `f"/secrets/{quote(secret_id, safe='')}"` | [Contract/errors](secrets.md) · [Example](python.md#managed-secret-and-application-token-calls) |
+| `overview()` | `GET` `'/overview'` | [Contract/errors](monitoring.md) · [Example](monitoring.md) |
+| `list_sessions(**query)` | `GET` `'/sessions?' + urlencode(query)` | [Contract/errors](monitoring.md) · [Example](monitoring.md) |
+| `list_runs(**query)` | `GET` `'/runs?' + urlencode(query)` | [Contract/errors](runs.md) · [Example](python.md#read-bounded-pages-of-run-summaries) |
+| `pending(limit=25, offset=0)` | `GET` `f'/pending?limit={limit}&offset={offset}'` | [Contract/errors](monitoring.md) · [Example](monitoring.md) |
+| `approvals(run_id)` | `GET` `f"/runs/{quote(run_id, safe='')}/approvals"` | [Contract/errors](approvals-tools.md) · [Example](../build/approvals.md) |
+| `connection_dependencies(connection_id)` | `GET` `f"/connections/{quote(connection_id, safe='')}/dependencies"` | [Contract/errors](connections.md) · [Example](python.md#connection-lifecycle-calls) |
+| `list_tokens()` | `GET` `'/tokens'` | [Contract/errors](tokens.md) · [Example](python.md#managed-secret-and-application-token-calls) |
+| `create_token(label, expires_in_days=30)` | `POST` `'/tokens'` | [Contract/errors](tokens.md) · [Example](python.md#managed-secret-and-application-token-calls) |
+| `rotate_token(token_id)` | `POST` `f"/tokens/{quote(token_id, safe='')}/rotate"` | [Contract/errors](tokens.md) · [Example](python.md#managed-secret-and-application-token-calls) |
+| `revoke_token(token_id)` | `DELETE` `f"/tokens/{quote(token_id, safe='')}"` | [Contract/errors](tokens.md) · [Example](python.md#managed-secret-and-application-token-calls) |
+| `deployment()` | `GET` `'/deployment'` | [Contract/errors](deployment.md) · [Example](deployment.md) |
+| `update_deployment(config, expected_revision)` | `PUT` `'/deployment'` | [Contract/errors](deployment.md) · [Example](deployment.md) |
+| `resource_operations(limit=50, offset=0)` | `GET` `f'/resource-operations?limit={limit}&offset={offset}'` | [Contract/errors](resource-operations.md) · [Example](../operate/reconciliation.md) |
+| `resource_operation(operation_id)` | `GET` `f"/resource-operations/{quote(operation_id, safe='')}"` | [Contract/errors](resource-operations.md) · [Example](../operate/reconciliation.md) |
+| `review_resource_operation(operation_id, action, note='')` | `POST` `f"/resource-operations/{quote(operation_id, safe='')}/review"` | [Contract/errors](resource-operations.md) · [Example](../operate/reconciliation.md) |
+| `list_agents()` | `GET` `'/agents'` | [Contract/errors](agents.md) · [Example](../build/agent-templates.md) |
+| `agent(agent_id)` | `GET` `f"/agents/{quote(agent_id, safe='')}"` | [Contract/errors](agents.md) · [Example](../build/agent-templates.md) |
+| `revise_agent(agent_id, definition, expected_revision)` | `PUT` `f"/agents/{quote(agent_id, safe='')}"` | [Contract/errors](agents.md) · [Example](../build/agent-templates.md) |
+| `archive_agent(agent_id)` | `POST` `f"/agents/{quote(agent_id, safe='')}/archive"` | [Contract/errors](agents.md) · [Example](../build/agent-templates.md) |
+| `copy_agent(agent_id, name)` | `POST` `f"/agents/{quote(agent_id, safe='')}/copy"` | [Contract/errors](agents.md) · [Example](../build/agent-templates.md) |
+| `preflight_agent(definition, bindings)` | `POST` `'/agents/preflight'` | [Contract/errors](agents.md) · [Example](../build/agent-templates.md) |
+| `preflight_session(**definition)` | `POST` `'/sessions/preflight'` | [Contract/errors](sessions.md) · [Example](../build/sandbox-policy.md) |
+| `list_connections()` | `GET` `'/connections'` | [Contract/errors](connections.md) · [Example](python.md#connection-lifecycle-calls) |
+| `connection(connection_id)` | `GET` `f"/connections/{quote(connection_id, safe='')}"` | [Contract/errors](connections.md) · [Example](python.md#connection-lifecycle-calls) |
+| `create_connection(**definition)` | `POST` `'/connections'` | [Contract/errors](connections.md) · [Example](python.md#connection-lifecycle-calls) |
+| `discover_mcp_tools(connection_id)` | `POST` `f"/connections/{quote(connection_id, safe='')}/discover-mcp"` | [Contract/errors](connections.md) · [Example](python.md#connection-lifecycle-calls) |
+| `connection_authorization(connection_id)` | `GET` `f"/connections/{quote(connection_id, safe='')}/authorization"` | [Contract/errors](oauth.md) · [Example](python.md#catalogs-and-oauth-consent-calls) |
+| `disconnect_connection(connection_id)` | `POST` `f"/connections/{quote(connection_id, safe='')}/disconnect"` | [Contract/errors](connections.md) · [Example](python.md#connection-lifecycle-calls) |
+| `validate_connection(connection_id)` | `POST` `f"/connections/{quote(connection_id, safe='')}/validate"` | [Contract/errors](connections.md) · [Example](python.md#connection-lifecycle-calls) |
+| `update_connection(connection_id, **changes)` | `PATCH` `f"/connections/{quote(connection_id, safe='')}"` | [Contract/errors](connections.md) · [Example](python.md#connection-lifecycle-calls) |
+| `delete_connection(connection_id)` | `DELETE` `f"/connections/{quote(connection_id, safe='')}"` | [Contract/errors](connections.md) · [Example](python.md#connection-lifecycle-calls) |
+| `create_agent(*, env=None, **definition)` | `POST` `'/agents'` | [Contract/errors](agents.md) · [Example](../build/agent-templates.md) |
+| `create_session(*, env=None, **definition)` | `POST` `'/sessions'` | [Contract/errors](sessions.md) · [Example](../../../../examples/documentation/first-session.py) |
+| `session_initialization(session_id)` | `GET` `f"/sessions/{quote(session_id, safe='')}/initialization"` | [Contract/errors](sessions.md) · [Example](../build/agent-templates.md) |
+| `session(session_id)` | `GET` `f"/sessions/{quote(session_id, safe='')}"` | [Contract/errors](sessions.md) · [Example](../../../../examples/documentation/inspect-run.py) |
+| `upload(session_id, files)` | `POST` `f"/sessions/{quote(session_id, safe='')}/files"` | [Contract/errors](sessions.md) · [Example](../build/project-context.md) |
+| `submit(session_id, text, idempotency_key, *, origin=None)` | `POST` `f"/sessions/{quote(session_id, safe='')}/runs"` | [Contract/errors](runs.md) · [Example](../build/backend-integration.md) |
+| `run(run_id)` | `GET` `f"/runs/{quote(run_id, safe='')}"` | [Contract/errors](runs.md) · [Example](../../../../examples/documentation/inspect-run.py) |
+| `tool_calls(run_id)` | `GET` `f"/runs/{quote(run_id, safe='')}/tool-calls"` | [Contract/errors](approvals-tools.md) · [Example](../build/tool-authorization.md) |
+| `deny_tool_authorization(run_id, call_id, request_hash)` | `POST` `f"/runs/{quote(run_id, safe='')}/tool-calls/{quote(call_id, safe='')}/deny-authorization"` | [Contract/errors](approvals-tools.md) · [Example](../build/tool-authorization.md) |
+| `resolve_tool_call(run_id, call_id, **resolution)` | `POST` `f"/runs/{quote(run_id, safe='')}/tool-calls/{quote(call_id, safe='')}/resolve"` | [Contract/errors](approvals-tools.md) · [Example](approvals-tools.md) |
+| `cancel(run_id)` | `POST` `f"/runs/{quote(run_id, safe='')}/cancel"` | [Contract/errors](runs.md) · [Example](../build/recovery.md) |
+| `pause(session_id, scope='session')` | `POST` `f"/sessions/{quote(session_id, safe='')}/pause"` | [Contract/errors](sessions.md) · [Example](../build/idle-and-wake.md) |
+| `resume(session_id)` | `POST` `f"/sessions/{quote(session_id, safe='')}/resume"` | [Contract/errors](sessions.md) · [Example](../build/idle-and-wake.md) |
+| `session_activity(period='24h')` | `GET` `f'/sessions/activity?period={period}'` | [Contract/errors](monitoring.md) · [Example](monitoring.md) |
+| `close(session_id)` | `POST` `f"/sessions/{quote(session_id, safe='')}/close"` | [Contract/errors](sessions.md) · [Example](../../../../examples/documentation/first-session.py) |
+| `decide(approval_id, approved)` | `POST` `f"/approvals/{quote(approval_id, safe='')}/decision"` | [Contract/errors](approvals-tools.md) · [Example](../build/approvals.md) |
+| `events(run_id, after='0')` | `GET` `f"/runs/{quote(run_id, safe='')}/events?after={quote(str(after), safe='')}"` | [Contract/errors](runs.md) · [Example](../../../../examples/documentation/inspect-run.py) |
+| `artifacts(run_id)` | `GET` `f"/runs/{quote(run_id, safe='')}/artifacts"` | [Contract/errors](artifacts-previews.md) · [Example](../build/artifacts.md) |
+| `download_artifact(artifact_id)` | `GET` `f"/artifacts/{quote(artifact_id, safe='')}/content"`; bytes | [Contract/errors](artifacts-previews.md) · [Example](../build/artifacts.md) |
+| `stream(run_id, after='0')` | `GET` `f"/runs/{quote(run_id, safe='')}/stream?after={quote(str(after), safe='')}"`; generator[dict] | [Contract/errors](runs.md) · [Example](../build/stream-events.md) |
 
 <!-- python-methods:end -->
 
@@ -135,7 +135,7 @@ Regenerate with `python3 tooling/generate-python-doc-index.py`. This extracts si
 | create_preview, revoke_preview, artifacts, download_artifact | Preview grant is sensitive; download returns bytes | [Previews](../build/private-preview.md), [artifacts](../build/artifacts.md) |
 | pause, resume, close, session_activity | Lifecycle requests are not proof of provider cleanup; period accepts only 24h/7d | [Idle and wake](../build/idle-and-wake.md) |
 | Secret, access, OAuth and Token methods | Sensitive management operations; preserve tenant boundaries and do not log returned credentials/grants | [Access control](../operate/access-control.md), [credentials](../operate/credentials.md) |
-| deployment, update_deployment, retry_ingress, resource_operation* | Revision checks and persisted resource investigation; review does not prove absence | [CLI/configuration](configuration.md), [reconciliation](../operate/reconciliation.md) |
+| deployment, update_deployment, resource_operation* | Revision checks and persisted resource investigation; review does not prove absence | [CLI/configuration](configuration.md), [reconciliation](../operate/reconciliation.md) |
 
 ## Minimal contextual call sequence
 
@@ -165,9 +165,204 @@ Save the creation intent before creating; Session creation does not inherit Run 
 
 HTTP errors become `HexagonError(status, code)` with `http_error` fallback. Network errors, timeouts, JSON decoding and local discovery failures may be different exceptions. `stream` raises ConnectionError on truncated/unexpected EOF and returns normally on `stream.end`; there is no infinite reconnect loop. `session_activity` rejects invalid periods locally with ValueError. See [errors](errors.md) before retrying.
 
-`request(method, path, body=None, headers=None)` is the JSON escape hatch for implemented routes without convenience methods, such as listing one Session's Runs. It prepends `/v1`; it does not invent routes or bypass permissions. Browser preview transport, credential proxy traffic and OAuth browser redirects are not generic JSON SDK operations. The SDK has no full HTTP-schema model layer or built-in durable application journal.
+`request(method, path, body=None, headers=None)` is the JSON escape hatch for implemented routes without convenience methods, such as listing one Session's Runs. It prepends `/v1`; it does not invent routes or bypass permissions. Browser preview transport, OAuth browser redirects are not generic JSON SDK operations. The SDK has no full HTTP-schema model layer or built-in durable application journal.
 
-The method inventory is source-generated. Per-method executable examples and exhaustive response-schema review remain part of this draft's acceptance; the table alone does not fulfill them. Existing installed-package and cloud evidence keeps its original scope/date. This documentation pass does not claim a new complete SDK journey.
+The source-derived inventory, linked example callsites and return/error contract mapping have been reviewed for every public method. Linked examples share setup and normative HTTP contracts; their presence is not proof that every operation has been executed. Installed-package tests and cloud journeys retain their recorded scope and date. See [testing](../contribute/testing.md) for the distinction between source, type, deterministic and cloud evidence.
+
+## Managed Secret and application Token calls
+
+These independent helpers require an initialized **owner** client. Defining them makes no request; call only the operation you intend. Supply same-tenant resource IDs from your private management record and values from your credential storage. The snippets propagate errors and do not retry writes.
+
+### Store and inspect provider credentials
+
+```python
+def inspect_secrets(client, secret_id):
+    metadata = client.list_secrets()['secrets']
+    detail = client.secret(secret_id)
+    return metadata, detail
+
+
+def create_managed_secret(client, name, value):
+    created = client.create_secret(name=name, value=value)
+    return {'id': created['id'], 'version': created['version']}
+
+
+def replace_managed_secret_value(client, secret_id, new_value):
+    changed = client.update_secret(secret_id, value=new_value)
+    return {'id': changed['id'], 'version': changed['version']}
+
+
+def delete_unused_managed_secret(client, secret_id):
+    # Server rechecks dependencies; a preceding GET cannot reserve deletion.
+    client.delete_secret(secret_id)  # HTTP 204 -> None
+```
+
+`inspect_secrets` / `inspectSecrets` returns metadata and dependency information, never the stored value. Its Session dependency array is bounded and is not a full historical audit. Creation returns an ID/version to persist; a name is not a deduplication key.
+
+Value replacement invalidates referencing connections: they become disabled and draft and require validation before explicit enablement. The returned Secret version is an observation, not an optimistic-lock condition. Do not call this helper again automatically after a timeout: inspect the original Secret and connection state first. Deletion can fail with `secret_in_use`; disabled connections still count as references. Successful deletion returns no JSON. None of these operations revokes a credential at the external provider. See the [full Secret contract](secrets.md).
+
+### Issue, rotate and revoke backend credentials
+
+```python
+def application_token_metadata(client):
+    return [row for row in client.list_tokens()['tokens']
+            if row['role'] == 'application']
+
+
+def issue_application_token(client, label):
+    return client.create_token(label, expires_in_days=30)
+
+
+def rotate_application_token(client, old_token_id):
+    return client.rotate_token(old_token_id)
+
+
+def revoke_application_token(client, token_id):
+    receipt = client.revoke_token(token_id)
+    return {'id': receipt['id'], 'revoked_at': receipt['revoked_at']}
+```
+
+The create and rotate helpers return **plaintext-bearing objects** with `id`, `token`, `label`, `role`, `expires_at` and `created_at`. Immediately transfer `token` to your backend's secret store and preserve its ID in private management records. Do not print these objects, return them to a browser, or include them in exception diagnostics. If saving to your secret store fails, preserve the receipt privately and reconcile that issued credential; rerunning the helper creates another operation and cannot recover the first plaintext.
+
+Metadata listing includes expired and revoked application rows; the role filter does not make them active. Rotation returns a **new ID**, invalidates the old token immediately and preserves its original expiry. There is no overlap window, and replaying the old rotation cannot retrieve the replacement. Revocation returns JSON with `revoked_at`, unlike Secret deletion's empty response. It tolerates repeated revocation of the same application row and does not cancel already accepted Runs.
+
+Before invoking a write, record the intended operation and target privately. A lost create/rotate response requires investigation using metadata; names and labels alone cannot identify a unique result. Use the [Token contract](tokens.md) for response-loss recovery and the [identity operations guide](../operate/access-control.md) for deployment and credential verification. These examples describe SDK calls; syntax/type checking does not verify live credential creation, external provider revocation or a complete rotation rollout.
+
+## Connection lifecycle calls
+
+Use these independent helpers with an initialized owner client; defining them does not create or mutate connections. The Vercel creation example requires an actual project/team pair and a Token from private credential storage. Record the creation intent before calling, and persist the returned connection ID before a later validation step. [Vercel configuration](../integrations/sandboxes/vercel.md) defines the provider-specific requirements; substitute another provider's full definition only after reading its guide.
+
+```python
+def inspect_connection(client, connection_id):
+    return {
+        'catalog': client.list_connections()['connections'],
+        'connection': client.connection(connection_id),
+        'dependencies': client.connection_dependencies(connection_id),
+    }
+
+
+def create_vercel_connection(client, project_id, team_id, token):
+    created = client.create_connection(
+        kind='sandbox', provider='vercel', name='Vercel workspace',
+        credential=token,
+        config={'project_id': project_id, 'team_id': team_id, 'vcpus': 2},
+    )
+    return created['id']
+
+
+def validate_and_enable_connection(client, connection_id):
+    checked = client.validate_connection(connection_id)
+    if checked['status'] != 'ready':
+        return {'enabled': False, 'stage': 'validation',
+                'code': (checked.get('validation') or {}).get('code')}
+    enabled = client.update_connection(connection_id, enabled=True)
+    return {'enabled': enabled['enabled'], 'stage': 'enable',
+            'status': enabled['status'], 'version': enabled['version']}
+
+
+def disable_connection(client, connection_id):
+    changed = client.update_connection(connection_id, enabled=False)
+    return {'id': changed['id'], 'enabled': changed['enabled']}
+
+
+def delete_unused_connection(client, connection_id):
+    client.delete_connection(connection_id)  # HTTP 204 -> None
+
+
+def discover_remote_mcp(client, connection_id):
+    discovered = client.discover_mcp_tools(connection_id)
+    return {'id': discovered['id'], 'version': discovered['version'],
+            'status': discovered['status'], 'enabled': discovered['enabled']}
+
+
+def disconnect_tool_credentials(client, connection_id):
+    disconnected = client.disconnect_connection(connection_id)
+    return {'id': disconnected['id'], 'enabled': disconnected['enabled'],
+            'provider_revoked': disconnected['provider_revoked']}
+```
+
+Choose the helper for the current stage; do not run the entire block as a create/discover/disconnect/delete sequence:
+
+| Stage | Result to inspect and next action |
+| --- | --- |
+| Inspect | Returns connection metadata plus a dependency sample. Reads are separate observations, not a transaction or deletion reservation. Dependency arrays are capped at 100 each; an empty list is not a client-side deletion authorization. |
+| Create | Returns one connection ID; it is not yet validated or enabled. Repeating creation can create another row, even with the same name. |
+| Validate and enable | HTTP success with `status: invalid` returns `enabled: false` from the helper and does not attempt enablement. Only ready verification proceeds to a separate enable PATCH. Inspect the final returned state. |
+| Disable | Prevents eligible new work but does not cancel every in-flight call, change pinned Session definitions or delete cloud resources. |
+| Delete | Invoke after settling work and confirming dependent Sessions closed. The server independently checks dependencies; `connection_in_use` is an error, not a reason to delete records manually. Success has no JSON body. |
+| Discover MCP | Only for a `tool` / `mcp-remote` connection. Discovery revises selected tools and leaves the connection draft and disabled. Inspect the new config privately, then validate and explicitly enable it. |
+| Disconnect Tool | Only for Tool connections. Clears local credential linkage and pending OAuth flows. `provider_revoked: false` means the external account was not revoked; this does not delete a shared Secret. |
+
+Validation can contact providers, refresh OAuth credentials and incur model usage. A concurrent configuration change can yield `connection_changed_during_validation`; reread the connection and review the intended config before another attempt. The validation/enable pair is not one atomic request, and there is no client-side compare-and-set guard. Coordinate management changes in your application.
+
+Updating `config` replaces the whole config object. Credential/config changes reset readiness, so do not combine them with `enabled: true`. Even repeated disablement, disconnect or an empty PATCH can advance versions. The snippets propagate HTTP/network errors without retrying; after a lost response, inspect the original ID and state. The inspect helper may return private account metadata and is not a logging payload.
+
+See [connection response contracts](connections.md) for exact fields/errors, [connection changes](../build/connection-lifecycle.md) for existing Session handling, and [OAuth](oauth.md) for consent. These examples have local syntax/type verification, not fresh provider-validation or cloud-execution evidence.
+
+## Catalogs and OAuth consent calls
+
+These helpers require an initialized owner client. Catalog reads let you inspect advertised integrations and application operation requirements; they do not validate your account or prove an execution combination. Select an OAuth-capable application, create its Tool connection with the intended operations, and use the provider's registered client ID/secret and matching callback URL. The callback path must be `/oauth/callback`; see [OAuth configuration constraints](oauth.md).
+
+```python
+def read_integration_catalogs(client):
+    return {'execution': client.catalog(), 'applications': client.applications()}
+
+
+def configure_oauth_client(client, provider, client_id, client_secret, redirect_uri):
+    return client.configure_application_oauth(
+        provider, client_id=client_id, client_secret=client_secret,
+        redirect_uri=redirect_uri,
+    )
+
+
+def begin_consent(client, connection_id):
+    flow = client.authorize_connection(connection_id)
+    return {'id': flow['id'], 'authorization_url': flow['authorization_url'],
+            'expires_in': flow['expires_in']}
+
+
+def inspect_consent(client, connection_id, flow_id):
+    flow = client.authorization_flow(flow_id)
+    if flow['connection_id'] != connection_id:
+        raise ValueError('Authorization flow belongs to a different connection')
+    result = {'flow': flow}
+    if flow['status'] == 'completed':
+        result['authorization'] = client.connection_authorization(connection_id)
+    return result
+
+
+def cancel_pending_consent(client, flow_id):
+    return client.cancel_authorization(flow_id)
+```
+
+Call these helpers as separate stages of your backend's consent flow:
+
+1. Configure the OAuth client when setting up or deliberately changing the integration. Do not repeat configuration for every status poll: changing it can invalidate in-flight flows. The returned `{configured, provider, client_id, redirect_uri}` confirms configuration only, not user consent.
+2. Begin consent once, persist the returned flow ID and its connection/business-user association privately, then present `authorization_url` only to the intended user. This URL contains flow state; do not log it or send the owner token to the browser. The user completes consent on the provider's page. The SDK does not automate that interaction.
+3. Query the saved flow ID with `inspect_consent` / `inspectConsent`. Each call makes one flow read, plus one authorization-state read only after completion. Schedule bounded polling in your application; these helpers do not sleep, loop or start another flow. A browser redirect alone is not success.
+4. If the user abandons consent, call the cancel helper for that saved flow. It returns a flow object, not an empty response. Cancellation only changes a pending flow; if the callback completed first, the response can remain completed.
+
+| Flow result | Application action |
+| --- | --- |
+| `pending` | Continue observing the same flow within its deadline; do not repeatedly start consent. |
+| `completed` | Inspect the returned authorization state and current connection readiness. Completion is historical: later revocation or configuration changes may already require reauthorization. |
+| `failed` | Read `error_code`, explain the failed attempt and repair its cause before a deliberate new consent attempt. |
+| `cancelled` / `expired` | Stop polling this attempt. Start another only when the user intends to authorize again. |
+| Unknown state or mismatched connection | Do not declare success. Preserve the original IDs and investigate; the helper rejects a connection mismatch before querying authorization. |
+
+Connection authorization uses its own `state` values (`oauth`, `manual`, `disconnected`, `reauthorization_required`, `refreshing`, `refresh_unknown`), not flow `status`. `oauth` and `refresh_available` describe stored lifecycle facts; the read does not refresh a token or check live provider revocation. Unknown refresh outcomes require investigation or deliberate reauthorization, not replaying a possibly rotated refresh token.
+
+Starting consent again cancels pending flows for that connection. A lost start response is therefore not safely recovered by blindly calling the start helper again; preserve the uncertainty and deliberately replace the attempt only when appropriate. Cancelling a flow does not revoke existing provider credentials, cancel a Run or decide a Tool approval. `app_oauth_setup_required`, `app_oauth_unsupported`, `app_oauth_flow_not_found` and authentication errors propagate through the SDK; network failures remain distinct. See [OAuth responses and errors](oauth.md) and [application integration](../integrations/apps.md).
+
+These functions are contextual SDK examples with caller-supplied credentials and IDs. Local code checks do not establish browser consent, token exchange or provider account verification.
+
+Agent list/read, preflight, revision, copy, archive and pinned-initialization examples are in [prepare and apply a template revision](../build/agent-templates.md). The examples preserve the observed revision and explain environment preservation and lost-response recovery.
+
+For Session environment reads, authorization inspection and binding revocation, see [Session access](session-access.md). Access-grant issuance and revocation methods are removed.
+
+Operational SDK examples cover [overview, Session/pending pages, activity and health](monitoring.md), and [deployment revision updates plus ingress retry/stop](deployment.md). These keep observation, saved configuration and running-process actions separate.
+
+Explicit [pause/resume examples](../build/idle-and-wake.md) and [verified Tool resolution](approvals-tools.md) cover lifecycle intent, partial response loss and exact-body reconciliation replay.
 
 ## Response contracts by resource
 
@@ -194,10 +389,11 @@ Binary artifact download and streaming are special return paths described above.
 
 ## Inspect an existing Run without submitting work
 
-Run the [complete diagnostic example](../../../../examples/documentation/inspect-run.py) from the repository root with the local SDK installed:
+With the `.venv` from this page activated and the checkout SDK installed, run the [complete diagnostic example](../../../../examples/documentation/inspect-run.py) from the repository root. Replace both IDs with existing resources in the same tenant; `--help` checks the CLI entry without discovering a workspace or querying the API:
 
 ```sh
-python3 examples/documentation/inspect-run.py --session YOUR_SESSION_ID --run YOUR_RUN_ID --after 0 --max-pages 20
+python examples/documentation/inspect-run.py --help
+python examples/documentation/inspect-run.py --session YOUR_SESSION_ID --run YOUR_RUN_ID --after 0 --max-pages 20
 ```
 
 It checks the Run/Session association, queries Session state, reads up to the requested number of event pages, re-queries the Run and lists artifact IDs/sizes/digests. It excludes task text, event payloads, output text and artifact names from its report; IDs still belong in private evidence. It never submits, approves, cancels or closes work.
@@ -207,3 +403,44 @@ Event IDs stay decimal strings, with arbitrary-precision comparisons. `last_obse
 Local syntax and deterministic fake-client checks are separate from real API acceptance. Use [Run contracts](runs.md) and [recovery](../build/recovery.md) to interpret the result.
 
 [Example setup, stages and recovery](../../../../examples/documentation/README.md).
+
+## Porting between the two SDKs
+
+| Concern | Python | TypeScript |
+| --- | --- | --- |
+| Client creation | `Hexagon.local()` returns the client synchronously | `await Hexagon.local()` |
+| HTTP calls | Blocking calls; do not invoke directly in an async server event loop | Promises; await each dependent operation |
+| Upload input | `{relative_path: bytes}`; SDK encodes Base64 | Array of `{path, content_base64}`; caller encodes bytes |
+| Streaming | Synchronous generator; use `for`; close a retained generator after partial consumption | AsyncGenerator; use `for await`; optional AbortSignal ends observation |
+| Download | `bytes` | `Uint8Array` |
+| HTTP 204 | `None` | `undefined` |
+| Event cursor | Numeric string; `int` can compare without precision loss | Numeric string; use `BigInt`, not `Number` |
+| Optional query fields | Omit unused keyword arguments; `None` can be serialized as text | Omit unused properties; explicit `undefined` can become text |
+| Pagination | Caller follows response envelope | Caller follows response envelope |
+
+Neither SDK automatically retries writes or persists recovery state. Switching language does not change tenant permissions, resource ownership or the identity of an existing Session. Keep the same input, origin and key when recovering one submission across clients.
+
+## Read bounded pages of Run summaries
+
+This helper requires an initialized trusted-backend client. It calls the tenant-wide summary endpoint, not the per-Session Run list. A non-null returned `next_offset` means the page budget stopped collection before the observed end. Errors propagate to the caller; the function makes no write request.
+
+```python
+def read_run_summary_pages(client, *, max_pages=10):
+    if not isinstance(max_pages, int) or isinstance(max_pages, bool) or max_pages < 1:
+        raise ValueError("max_pages must be a positive integer")
+    rows, offset = [], 0
+    for _ in range(max_pages):
+        page = client.list_runs(limit=100, offset=offset)
+        rows.extend(page["runs"])
+        next_offset = page["next_offset"]
+        if next_offset is None:
+            return {"runs": rows, "next_offset": None}
+        if not isinstance(next_offset, int) or isinstance(next_offset, bool) or next_offset <= offset:
+            raise ValueError("invalid pagination progress")
+        offset = next_offset
+    return {"runs": rows, "next_offset": offset}
+```
+
+`runs` here contains summaries, so fetch `client.run(id)` (with `await` in TypeScript) when full input/output is needed. Concurrent inserts can shift offsets; this helper does not provide a stable export or certify that every Run was seen. A returned next offset is a continuation hint, not a durable event cursor. For event replay, use the original Run ID and event `after` contract instead. See [collection semantics](runs.md) and the [bounded diagnostic example](../../../../examples/documentation/README.md).
+
+Continue with the [complete first Session](../start/first-session.md), [backend integration](../build/backend-integration.md), or [event/state reference](events-and-states.md).

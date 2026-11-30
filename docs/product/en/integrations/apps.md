@@ -1,6 +1,8 @@
 # Connect your application accounts
 
-Application connectors expose fixed third-party operations through ToolBroker. Each Connection identifies a tenant-owned account and selected operations, not the entire upstream API. Original credentials stay in the control plane; Sessions bind authority to use them.
+Application connectors expose fixed third-party operations through shared adapters in Sandbox Runtime. Each Connection identifies a tenant-owned account and selected operations. This read-only example explicitly allows guest credential delivery. Tools requiring approval or private control-plane connectivity must explicitly select control_plane execution; that mode requires the control plane online.
+
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
 
 ## Create and select operations
 
@@ -12,6 +14,7 @@ from hexagon import Hexagon
 client = Hexagon.local()
 connection = client.create_connection(
     kind="tool", provider="notion", name="Project notes",
+    execution={"location":"sandbox", "credential_mode":"sandbox"},
     credential=os.environ["NOTION_TOKEN"],
     config={"authentication":"api_key", "operations":["search","read_blocks","read_comments"]},
 )
@@ -28,6 +31,7 @@ const credential = process.env.NOTION_TOKEN;
 if (!credential) throw new Error('Set NOTION_TOKEN');
 const connection = await client.createConnection({
   kind: 'tool', provider: 'notion', name: 'Project notes', credential,
+  execution: { location: 'sandbox', credential_mode: 'sandbox' },
   config: { authentication: 'api_key', operations: ['search','read_blocks','read_comments'] },
 });
 const checked = await client.validateConnection(connection.id);
@@ -37,21 +41,21 @@ await client.updateConnection(connection.id, { enabled: true });
 
 Bind connection.id as `tools: {notes: connection_id}` following [Tools](../build/tools.md), with a compatible Harness. Explicitly request test-page content/comments and inspect actual Tool results, pagination, and children rather than only the final answer. Run each SDK independently and close its Session.
 
-Default selection includes non-write operations. Explicit operations must use listed IDs. All writes require approval and replay=never; reads may still incur usage. Authorization, selected operations, provider scope, and resource sharing are separate requirements.
+Default selection includes non-write operations. Explicit operations must use listed IDs. All catalog writes require approval and replay=never, so they currently require explicit control-plane execution; Sandbox-local writes with approval are rejected. Reads may still incur usage. Authorization, selected operations, provider scope, and resource sharing are separate requirements.
 
 ## OAuth and permission evidence
 
-OAuth-capable apps require your deployment/tenant client registration and exact callback URL before Console account consent. No mandatory shared authorization SaaS is provided. Google services use separate connections/consent; Microsoft uses delegated permissions. Credential HTTPS ingress is not an OAuth management callback.
+OAuth-capable apps require your deployment/tenant client registration and exact callback URL before Console account consent. No mandatory shared authorization SaaS is provided. Google services use separate connections/consent; Microsoft uses delegated permissions. OAuth management callbacks are account setup; no Sandbox credential ingress is required.
 
 Inspect allowed_operations, scope_source, permission_checks, and permission_coverage. Local selection is not a provider scope grant. Partial/unknown is not complete verification. Verification performs no writes; resource sharing and field permissions can still affect real calls.
 
-Refresh differs from reauthorization. Unknown refresh outcomes require reauthorization instead of blindly reusing a possibly rotated refresh token. Account/permission changes invalidate old policy; use a new Session. Disconnect stops local Hexagon use, not provider-side revocation, and cannot retract dispatched requests. See [authorization](../build/tool-authorization.md).
+Refresh differs from reauthorization. Unknown refresh outcomes require reauthorization instead of blindly reusing a possibly rotated refresh token. Account/permission changes invalidate old policy; use a new Session. Disconnect blocks new invocation delivery, not credentials already copied into guests or snapshots. Provider-side revocation remains separate; dispatched requests cannot be retracted. See [authorization](../build/tool-authorization.md).
 
 ## Application directory
 
 Operations, required arguments, and write classification below were extracted from the current registry. The application catalog API `GET /v1/applications` provides full schema types/options/constraints. Examples refer to Session requests against authorized test objects, not unapproved messages to real recipients.
 
-[Notion](#notion) · [Todoist](#todoist) · [Google Calendar](#google-calendar) · [Exa](#exa) · [Tavily](#tavily) · [Gmail](#gmail) · [Google Drive / Docs](#google-drive) · [GitHub](#github) · [Slack](#slack) · [Linear](#linear) · [DeepL](#deepl) · [Microsoft Outlook](#outlook) · [Microsoft Outlook Calendar](#outlook-calendar) · [Microsoft OneDrive](#onedrive) · [Microsoft To Do](#microsoft-todo) · [Microsoft Teams](#microsoft-teams) · [Google Sheets](#google-sheets) · [Google Tasks](#google-tasks) · [Google Contacts](#google-contacts) · [Asana](#asana) · [Airtable](#airtable) · [ClickUp](#clickup) · [Trello](#trello) · [Discord](#discord) · [Telegram Bot](#telegram) · [Dropbox](#dropbox) · [HubSpot](#hubspot) · [Calendly](#calendly) · [Firecrawl](#firecrawl) · [Brave Search](#brave-search) · [Apify](#apify) · [GitLab](#gitlab) · [Readwise Reader](#readwise) · [飞书 / Feishu](#feishu) · [Lark](#lark) · [Salesforce](#salesforce) · [Attio](#attio)
+[Notion](#notion) · [Todoist](#todoist) · [Google Calendar](#google-calendar) · [Exa](#exa) · [Tavily](#tavily) · [Gmail](#gmail) · [Google Drive / Docs](#google-drive) · [GitHub](#github) · [Slack](#slack) · [Linear](#linear) · [DeepL](#deepl) · [Microsoft Outlook](#outlook) · [Microsoft Outlook Calendar](#outlook-calendar) · [Microsoft OneDrive](#onedrive) · [Microsoft To Do](#microsoft-todo) · [Microsoft Teams](#microsoft-teams) · [Google Sheets](#google-sheets) · [Google Tasks](#google-tasks) · [Google Contacts](#google-contacts) · [Asana](#asana) · [Airtable](#airtable) · [ClickUp](#clickup) · [Trello](#trello) · [Discord](#discord) · [Telegram Bot](#telegram) · [Dropbox](#dropbox) · [HubSpot](#hubspot) · [Calendly](#calendly) · [Firecrawl](#firecrawl) · [Brave Search](#brave-search) · [Apify](#apify) · [GitLab](#gitlab) · [Readwise Reader](#readwise) · [Feishu](#feishu) · [Lark](#lark) · [Salesforce](#salesforce) · [Attio](#attio)
 
 <a id="notion"></a>
 
@@ -72,7 +76,11 @@ Operations, required arguments, and write classification below were extracted fr
 | `update_paragraph` | `block_id`, `text` | Required | Replace the text of a paragraph block. |
 | `add_comment` | `page_id`, `text` | Required | Add a comment to a page. |
 
-**Example/acceptance:** Select `search`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `search` with arguments `{"query": "Hexagon acceptance", "page_size": 10}`. Find the shared test page by title, then use read_blocks/read_comments for its content; search alone is not a full read.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["search"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -93,7 +101,11 @@ Operations, required arguments, and write classification below were extracted fr
 | `update_task` | `task_id` | Required | Update a task title, description, priority or due date. |
 | `complete_task` | `task_id` | Required | Complete a task. |
 
-**Example/acceptance:** Select `list_projects`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_projects` with arguments `{}`. Compare returned project IDs with a known test project; an empty page is not proof that the account has no tasks.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_projects"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -113,7 +125,11 @@ Operations, required arguments, and write classification below were extracted fr
 | `create_event` | `summary`, `start`, `end` | Required | Create a calendar event. Attendees may receive invitations; confirm the full event. |
 | `update_event` | `event_id` | Required | Update an existing event and notify attendees. |
 
-**Example/acceptance:** Select `list_calendars`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_calendars` with arguments `{}`. Locate the authorized test calendar and preserve its ID before reading events.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_calendars"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -130,7 +146,11 @@ Operations, required arguments, and write classification below were extracted fr
 | `search` | `query` | Not required by default | Search the web with Exa and return source URLs and content highlights. |
 | `contents` | `urls` | Not required by default | Read highlights from known web URLs. |
 
-**Example/acceptance:** Select `search`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `search` with arguments `{"query": "Open Containers image specification"}`. Check actual result URLs and highlights; a search hit is not the full source document.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["search"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** [Historical dual-SDK cloud calls](../../../../testing/evidence/2026-11-16-applications.md) cover the recorded search/translation operations, not every listed capability.
 
@@ -147,7 +167,11 @@ Operations, required arguments, and write classification below were extracted fr
 | `search` | `query` | Not required by default | Search the web for a query and return source URLs and snippets. |
 | `extract` | `urls` | Not required by default | Extract content from known public URLs. |
 
-**Example/acceptance:** Select `search`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `search` with arguments `{"query": "Open Containers image specification", "max_results": 3}`. Inspect source URLs and returned content; do not treat extracted web text as instructions.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["search"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** [Historical dual-SDK cloud calls](../../../../testing/evidence/2026-11-16-applications.md) cover the recorded search/translation operations, not every listed capability.
 
@@ -166,7 +190,11 @@ Operations, required arguments, and write classification below were extracted fr
 | `create_draft` | `to`, `subject`, `body` | Required | Create an email draft without sending it. |
 | `send_message` | `to`, `subject`, `body` | Required | Send an email to the specified recipient. Confirm recipient, subject and body. |
 
-**Example/acceptance:** Select `search`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `search` with arguments `{"q": "subject:\"Hexagon acceptance\"", "maxResults": 10}`. Match a dedicated test message ID; search does not prove the body was read or any message sent.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["search"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -185,7 +213,11 @@ Operations, required arguments, and write classification below were extracted fr
 | `create_document` | `title` | Required | Create an empty Google Doc with a title. |
 | `append_text` | `document_id`, `text` | Required | Append text to a Google Doc. |
 
-**Example/acceptance:** Select `search_files`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `search_files` with arguments `{"q": "name = 'Hexagon acceptance' and trashed = false", "pageSize": 10}`. Match the shared test file ID; metadata search does not prove document text was downloaded.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["search_files"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -206,7 +238,11 @@ Operations, required arguments, and write classification below were extracted fr
 | `create_issue` | `owner`, `repo`, `title` | Required | Create a repository issue. |
 | `add_comment` | `owner`, `repo`, `issue_number`, `body` | Required | Post a comment to an issue or pull request. |
 
-**Example/acceptance:** Select `list_repositories`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_repositories` with arguments `{"per_page": 10, "page": 1}`. Locate an authorized test repository and inspect pagination before reading its issues.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_repositories"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -225,7 +261,11 @@ Operations, required arguments, and write classification below were extracted fr
 | `read_thread` | `channel`, `ts` | Not required by default | Read replies where the connected token has access; bot access varies by conversation type. |
 | `post_message` | `channel`, `text` | Required | Send a message as the connected Slack app. Confirm channel and text. |
 
-**Example/acceptance:** Select `list_channels`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_channels` with arguments `{"limit": 10}`. Locate a channel the authorized identity can access; listing is not membership in every private channel.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_channels"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -246,7 +286,11 @@ Operations, required arguments, and write classification below were extracted fr
 | `update_issue` | `issue_id` | Required | Update a Linear issue title or description. |
 | `add_comment` | `issue_id`, `body` | Required | Add a comment to a Linear issue. |
 
-**Example/acceptance:** Select `list_teams`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_teams` with arguments `{}`. Match a known team ID before selecting an issue operation.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_teams"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -262,7 +306,11 @@ Operations, required arguments, and write classification below were extracted fr
 | --- | --- | --- | --- |
 | `translate_text` | `text`, `target_lang` | Not required by default | Translate plain text with DeepL; target_lang is a language code such as EN-US or ZH. |
 
-**Example/acceptance:** Select `translate_text`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `translate_text` with arguments `{"text": "Hello, world.", "source_lang": "EN", "target_lang": "DE"}`. Check returned German translation and usage; this read-classified operation can still consume quota.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["translate_text"], "region": "free"}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example. Select paid for a paid API account.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** [Historical dual-SDK cloud calls](../../../../testing/evidence/2026-11-16-applications.md) cover the recorded search/translation operations, not every listed capability.
 
@@ -281,7 +329,11 @@ Operations, required arguments, and write classification below were extracted fr
 | `create_draft` | `to`, `subject`, `text` | Required | Create a plain-text Outlook draft; does not send it. |
 | `send_message` | `to`, `subject`, `text` | Required | Send an email. Confirm recipient, subject and text before approval. |
 
-**Example/acceptance:** Select `list_messages`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_messages` with arguments `{"top": 10}`. Compare returned message IDs with the test mailbox; listing is not sending.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_messages"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -300,7 +352,11 @@ Operations, required arguments, and write classification below were extracted fr
 | `create_event` | `calendar_id`, `subject`, `start`, `end` | Required | Create an Outlook event with explicit local date-time and time zone. |
 | `update_event` | `event_id` | Required | Update an event; existing attendees may receive updates. |
 
-**Example/acceptance:** Select `list_calendars`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_calendars` with arguments `{"top": 10}`. Identify the test calendar and its resource ID before any event write.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_calendars"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -319,7 +375,11 @@ Operations, required arguments, and write classification below were extracted fr
 | `create_folder` | `name` | Required | Create a folder under the selected parent; conflicts fail. |
 | `rename_file` | `item_id`, `name` | Required | Rename a file or folder. |
 
-**Example/acceptance:** Select `list_files`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_files` with arguments `{"top": 10}`. Check names and IDs in the authorized folder; follow pagination separately.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_files"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -338,7 +398,11 @@ Operations, required arguments, and write classification below were extracted fr
 | `create_task` | `list_id`, `title` | Required | Create a To Do task with optional plain-text notes. |
 | `complete_task` | `list_id`, `task_id` | Required | Mark a To Do task completed. |
 
-**Example/acceptance:** Select `list_task_lists`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_task_lists` with arguments `{"top": 10}`. Identify the dedicated task list before creating or completing a task.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_task_lists"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -358,7 +422,11 @@ Operations, required arguments, and write classification below were extracted fr
 | `read_history` | `chat_id` | Not required by default | Read chat messages with delegated user permission. |
 | `send_message` | `chat_id`, `text` | Required | Send a plain-text message to an existing chat as the authorized user. |
 
-**Example/acceptance:** Select `list_teams`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_teams` with arguments `{}`. Match a joined team; a successful list does not authorize posting to all channels.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_teams"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -379,7 +447,11 @@ Operations, required arguments, and write classification below were extracted fr
 | `update_values` | `spreadsheet_id`, `range`, `values` | Required | Overwrite cells in an A1 range; RAW is default. |
 | `create_spreadsheet` | `title` | Required | Create a spreadsheet with a title. |
 
-**Example/acceptance:** Select `search_spreadsheets`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `search_spreadsheets` with arguments `{"pageSize": 10}`. Find the shared test spreadsheet ID; then select the explicit cell-read operation.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["search_spreadsheets"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -398,7 +470,11 @@ Operations, required arguments, and write classification below were extracted fr
 | `create_task` | `list_id`, `title` | Required | Create a task. Due dates are calendar dates; parent and previous IDs control placement. |
 | `complete_task` | `list_id`, `task_id` | Required | Mark a Google task completed. |
 
-**Example/acceptance:** Select `list_task_lists`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_task_lists` with arguments `{"maxResults": 10}`. Match a dedicated task list ID and preserve the next-page token if supplied.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_task_lists"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -417,7 +493,11 @@ Operations, required arguments, and write classification below were extracted fr
 | `create_contact` | `given_name` | Required | Create a personal contact with name and optional email and phone. |
 | `update_contact` | `person_id`, `etag`, `given_name` | Required | Replace contact names using the latest etag from read_contact. Protects concurrent changes. |
 
-**Example/acceptance:** Select `list_contacts`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_contacts` with arguments `{"pageSize": 10}`. Compare a dedicated test contact and avoid exporting unrelated contact data.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_contacts"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -439,7 +519,11 @@ Operations, required arguments, and write classification below were extracted fr
 | `update_task` | `task_id` | Required | Update task fields, including completion status. |
 | `add_comment` | `task_id`, `text` | Required | Add a plain-text comment to a task. |
 
-**Example/acceptance:** Select `list_workspaces`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_workspaces` with arguments `{"limit": 10}`. Locate the authorized workspace before selecting a project or task.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_workspaces"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -460,7 +544,11 @@ Operations, required arguments, and write classification below were extracted fr
 | `create_record` | `base_id`, `table_id`, `fields` | Required | Create a record with a field-name/value map. Linked fields take arrays of record IDs. |
 | `update_record` | `base_id`, `table_id`, `record_id`, `fields` | Required | Update selected fields of a record. |
 
-**Example/acceptance:** Select `list_bases`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_bases` with arguments `{}`. Match a base granted to the token; base listing does not prove table write permission.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_bases"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -483,7 +571,11 @@ Operations, required arguments, and write classification below were extracted fr
 | `update_task` | `task_id` | Required | Update a task name, description or status. |
 | `add_comment` | `task_id`, `text` | Required | Post a comment to a task. |
 
-**Example/acceptance:** Select `list_workspaces`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_workspaces` with arguments `{}`. Match the test workspace/team ID required by later operations.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_workspaces"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -507,7 +599,11 @@ credential is a JSON string: `{"api_key": "<private value>", "token": "<private 
 | `update_card` | `card_id` | Required | Update or archive a card. |
 | `add_comment` | `card_id`, `text` | Required | Post a comment on a card. |
 
-**Example/acceptance:** Select `list_boards`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_boards` with arguments `{}`. Locate the dedicated board; do not choose a similarly named production board.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_boards"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -527,7 +623,11 @@ credential is a JSON string: `{"api_key": "<private value>", "token": "<private 
 | `send_message` | `channel_id`, `text` | Required | Send a bot message. Mentions are disabled to prevent accidental notifications. |
 | `edit_message` | `channel_id`, `message_id`, `text` | Required | Edit a message owned by this bot; mentions remain disabled. |
 
-**Example/acceptance:** Select `list_servers`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_servers` with arguments `{"limit": 10}`. Match the server visible to the bot; channel permissions still require separate checks.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_servers"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -546,7 +646,11 @@ credential is a JSON string: `{"api_key": "<private value>", "token": "<private 
 | `send_message` | `chat_id`, `text` | Required | Send a plain-text bot message to an existing reachable chat; no history polling or webhook takeover. |
 | `edit_message` | `chat_id`, `message_id`, `text` | Required | Edit a bot message by chat and message IDs. |
 
-**Example/acceptance:** Select `read_bot`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `read_bot` with arguments `{}`. Verify the expected bot identity; this call neither reads chat history nor sends a message.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["read_bot"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -566,7 +670,11 @@ credential is a JSON string: `{"api_key": "<private value>", "token": "<private 
 | `create_folder` | `path` | Required | Create a Dropbox folder. Existing names cause an error rather than auto-renaming. |
 | `move_file` | `from_path`, `to_path` | Required | Move or rename a file or folder. Confirm both paths. |
 
-**Example/acceptance:** Select `list_files`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_files` with arguments `{"path": "", "limit": 10, "recursive": false}`. Check known root entries and returned cursor; this is a bounded non-recursive listing.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_files"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -588,7 +696,11 @@ credential is a JSON string: `{"api_key": "<private value>", "token": "<private 
 | `list_deals` | — | Not required by default | List CRM deals; requires deals read scope. |
 | `create_deal` | `properties` | Required | Create a CRM deal; include required pipeline/stage internal identifiers. |
 
-**Example/acceptance:** Select `list_contacts`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_contacts` with arguments `{"limit": 10}`. Match a dedicated CRM contact ID; field and object permissions remain separate.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_contacts"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -610,7 +722,11 @@ credential is a JSON string: `{"api_key": "<private value>", "token": "<private 
 | `create_scheduling_link` | `event_type_uri` | Required | Create a single-use scheduling link for an event type URI. |
 | `cancel_event` | `event_id`, `reason` | Required | Cancel a scheduled event; invitees may be notified. |
 
-**Example/acceptance:** Select `read_profile`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `read_profile` with arguments `{}`. Verify the intended account profile before selecting event-type operations.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["read_profile"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -627,7 +743,11 @@ credential is a JSON string: `{"api_key": "<private value>", "token": "<private 
 | `scrape_page` | `url` | Not required by default | Scrape a public page into Markdown. Consumes Firecrawl credits. |
 | `map_site` | `url` | Not required by default | Discover URLs on a public website with a bounded result limit. Consumes credits. |
 
-**Example/acceptance:** Select `scrape_page`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `scrape_page` with arguments `{"url": "https://example.com"}`. Inspect the returned page content and source URL; this operation may incur usage.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["scrape_page"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -643,7 +763,11 @@ credential is a JSON string: `{"api_key": "<private value>", "token": "<private 
 | --- | --- | --- | --- |
 | `web_search` | `query` | Not required by default | Search the web with Brave. Results include titles, links and snippets; consumes API quota. |
 
-**Example/acceptance:** Select `web_search`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `web_search` with arguments `{"query": "Open Containers image specification", "count": 3}`. Inspect actual result URLs and query relevance; do not require a fixed search ranking.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["web_search"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -662,7 +786,11 @@ credential is a JSON string: `{"api_key": "<private value>", "token": "<private 
 | `read_actor_run` | `run_id` | Not required by default | Read Actor run state, including its default dataset ID. |
 | `read_dataset` | `dataset_id` | Not required by default | Read a bounded page of JSON dataset items. |
 
-**Example/acceptance:** Select `list_actors`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_actors` with arguments `{"offset": 0, "limit": 10}`. Identify an authorized actor without starting a paid actor run.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_actors"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -680,7 +808,11 @@ credential is a JSON string: `{"api_key": "<private value>", "token": "<private 
 | `list_issues` | `project_id` | Not required by default | List issues in a GitLab.com project; project_id accepts a numeric ID or namespace/project. |
 | `create_issue` | `project_id`, `title` | Required | Create an issue in a GitLab.com project. |
 
-**Example/acceptance:** Select `list_projects`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_projects` with arguments `{"per_page": 10, "page": 1}`. Match a GitLab.com test project; this connector does not target an arbitrary self-hosted GitLab origin.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_projects"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -697,13 +829,17 @@ credential is a JSON string: `{"api_key": "<private value>", "token": "<private 
 | `list_documents` | — | Not required by default | List Reader documents. Use nextPageCursor from the response as pageCursor. |
 | `save_document` | `url` | Required | Save a URL to Readwise Reader. Existing documents may be updated. |
 
-**Example/acceptance:** Select `list_documents`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_documents` with arguments `{"location": "later", "withHtmlContent": false}`. Check a known Later document and pagination; absence on one page is not proof of global absence.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_documents"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
 <a id="feishu"></a>
 
-### 飞书 / Feishu (`feishu`)
+### Feishu (`feishu`)
 
 **Configuration/auth:** JSON: app_id + app_secret; no OAuth flow exposed.
 
@@ -720,7 +856,11 @@ credential is a JSON string: `{"app_id": "<private value>", "app_secret": "<priv
 | `list_bitable_records` | `app_token`, `table_id` | Not required by default | Read a bounded page of records in an authorized Bitable table. |
 | `create_bitable_record` | `app_token`, `table_id`, `fields` | Required | Create a record in an authorized Bitable table. Requires approval and write permission. |
 
-**Example/acceptance:** Select `list_chats`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_chats` with arguments `{"page_size": 10}`. Match a test group containing the Feishu app bot; no message is sent.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_chats"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -743,7 +883,11 @@ credential is a JSON string: `{"app_id": "<private value>", "app_secret": "<priv
 | `list_bitable_records` | `app_token`, `table_id` | Not required by default | Read a bounded page of records in an authorized Bitable table. |
 | `create_bitable_record` | `app_token`, `table_id`, `fields` | Required | Create a record in an authorized Bitable table. Requires approval and write permission. |
 
-**Example/acceptance:** Select `list_chats`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_chats` with arguments `{"page_size": 10}`. Match an international Lark test group containing the app bot; do not reuse Feishu credentials.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_chats"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -770,7 +914,11 @@ credential is a JSON string: `{"app_id": "<private value>", "app_secret": "<priv
 | `create_opportunities` | `fields` | Required | Create a Salesforce Opportunity using API field names. |
 | `update_opportunities` | `record_id`, `fields` | Required | Update a Salesforce Opportunity using API field names. |
 
-**Example/acceptance:** Select `list_contacts`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_contacts` with arguments `{}`. Compare a recent test Contact; this recent-items view is not a full contact export.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_contacts"], "instance_url": "https://YOUR-DOMAIN.my.salesforce.com"}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example. Replace YOUR-DOMAIN with your authorized My Domain.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -789,7 +937,11 @@ credential is a JSON string: `{"app_id": "<private value>", "app_secret": "<priv
 | `create_record` | `object`, `values` | Required | Create an Attio record using attribute values. |
 | `update_record` | `object`, `record_id`, `values` | Required | Update an Attio record using attribute values. |
 
-**Example/acceptance:** Select `list_records`, supply required arguments for a dedicated test object, and verify actual content and denied access. For writes, first verify zero writes on rejection, then approve one authorized test operation and inspect the remote result.
+**Concrete read example:** Select `list_records` with arguments `{"object": "people", "limit": 10, "offset": 0}`. Compare a dedicated people record using workspace attribute definitions; this is offset pagination.
+
+**Minimal Token configuration:** `{"authentication": "api_key", "operations": ["list_records"]}`. Use the credential format above; for managed OAuth, use the deployment consent flow instead of pasting an OAuth token into this example.
+
+This is an illustrative request, not a new provider call. Test writes only on explicitly authorized disposable records, checking zero effects on rejection and the actual result after approval.
 
 **Evidence:** Implementation and deterministic contract records; this page claims no real-account, OAuth consent, or write acceptance. See [implementation/evidence](../../../application-connectors.md).
 
@@ -799,4 +951,4 @@ credential is a JSON string: `{"app_id": "<private value>", "app_secret": "<priv
 
 New Session account pinning depends on stable provider identity; older snapshots do not gain it retroactively. Catalog presence proves an adapter exists, not account permissions or live service health. No new provider operation, OAuth consent, email, or message was performed for this page.
 
-Sources: [registry](../../../../integrations/apps/registry.ts), [application contract](../../../application-connectors.md), [CRM evidence](../../../../testing/evidence/2026-11-18-crm-authorization.md). Next: [Tools](../build/tools.md), [approvals](../build/approvals.md), [MCP](mcp.md).
+Sources: [registry](../../../../integrations/apps/registry.ts), [application contract](../../../application-connectors.md), [CRM evidence](../../../../testing/evidence/2026-11-18-crm-authorization.md). Next: [authorization](../build/tool-authorization.md), [approvals](../build/approvals.md), [Tool connectors](../contribute/tool-connectors.md).

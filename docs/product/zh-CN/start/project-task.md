@@ -2,11 +2,13 @@
 
 上传一个小型任务看板，让 Agent 实现筛选功能，检查测试和私有预览，再在同一 Session 的第二个 Run 中加入重置按钮。最后关闭 Session，核对导出文件仍可下载。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
+
 ## 开始之前
 
 先完成[第一个 Session](first-session.md)。本教程使用相同的本地控制平面发现方式、内置 Pi 1.5.2，以及两个已验证的连接 ID。从[执行矩阵](../../../../testing/execution-matrix.md)选择支持私有 Web 访问的兼容组合。云工作区需要 Node 执行固定测试、Python 3 运行预览服务器。local / hosted 指控制平面；本教程的任务在云 Sandbox 执行。
 
-完整的 [Python 程序](../../../../examples/documentation/project-task.py)和 [TypeScript 程序](../../../../examples/documentation/project-task.ts)实现相同阶段，并使用[共享任务提示](../../../../examples/documentation/project-task-prompts.json)。它们经过本地语法和类型检查，两种语言分别执行的新一轮实云旅程仍待验证。运行会使用已配置账户的云资源和模型额度。以下内容是需要执行的检查，不是已经观察到的结果。
+完整的 [Python 程序](../../../../examples/documentation/project-task.py)和 [TypeScript 程序](../../../../examples/documentation/project-task.ts)实现相同阶段，并使用[共享任务提示](../../../../examples/documentation/project-task-prompts.json)。两套程序已于 2026-11-20 在 Vercel、内置 Pi 1.5.2、已配置 Messages 端点的 deepseek-ai/DeepSeek-V4-Flash 组合完成独立实云与浏览器旅程。[执行证据](../../../../testing/evidence/2026-11-20-project-docs-cloud.json)包含四个 completed Run、固定测试未变、真实测试执行回执、筛选与 Reset 浏览器检查、删除操作完成、关闭后预览被拒绝，以及产物字节留存。结果限于该精确组合，在你的环境仍需执行这些检查。运行会使用已配置账户的云资源和模型额度。
 
 本教程的 [fixture](../../../../examples/documentation/filter-app/README.md)不需要外部 Tool 账户。原始[验收 fixture](../../../../testing/fixtures/filter-app/README.md)另外覆盖读取需求与经审批写入报告的流程；本教程不能替代完整产品验收。
 
@@ -17,6 +19,8 @@
 ```sh
 node examples/documentation/filter-app/acceptance.mjs
 ```
+
+预期初始失败包含 `ACCEPTANCE-001: implement text and status filtering`，退出码非零。这说明输入实现有意未完成；不要修改固定测试来让起始版本通过。
 
 Agent 必须实现去除查询首尾空白、不区分大小写的标题匹配，并结合状态筛选，保留原顺序、不修改输入、正确处理空结果。固定测试有八条断言，必须保持逐字节不变。成功执行会输出 `8 assertions passed`，退出码为 0。单独看到这句话不能证明真实执行：还要检查 Harness 执行事件和导出的报告。
 
@@ -35,11 +39,11 @@ export HEXAGON_EXAMPLE_MODEL_ID='YOUR_MODEL_CONNECTION_ID'
 
 | 阶段 | Python | TypeScript |
 | --- | --- | --- |
-| 创建、上传、提交 | `python3 examples/documentation/project-task.py start` | `./node_modules/.bin/tsx examples/documentation/project-task.ts start` |
-| 观察并下载 | `python3 examples/documentation/project-task.py observe` | `./node_modules/.bin/tsx examples/documentation/project-task.ts observe` |
-| 创建私有预览 | `python3 examples/documentation/project-task.py preview` | `./node_modules/.bin/tsx examples/documentation/project-task.ts preview` |
-| 提交第二轮修改 | `python3 examples/documentation/project-task.py followup` | `./node_modules/.bin/tsx examples/documentation/project-task.ts followup` |
-| 关闭并检查留存 | `python3 examples/documentation/project-task.py close` | `./node_modules/.bin/tsx examples/documentation/project-task.ts close` |
+| 创建、上传、提交 | `.local/docs-example-venv/bin/python examples/documentation/project-task.py start` | `./node_modules/.bin/tsx examples/documentation/project-task.ts start` |
+| 观察并下载 | `.local/docs-example-venv/bin/python examples/documentation/project-task.py observe` | `./node_modules/.bin/tsx examples/documentation/project-task.ts observe` |
+| 创建私有预览 | `.local/docs-example-venv/bin/python examples/documentation/project-task.py preview` | `./node_modules/.bin/tsx examples/documentation/project-task.ts preview` |
+| 提交第二轮修改 | `.local/docs-example-venv/bin/python examples/documentation/project-task.py followup` | `./node_modules/.bin/tsx examples/documentation/project-task.ts followup` |
+| 关闭并检查留存 | `.local/docs-example-venv/bin/python examples/documentation/project-task.py close` | `./node_modules/.bin/tsx examples/documentation/project-task.ts close` |
 
 TypeScript 首次执行前运行 `npm --prefix sdk/typescript run build`。运行两种语言会创建两个独立 Session，一种语言成功不能证明另一种成功。
 
@@ -49,7 +53,7 @@ TypeScript 首次执行前运行 `npm --prefix sdk/typescript run build`。运�
 
 ## 3. 观察并检查第一轮结果
 
-运行 `observe`。程序最多轮询十分钟，保存终态结果，下载六个必需产物，并验证导出的测试没有变化。超时只停止本地观察，不会取消 Run；再次运行 `observe` 会查询原 Run。
+运行 `observe`。程序最多轮询十分钟，保存终态结果，下载全部返回产物，要求其中包含六个指定文件，校验各文件大小和哈希，并验证导出的测试没有变化。超时只停止本地观察，不会取消 Run；再次运行 `observe` 会查询原 Run。
 
 分别核对以下结果：
 
@@ -113,3 +117,5 @@ TypeScript 首次执行前运行 `npm --prefix sdk/typescript run build`。运�
 Run 卡住时可以调用 SDK `cancel`，观察终态，再关闭 Session。取消不会撤销外部副作用。示例不会自动处理创建或上传的不确定结果，也不会自动改写记录；保存的状态是[恢复指南](../build/recovery.md)的调查起点。
 
 下一步：[接入业务后端](../build/backend-integration.md)、[人工审批](../build/approvals.md)或[产物留存](../build/artifacts.md)。
+
+相关流程契约：[输入文件与上下文](../build/project-context.md)、[私有预览生命周期](../build/private-preview.md)、[原始手工旅程](../../../../examples/manual-journey/README.md)、[用户原始旅程](../../../../testing/journey-source.md)与[验收要求](../../../../testing/acceptance.md)。简化教程不取消其中外部授权／审批的要求。

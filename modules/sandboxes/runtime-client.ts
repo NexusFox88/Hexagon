@@ -1,3 +1,4 @@
+import {sandboxToolBundle} from '../tools/runtime-bundle.js';
 import { readFile } from 'node:fs/promises';
 import type { SandboxConnector, SandboxHttpTarget } from './connector.js';
 
@@ -19,7 +20,7 @@ export class RuntimeClient {
 from pathlib import Path
 root=Path('${root}')
 root.mkdir(parents=True,exist_ok=True,mode=0o700)
-for name in ['hexagon-runtime','hexagon-pi','hexagon-harnesses','hexagon-harness']:
+for name in ['hexagon-runtime','hexagon-pi','hexagon-harnesses','hexagon-harness','hexagon-packages']:
  target=root/name
  target.mkdir(exist_ok=True,mode=0o700)
  link=Path('/tmp')/name
@@ -35,6 +36,7 @@ PYWORKSPACE`);
     if (prepared.exit_code !== 0) throw new Error('runtime_prepare_failed');
     await this.writePreparedFile('/tmp/hexagon-runtime/server.py', source);
     await this.writePreparedFile('/tmp/hexagon-runtime/tool_bridge.py', await readFile(new URL('../../runtime/tool_bridge.py', import.meta.url)));
+    await this.writePreparedFile('/tmp/hexagon-runtime/tool-executor.mjs', await sandboxToolBundle());
     await this.writePreparedFile('/tmp/hexagon-runtime/token', Buffer.from(this.token));
     const launcher = "import os, runpy, fcntl\nfrom pathlib import Path\nlock = open('/tmp/hexagon-runtime/server.lock', 'w')\ntry: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)\nexcept BlockingIOError: raise SystemExit(0)\nos.environ['HEXAGON_RUNTIME_TOKEN'] = Path('/tmp/hexagon-runtime/token').read_text()\nos.environ['HEXAGON_RUNTIME_HOME'] = '/tmp/hexagon-runtime'\nos.environ['PORT'] = '8765'\nrunpy.run_path('/tmp/hexagon-runtime/server.py', run_name='__main__')\n";
     await this.writePreparedFile('/tmp/hexagon-runtime/launch.py', Buffer.from(launcher));

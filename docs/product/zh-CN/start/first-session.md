@@ -2,11 +2,13 @@
 
 本教程使用内置 Pi 1.5.2，让 Agent 在云 Sandbox 中生成一个文本文件。你将获得 Session 和 Run 标识、最终回答、可下载产物，并验证关闭 Session 后产物仍可读取。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
+
 ## 前提与验证范围
 
-先完成[安装](install.md)，在 Console 验证并启用一个 Sandbox 连接和一个兼容的模型连接。使用[执行矩阵](../../../../testing/execution-matrix.md)中已有证据的精确组合；例如 E2B / Pi 的记录需要同时核对模型端点和协议。不要仅按供应商名称推断通过。
+先完成[安装](install.md)，在 Console 验证并启用一个 Sandbox 连接和一个兼容的模型连接。使用[执行矩阵](../integrations/verified-combinations.md)中已有证据的精确组合；例如 E2B / Pi 的记录需要同时核对模型端点和协议。不要仅按供应商名称推断通过。
 
-这里的完整程序已通过语法 / 类型检查；本次文档编写尚未重新运行这两个程序的真实云验收。执行程序会使用你的云资源和模型额度。教程不需要额外 Tool，也不需要先注册 Agent 模板。
+两套程序已于 2026-11-20 分别在 **Vercel + 内置 Pi 1.5.2 + 已配置 Messages 端点的 deepseek-ai/DeepSeek-V4-Flash** 组合完成独立实云运行。[执行记录](../../../../testing/evidence/2026-11-20-first-session-docs-cloud.json)覆盖任务完成、产物大小/hash/内容、Session 关闭、删除操作完成，以及关闭后下载字节一致。该结果不认证其他端点、账户或组合，也不覆盖 Tools、审批、多轮和预览。执行会使用云资源和模型额度；不需要额外 Tool 或预先注册 Agent 模板。
 
 ## 运行完整程序
 
@@ -22,7 +24,7 @@ export HEXAGON_EXAMPLE_MODEL_ID='YOUR_MODEL_CONNECTION_ID'
 Python：[完整源文件](../../../../examples/documentation/first-session.py)。安装本地 SDK 后运行：
 
 ```sh
-python3 examples/documentation/first-session.py
+.local/docs-example-venv/bin/python examples/documentation/first-session.py
 ```
 
 TypeScript：[完整源文件](../../../../examples/documentation/first-session.ts)。在已安装仓库依赖的环境运行：
@@ -42,6 +44,8 @@ npm --prefix sdk/typescript run build
 
 日志最终阶段 `closed_and_retention_checked` 表示该程序观察到 Run 完成、产物内容符合预期、关闭接口返回 `closed`，且关闭后仍能下载产物。这个结果仅证明本次具体组合，不证明所有 Provider 都支持同样的行为。
 
+成功 Run 的 `output` 是包含 `role: "assistant"`、`text` 和产物元数据的对象。阅读 `output.text`，再与下载文件核对：回答应说明创建了 `hello.txt`，内容为 `Hello from Hexagon` 加换行，具体措辞可以不同。回答中的工作区路径不是下载 URL，应通过 Artifact ID 下载。最终回答、终态和实际导出字节需要分别检查。[回答审阅记录](../../../../testing/evidence/2026-11-20-first-session-answer-review.json)将两次已有回答与留存字节、实际 read/命令事件逐项核对，不承诺模型措辞固定。
+
 ## 如果程序中途退出
 
 十分钟是示例的观察期限，不是服务器的取消命令。超时、终端关闭或网络断开后，Run 可能仍在运行。打开 Console，按私有记录中的标识检查原任务。
@@ -58,10 +62,12 @@ npm --prefix sdk/typescript run build
 
 需要取消时调用 Python `client.cancel(run_id)` 或 TypeScript `await client.cancel(runId)`，随后查询终态。取消不会自动撤销已经发生的外部操作，也不能代替 Session 关闭。
 
-需要清理时调用 Python `client.close(session_id)` 或 TypeScript `await client.close(sessionId)`，核对返回状态并查看 Console 中的资源操作。未知结果需要[对账](../../../tool-reconciliation.md)，不能把抛出异常解释成资源不存在。
+需要清理时调用 Python `client.close(session_id)` 或 TypeScript `await client.close(sessionId)`，核对返回状态并查看 Console 中的资源操作。未知结果需要[对账](../operate/reconciliation.md)，不能把抛出异常解释成资源不存在。
 
 本示例采用单进程使用方式；不要让多个进程修改同一个 journal。确认旧 Session 清理完成后，归档整个结果目录，再进行独立的新实验。
 
 下一步：[理解刚才发生的事](what-happened.md)。
 
-继续完成更完整的任务：[完成一个真实项目任务](project-task.md).
+继续完成更完整的任务：[完成一个真实项目任务](project-task.md)。
+
+将此生命周期接入应用时，继续阅读[后端集成](../build/backend-integration.md)。契约依据：[SDK 指南](../../../../sdk/README.md)、[Session 初始化](../../../session-initialization.md)与[验收旅程](../../../../testing/acceptance.md)。

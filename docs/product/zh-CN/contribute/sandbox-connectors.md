@@ -2,6 +2,8 @@
 
 Sandbox 连接器把云资源操作与 guest 基础能力转换为共享控制平面契约。Harness 进程仍由 Sandbox Runtime 管理。Provider 特有的认证、传输、分页和生命周期逻辑放在连接器内部，不要把 Provider 分支加入通用 Run 编排。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
+
 改变行为前阅读[架构](../../../architecture.md)、[验收要求](../../../../testing/acceptance.md)与[代码地图](codebase.md)。本文描述扩展流程，示例不代表已经实现或实云验证了新的 Provider。
 
 ## 从实际契约开始
@@ -34,7 +36,7 @@ export const exampleConfig = z.object({
   region: z.string().min(1),
 }).strict();
 
-// ExampleConnector is the provider implementation you supply.
+// ExampleConnector 是你需要提供的供应商实现。
 export const exampleConnection: ConnectionAdapter = {
   kind: 'sandbox',
   provider: 'example',
@@ -72,6 +74,38 @@ Provider 明确拒绝与传输结果未知是不同情况。`SandboxCreationReje
 - 不支持 allowlist 时在分配前拒绝。声明网络策略需要真实允许与拒绝探测。原生凭据访问只接受委托代理授权，不能传递上游原始密钥。
 
 详见[无服务器生命周期](../concepts/serverless-lifecycle.md)与[能力和证据](../concepts/capabilities-and-evidence.md)。不要根据供应商品牌宣传推断能力。
+
+## 私有 HTTP 目标由谁持有和释放
+
+`SandboxHttpTarget` 是内部传输对象，不是可以返回给浏览器的预览响应。`url` 与 `headers` 供控制平面访问 Runtime 或用户服务；`release` 用于释放本次请求拥有的隧道、代理进程或连接租约。
+
+| 返回的目标 | 调用者行为 | 连接器需要保证 |
+| --- | --- | --- |
+| 没有 `release` | RuntimeClient 可以缓存并复用稳定目标 | 地址与鉴权在该使用范围内可复用，不能隐含一次性资源 |
+| 带 `release` | RuntimeClient 持有到安全重试与 JSON body 消费结束，在 finally 释放，不缓存 | 释放后不依赖旧目标继续请求；失败也能回收本地资源 |
+| 用于用户预览 | 预览服务在响应关闭、上游失败或拒绝跳转后释放；浏览器断开会中止上游请求 | 不把 Provider 凭据、内部 cookie 或隧道控制信息暴露到公共响应 |
+
+不能在收到 HTTP headers 后立即拆隧道：流式 body 可能仍在读取。也不能只在成功响应后清理，否则中断、错误和跳转会遗留连接。参考[RuntimeClient](../../../../modules/sandboxes/runtime-client.ts)、[预览入口](../../../../apps/control-plane/preview-server.ts)与[传输测试](../../../../modules/sandboxes/runtime-client.test.ts)。
+
+## 参考测试证明了什么
+
+Boat 的现有六项确定性测试覆盖：复用持久删除句柄而不重复 DELETE、先保存句柄再轮询、无回执时不把资源 404 当作彻底清理、分配前拒绝不支持的网络策略、将端口授权从 URL 转为内部请求 header，以及拒绝截断命令输出。它们使用模拟 fetch，不会联系 Boat 账户。
+
+这套参考没有替你的新连接器验证全部创建分页、快照、真实网络隔离或供应商账户语义。按上面的场景表为新实现补齐独立测试，再完成真实旅程。复用参考代码和运行参考测试，都不能作为新 Provider 的 live_resource 证据。
+
+共享[操作复核测试](../../../../modules/sandboxes/operations.test.ts)补充 Boat 的适配器测试：创建响应丢失后，零匹配仍保留 unknown；两个匹配资源保留 `multiple_resources`，不绑定其中任何一个；后续只有一个精确匹配时采用原资源，不再创建。[隔离数据库执行记录](../../../../testing/evidence/2026-11-20-docs-shared-contracts.json)覆盖这些断言。这证明受控连接器下的共享生命周期行为；新增供应商仍须测试自己的查询、分页与回执契约。
+
+## 响应丢失测试必须重建适配器
+
+只断言 timeout 不能验证恢复。为假 Provider 建立跨连接器实例保留的操作存储，让连接器实例与远端模拟状态分开：
+
+1. 接受操作 `op-a` 的创建，分配 `resource-a`，然后在返回响应前抛错。断言只发起一次分配请求。
+2. 新建连接器实例，保留同一假 Provider 存储。查询 `findByOperation("op-a")`，要求找到原资源，且没有新增分配。
+3. 列表暂时返回零匹配，但 Provider 仍报告已接受的 pending 操作。生命周期必须保留不确定性；不能把空页当成已确认不存在。
+4. 在不同分页中放入两个精确匹配，断言两者都返回给调用方，让对账层识别歧义。
+5. 删除时先持久化回执，中断轮询，再重建连接器并携带原回执继续。断言不重复 DELETE，且达到供应商特定完成条件前不报告完成。
+
+这些是新连接器测试 fixture 的要求。Boat 回归测试覆盖删除回执，但没有替新 Provider 提供全部五项创建 / 重启场景。重启时保持远端模拟状态；如果把两端都重建为空，会抹去本来要测试的不确定性。
 
 ## 完成用户配置入口
 

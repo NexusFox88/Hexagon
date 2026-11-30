@@ -2,6 +2,8 @@
 
 These operations inspect requested actions, record an approval decision, refuse one invocation's authorization request or record an independently verified remote outcome. They are different decisions. An approval does not supply account credentials, an authorization refusal does not revoke an account, and outcome resolution does not retry a remote write.
 
+> Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
+
 All IDs in these route paths must be UUIDs. Reads allow owner/application tokens; the three write operations require an owner token. Tenant ownership applies to the Run, approval and Tool call. Examples assume a backend token and `HEXAGON_API_URL` without `/v1`. Request files must contain real identifiers/hashes and evidence appropriate to the operation; the examples are not execution receipts.
 
 ## List approvals
@@ -109,6 +111,37 @@ curl --fail-with-body --silent --show-error \
 Success is **200**, `{id,state:"completed",resolution}`. Both completed and failed outcomes produce a completed Tool-call record; failed delivers `isError:true`. The original Run becomes running. The service persists `tool.outcome_resolved` with evidence and `source:"caller_verified"`, then `tool.completed`. This does not mark the Run completed.
 
 A first resolution requires call state unknown and Run state running, waiting_authorization or waiting_approval. It cannot resolve a cancelling or terminal Run into active work. Repeating the identical stored resolution returns it without another transition; changing any resolution field returns `409 tool_resolution_conflict`. Preserve the exact body if a response is lost. The matching-repeat check precedes active-state validation, so a previously recorded resolution can still be retrieved through the same request after the Run progresses.
+
+## SDK: submit a verified resolution record
+
+Use an owner client in a trusted backend. First obtain the exact Run/call identity and `request_hash` from `tool_calls` / `toolCalls`, independently verify the external operation, and privately persist all four fields of the resolution body documented above. The following helper forwards that saved body unchanged; it does not infer an outcome or contact the external service.
+
+```python
+def record_verified_tool_outcome(client, run_id, call_id, saved_resolution):
+    return client.resolve_tool_call(run_id, call_id, **saved_resolution)
+```
+
+```typescript
+type VerifiedToolResolution = {
+  request_hash: string;
+  outcome: 'completed' | 'failed';
+  text: string;
+  evidence: string;
+};
+
+async function recordVerifiedToolOutcome(
+  client: Hexagon, runId: string, callId: string, savedResolution: VerifiedToolResolution,
+) {
+  return await client.resolveToolCall(runId, callId, savedResolution);
+}
+```
+
+
+Pass `saved_resolution` / `savedResolution` as `{request_hash, outcome, text, evidence}`. `text` is the verified result to deliver to the Harness; `evidence` should describe the correlated external record and verification method, without credentials. The original request hash must come from the invocation being investigated. Do not fetch a different hash merely to make a conflict disappear. If the external outcome remains uncertain, do not call this helper with a guessed `completed` or `failed` value.
+
+Successful resolution returns `{id, state: "completed", resolution}` even when `resolution.outcome` is `failed`. This completes the Tool-call record; it does not assert the external write succeeded or the Run completed. Continue observing the original Run. An HTTP/network error is propagated, not converted into an external failure outcome.
+
+After a lost response, replay this same saved body with the same Run/call IDs when recovering the resolution. Do not regenerate evidence text or change the declared outcome during a transport retry: different fields conflict with an already stored resolution. The server checks the original hash, dispatch lock and eligible state; the helper does not bypass them. First resolution and matching replay have different state preconditions, as specified above. The local example does not provide the independent provider evidence required to resolve a real invocation.
 
 ## Errors and concurrency
 

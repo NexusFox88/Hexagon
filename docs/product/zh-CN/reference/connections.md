@@ -2,9 +2,13 @@
 
 连接描述租户拥有的 Sandbox、模型、Tool 或受保护 HTTP 服务。应用 Token 可列出/读取连接；创建、修改、验证、发现、断开、依赖/用量查询和删除要求 owner。示例使用不带 `/v1` 的 API origin 和合适的后端 Token。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
+
+旧版 `kind=http` 记录仅保留读取、重命名、禁用和删除。创建、验证、重新启用及凭据或配置更新均返回 `protected_http_retired_use_tools`。请改用具名的 `http-json` Tool 连接。
+
 ## 创建与读取
 
-`POST /v1/connections` 接受严格对象：必填 kind（sandbox/model/tool/http）、非空 provider、name（1–200 字符）；可选 config（对象，默认空）、credential（1–32,768 字符）或 secret_id（managed Secret UUID）。Credential 与 secret_id 互斥。Adapter 进一步解析 config，通用对象 schema 不证明任意 Provider 字段有效。引用的 managed Secret 必须存在且启用。
+`POST /v1/connections` 接受严格对象：必填 kind（sandbox/model/tool）、非空 provider、name（1–200 字符）；可选 config（对象，默认空）、credential（1–32,768 字符）或 secret_id（managed Secret UUID）。Credential 与 secret_id 互斥。Adapter 进一步解析 config，通用对象 schema 不证明任意 Provider 字段有效。引用的 managed Secret 必须存在且启用。
 
 按具体[集成指南](../integrations/choose.md)准备 connection-create.json，含凭据文件必须私有保存。没有适用于所有 Provider 的通用配置 JSON。
 
@@ -114,4 +118,4 @@ curl --fail-with-body --silent --show-error --request DELETE \
 
 删除不会代为清理 Session、删除 managed Secret 或撤销 Provider 凭据。重复删除返回 `404 connection_not_found`。其他错误包括 `400 invalid_request`、`400 ambiguous_credential`、`400 unsupported_connection_provider` 及 managed Secret 错误。HTTP 200 时仍须检查 validation，不能把传输成功等同就绪。
 
-来源：[连接操作](../../../../modules/connections/connections.ts)、[使用查询](../../../../modules/connections/usage.ts)、[路由](../../../../apps/control-plane/server.ts)。本轮未使用真实凭据、验证 Provider 或修改连接。OAuth 授权/状态契约仍需单独补齐。下一步：[连接工作流](../build/connection-lifecycle.md)、[HTTP 总览](http.md)。
+来源：[连接操作](../../../../modules/connections/connections.ts)、[使用查询](../../../../modules/connections/usage.ts)、[路由](../../../../apps/control-plane/server.ts)。[独立模型连接演练](../../../../testing/evidence/2026-11-20-docs-credential-rotation-cloud.json)已验证凭据替换、验证、显式启用、新建云 Session 及清理；没有轮换或撤销上游账户密钥，也不代表所有连接 Provider 都已验证。用户同意和流程状态响应见 [OAuth 契约](oauth.md)。下一步：[连接工作流](../build/connection-lifecycle.md)、[HTTP 总览](http.md)。

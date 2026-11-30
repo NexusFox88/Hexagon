@@ -2,6 +2,8 @@
 
 Choose a section by the work you are doing. Start introduces the first successful task; Build integrates it into an application; Integrations selects compatible services; Concepts explains behavior; Operate manages a deployment; Reference looks up exact terms and commands; Contribute extends the project. This directory lists existing draft pages, not unpublished routes.
 
+> Version scope: [November 20, 2026 development snapshot](changelog.md#documentation-snapshot--november-20-2026).
+
 ## Continue getting started
 
 - [What is Hexagon?](start/overview.md)
@@ -9,7 +11,6 @@ Choose a section by the work you are doing. Start introduces the first successfu
 - [Install and start](start/install.md)
 - [Your first Session](start/first-session.md)
 - [Understand what happened](start/what-happened.md)
-
 - [Complete a real project task](start/project-task.md)
 
 ## Build your application
@@ -44,7 +45,7 @@ Choose a section by the work you are doing. Start introduces the first successfu
 
 - [Local workspace](operate/local-workspace.md)
 - [Self-hosting](operate/self-host.md)
-- [Networking and credential ingress](operate/networking.md)
+- [Networking](operate/networking.md)
 - [Identity and Tokens](operate/access-control.md)
 - [Credential rotation](operate/credentials.md)
 - [Observability and diagnostics](operate/observability.md)
@@ -82,19 +83,26 @@ Choose a section by the work you are doing. Start introduces the first successfu
 ## Reference
 
 - [HTTP API reference](reference/http.md)
-
+- [Agent templates](reference/agents.md)
+- [Sessions and lifecycle](reference/sessions.md)
+- [Runs and submission recovery](reference/runs.md)
+- [Connections](reference/connections.md)
+- [OAuth flows](reference/oauth.md)
+- [Approvals and Tool recovery](reference/approvals-tools.md)
+- [Session environment and access grants](reference/session-access.md)
+- [Artifacts and preview grants](reference/artifacts-previews.md)
+- [Harness registration](reference/harness-registration.md)
+- [Application Tokens](reference/tokens.md)
+- [Managed Secrets](reference/secrets.md)
+- [Deployment settings](reference/deployment.md)
+- [Resource operations](reference/resource-operations.md)
+- [Collections and monitoring](reference/monitoring.md)
 - [Events and states](reference/events-and-states.md)
-
 - [TypeScript SDK reference](reference/typescript.md)
-
 - [Python SDK reference](reference/python.md)
-
 - [Configuration and environment](reference/configuration.md)
-
 - [Error codes and handling](reference/errors.md)
-
 - [Limits and boundaries](reference/limits.md)
-
 - [Glossary](reference/glossary.md)
 - [CLI and local management commands](reference/cli.md)
 

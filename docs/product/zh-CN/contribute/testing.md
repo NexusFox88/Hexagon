@@ -2,6 +2,8 @@
 
 验收源于[用户旅程](../../../../testing/journey-source.md)，再结合[验收台账](../../../../testing/acceptance.md)中的后续最小 Session 入口要求。保存 Agent 是可选步骤。不要因为现有实现或某个测试脚本覆盖有限而缩减验收范围。
 
+> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
+
 ## 选择对应的验证层级
 
 | 层级 | 能证明什么 | 不能证明什么 |
@@ -66,6 +68,34 @@ Python 与 TypeScript 都必须独立完成：创建 Session、上传并验证�
 
 另外保留连接轮换、停用与删除，Tool 拒绝与过期，worker 与 Runtime 故障，取消竞态，创建或删除结果未知，租户隔离，真实网络允许与拒绝探测等支线。声明支持暂停恢复等能力时增加专项验证。仅支持对话的 Harness 不能被记为通过 Tool 或预览测试；兼容性矩阵某一行通过不能自动覆盖这些支线。
 
+## 读取测试结果，而不只看退出码
+
+当前 `testing/tenant-boundaries.test.ts` 使用 `describe.skipIf(!process.env.TEST_DATABASE_URL)`。缺少数据库配置时，它可以退出 0，同时显示 `1 skipped`；这代表没有执行租户隔离断言。完整门禁因此在启动测试前明确拒绝缺少 `TEST_DATABASE_URL` 的环境。
+
+2026-11-20 的[缺少数据库配置检查](../../../../testing/evidence/2026-11-20-test-gates-docs.json)实际观察到：
+
+| 命令 | 观察结果 | 可报告的结论 |
+| --- | --- | --- |
+| `npm run verify` | 退出 1，要求 TEST_DATABASE_URL | 门禁拒绝缺少前提，不是完整回归失败或通过 |
+| `npm run verify:packages` | 退出 1，要求 TEST_DATABASE_URL | 未开始安装产物验收，不能记作 SDK 通过 |
+| `npm test -- testing/tenant-boundaries.test.ts` | 退出 0，1 项 skipped | 该场景未执行，不能记作隔离通过 |
+
+该检查有意移除了子进程的数据库变量，没有连接数据库，也没有产生实云证据。正常验收必须检查用例数量、跳过数量、失败内容与实际断言，再连同命令退出状态记录。把零执行报告登记为 passed 会让缺失的验收范围悄悄消失。
+
+## 隔离 schema 的边界
+
+[数据库 setup](../../../../testing/database-setup.ts)为配置的数据库创建随机 `hexagon_test_...` schema，迁移后通过测试上下文传递带 search_path 的连接；[环境 setup](../../../../testing/test-environment.ts)把该连接交给各测试。正常 teardown 删除对应 schema。这个隔离不等于所有外部服务、扩展或数据库级操作都自动沙箱化，因此仍使用专用可丢弃数据库。
+
+若进程被强行终止，正常 teardown 可能没有执行。先核对原测试进程和具体 schema 所属，再处理残留；不要运行匹配前缀的批量删除去替代归属确认。保留故障时的私有运行记录，避免测试清理波及开发工作区。
+
+## 安装产物检查与源码检查分别保留
+
+`verify:packages` 在打包前检查数据库前提。之后生成 TypeScript tarball 和 Python wheel，在独立临时目录安装，通过 `HEXAGON_TEST_TS_MODULE` 与 `HEXAGON_TEST_PYTHON_PATH` 指向安装产物执行指定 API / SDK 套件。它使用明确列出的测试文件，并不自动覆盖整个 SDK 的每个方法。
+
+普通仓库内 import 或 TypeScript 编译无法证明发布包包含必需文件；安装包导入成功也无法证明真实模型旅程。记录三者时分别写清源代码检查、安装包检查和真实云检查，保留包 SHA-256、版本和源码 revision / snapshot 的关联。
+
+脚本会写入固定的 `.local/evidence/sdk-packages.json`，再次运行会替换该路径中的当前记录。重跑前保留需要追溯的旧记录，且不要删除后续云运行器仍要使用的临时消费目录。失败可能发生在创建记录之前，也可能发生在打包、安装或测试阶段；文件不存在或旧文件仍显示 verified 时，不能替代本次命令结果。
+
 ## 脱敏证据模板
 
 下面是尚未执行的模板，不是通过报告。把占位值替换为实际观察，并保留失败尝试。
@@ -89,10 +119,15 @@ failures: []
 not_tested: []
 cleanup:
   status: not_checked
-  provider_absence_confirmed_at: null
+  completion_basis: null
+  confirmed_at: null
+  associated_resources_checked: null
+  private_provider_receipt_reference: null
   unresolved_operation_count: null
   private_journal_reference: null
 ```
+
+`cleanup.status` 与任务成功分别判断。按实际观察填写 `not_checked`、`pending`、`failed` 或 `confirmed`；这些是报告标签，不是新增 API 状态。`completion_basis` 写明 Provider 特定完成条件：有的资源可以通过确认缺失判断，有的还需要完成的删除回执与关联资源核对。unresolved_operation_count 为 `null` 表示未知，不是零。模型任务失败仍可能完成清理，回答成功也可能尚未确认清理。每次尝试分别保留执行与清理结论。
 
 公开的 testing/evidence 记录脱敏命令、时间、范围、断言、失败与清理结论。真实 Session、Run、资源、操作 ID，Provider 回执、端点标识和排查所需关联信息保存在访问受限的本地证据中。不要公开密钥、原始提示词、请求体或备份，也不要删除后续重试清理需要的私有 ID。
 
