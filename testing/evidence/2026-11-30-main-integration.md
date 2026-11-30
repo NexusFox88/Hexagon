@@ -46,3 +46,11 @@ a regression check for every registry lock entry, including optional platforms.
 An isolated npm 10.9.3 install with Linux/x64 selection then passed. This is
 cross-platform dependency resolution, not a Linux runtime test; GitHub CI provides
 the separate native Linux result.
+
+
+The next Linux run reached the full suite and exposed missing `.local` parent
+creation in three standalone generated-SDK test fixtures, plus a binary-transfer
+fixture exceeding the default five-second budget while spawning repeated login
+shells. The fixtures now create their own scratch parent. Binary transfer uses a
+non-login shell, bounded per-command execution and a 30-second total test budget;
+all file-byte and shell-argument-size assertions are retained.

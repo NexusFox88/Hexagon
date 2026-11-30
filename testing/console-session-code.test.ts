@@ -7,6 +7,7 @@ import {it,expect} from 'vitest';
 // @ts-expect-error Browser-neutral generator.
 import {sessionCode} from '../apps/console/session-code.js';
 for(const first of ['python','typescript'])it(`${first} generated persistent program recovers lost submission and shares journal with the other SDK`,async()=>{
+ await mkdir(resolve('.local'),{recursive:true});
  const calls:string[]=[],keys:string[]=[];let lose=true,runState='completed',closeState='closed',invalidOutput=false;
  const server=createServer(async(req,res)=>{
   let raw='';for await(const chunk of req)raw+=chunk;calls.push(req.url!);res.setHeader('content-type','application/json');

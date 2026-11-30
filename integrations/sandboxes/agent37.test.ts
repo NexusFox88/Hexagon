@@ -12,7 +12,7 @@ it('transfers binary files without exceeding the remote shell argument limit',as
  const subject=connector();const commands:string[]=[];
  vi.spyOn(subject,'execute').mockImplementation(async(_id,command)=>{
   commands.push(command);expect(Buffer.byteLength(command)).toBeLessThan(64*1024);
-  return {stdout:execFileSync('bash',['-lc',command],{encoding:'utf8',maxBuffer:256*1024}),stderr:'',exit_code:0};
+  return {stdout:execFileSync('bash',['-c',command],{encoding:'utf8',maxBuffer:256*1024,timeout:5000}),stderr:'',exit_code:0};
  });
  try{
   const bytes=Buffer.from(Array.from({length:300001},(_,index)=>index%256));
@@ -21,7 +21,7 @@ it('transfers binary files without exceeding the remote shell argument limit',as
   expect(Buffer.from(await subject.read('owned',path))).toEqual(bytes);
   expect(commands.length).toBeGreaterThan(10);
  }finally{rmSync(directory,{recursive:true,force:true});}
-});
+},30000);
 
 it('preserves inspection uncertainty and does not wake stopped compute', async () => {
   const fetch = vi.fn().mockResolvedValueOnce(new Response('', { status: 404 }))
