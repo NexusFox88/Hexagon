@@ -34,3 +34,15 @@ Distribution/package releases remain separate from this source push.
 
 Real cloud execution was not repeated solely for this documentation/source push;
 its exact scope remains in the linked dated journey and matrix records.
+
+
+## Linux installation follow-up
+
+The initial GitHub Verify run failed at `npm ci`, before tests: a pre-existing
+Linux x64 optional cbor-extract lock entry contained only `optional: true`, without
+a version or integrity. macOS installation skipped that foreign-platform entry.
+Restored the exact 2.2.3 package metadata from the official npm registry and added
+a regression check for every registry lock entry, including optional platforms.
+An isolated npm 10.9.3 install with Linux/x64 selection then passed. This is
+cross-platform dependency resolution, not a Linux runtime test; GitHub CI provides
+the separate native Linux result.

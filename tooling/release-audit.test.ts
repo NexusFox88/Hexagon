@@ -1,5 +1,5 @@
 import {it,expect} from 'vitest';
-import {mkdtemp,mkdir,writeFile,symlink,rm} from 'node:fs/promises';
+import {mkdtemp,mkdir,writeFile,symlink,rm,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {inventory,publicBlockers} from './release-audit.js';
@@ -20,4 +20,14 @@ it('keeps documentation build sections and compiled SDK while rejecting stale Py
 
 it('rejects test files accidentally copied into a production artifact',async()=>{
  const root=await mkdtemp(join(tmpdir(),'hexagon-tests-'));try{await mkdir(join(root,'runtime'));await writeFile(join(root,'runtime/test_server.py'),'fixture');expect((await inventory(root,true)).findings).toContainEqual({path:'runtime/test_server.py',code:'test_file_in_artifact'});}finally{await rm(root,{recursive:true,force:true});}
+});
+
+it('pins every registry lock entry including foreign-platform optional packages',async()=>{
+ const lock=JSON.parse(await readFile('package-lock.json','utf8'));
+ for(const [path,entry] of Object.entries(lock.packages)){
+  if(!path||(entry as {link?:boolean}).link)continue;
+  const pkg=entry as {version?:string;resolved?:string;integrity?:string};
+  expect(pkg.version,path).toMatch(/^\d+\.\d+\.\d+/);
+  if(pkg.resolved?.startsWith('https:'))expect(pkg.integrity,path).toMatch(/^sha(?:256|384|512)-/);
+ }
 });
