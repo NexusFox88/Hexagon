@@ -3,7 +3,7 @@ import { messageRenderer } from './markdown.js';
 import { t, formatNumber } from './i18n.js';
 import { repeatCode, sampleMatches } from './local-example.js';
 import { confirmAction } from './components.js';
-import { localWorkspace } from './local-workspace.js';
+import { canDefaultModel, localWorkspace } from './local-workspace.js';
 import {
   sample,
   sampleCases,
@@ -306,27 +306,39 @@ export function renderLocalStart(target, connections, api) {
       config: c.config,
       id: c.id,
     }));
-  let options = saved,
-    edited = false,
+  function modelOptions(models) {
+    const found = models
+      .filter((m) => !saved.some((s) => s.config.base_url === m.base_url && s.config.model === m.model))
+      .map((config) => ({
+        value: config.base_url + '#' + config.model,
+        config,
+        label: tr('on_device', { model: config.model, port: new URL(config.base_url).port }),
+      }));
+    return [...saved, ...found];
+  }
+  let options = modelOptions(draft?.discovered || []),
     detecting = false;
-  const detect = action(tr('detect'), () => discover(true), 'local-plain');
+  const detect = action(tr('detect'), discover, 'local-plain');
+  const more = tag('details', undefined, 'local-connections');
   const result = status(''),
     inference = hint(tr('inference')),
     pending = hint('');
+  more.append(tag('summary', tr('more_models')), group('local-row', detect), result);
   function populate(selected) {
     model.setOptions([
-      ...options.map(({ value, label }) => ({ value, label })),
+      ...options.filter((entry) => canDefaultModel(entry.config)).map(({ value, label }) => ({ value, label })),
       { value: 'manual', label: tr('manual') },
+      ...options.filter((entry) => !canDefaultModel(entry.config)).map(({ value, label }) => ({ value, label })),
     ]);
     model.value =
       options.some((o) => o.value === selected) || selected === 'manual'
         ? selected
-        : options[0]?.value || 'manual';
+        : saved.find((entry) => canDefaultModel(entry.config))?.value || 'manual';
     manual.hidden = model.value !== 'manual';
     access.input.checked = false;
     update();
   }
-  async function discover(explicit) {
+  async function discover() {
     if (detecting || busy) return;
     detecting = true;
     detect.disabled = true;
@@ -335,15 +347,8 @@ export function renderLocalStart(target, connections, api) {
       const { models } = await api('POST', '/local/models');
       if (!root.isConnected || busy) return;
       const prior = model.value;
-      const found = models
-        .filter((m) => !saved.some((s) => s.config.base_url === m.base_url && s.config.model === m.model))
-        .map((config) => ({
-          value: config.base_url + '#' + config.model,
-          config,
-          label: tr('on_device', { model: config.model, port: new URL(config.base_url).port }),
-        }));
-      options = [...saved, ...found];
-      if (!edited || explicit) populate(explicit && found.length ? found[0].value : edited ? prior : draft?.model);
+      options = modelOptions(models);
+      populate(prior);
       result.textContent = tr(models.length ? 'detected' : 'not_found', { count: formatNumber(models.length) });
     } catch {
       result.textContent = tr('discover_error');
@@ -376,18 +381,15 @@ export function renderLocalStart(target, connections, api) {
       (!choice && (!secret.value.trim() || !modelId.value.trim() || !endpoint.value.trim()));
   }
   model.addEventListener('change', () => {
-    edited = true;
     manual.hidden = model.value !== 'manual';
     access.input.checked = false;
     update();
   });
   manual.addEventListener('input', () => {
-    edited = true;
     access.input.checked = false;
     update();
   });
   manual.addEventListener('change', () => {
-    edited = true;
     access.input.checked = false;
     update();
   });
@@ -410,9 +412,9 @@ export function renderLocalStart(target, connections, api) {
     group('local-row', logo, tag('strong', 'BoxLite'), tag('span', 'Pi 1.5.2')),
     hint(tr('local_summary')),
     field('model', model),
-    group('local-row', detect, link('manage', '#models')),
-    result,
+    group('local-row', link('manage', '#models')),
     manual,
+    more,
     inference,
     pending,
     access.label,
@@ -442,7 +444,7 @@ export function renderLocalStart(target, connections, api) {
           protocol: protocol.value,
           model: model.value,
           modelId: modelId.value,
-          edited,
+          discovered: options.filter((o) => !o.id).map((o) => o.config),
         };
   if (draft) {
     files = draft.files;
@@ -452,13 +454,11 @@ export function renderLocalStart(target, connections, api) {
     protocol.value = draft.protocol;
     endpoint.value = draft.endpoint;
     modelId.value = draft.modelId;
-    edited = draft.edited && draft.model === 'manual';
     if (draft.changed !== undefined) notes[Number(draft.custom)] = draft.changed;
     paintFiles();
   }
   populate(draft?.model);
   switchTab(draft?.custom || false);
-  if (!saved.length || draft?.model?.startsWith('http:')) void discover(false);
 
   async function start() {
     if (busy || go.disabled) return;

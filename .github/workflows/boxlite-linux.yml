@@ -18,7 +18,7 @@ on:
         description: Version to pin in the installer or download for consumer verification
         required: true
         type: string
-        default: v0.1.0
+        default: v0.1.1
   push:
     branches: [release/boxlite-local]
 permissions:
@@ -84,7 +84,7 @@ jobs:
         run: bash testing/boxlite-installer.sh
       - run: npm run build:boxlite-linux
         env:
-          HEXAGON_RELEASE_TAG: ${{ inputs.release_tag || 'v0.1.0' }}
+          HEXAGON_RELEASE_TAG: ${{ inputs.release_tag || 'v0.1.1' }}
         if: inputs.published_sha256 == ''
       - name: Download the released installer as a consumer
         if: inputs.published_sha256 != ''
@@ -134,9 +134,10 @@ jobs:
           google-chrome --version
           python3 -m venv "$RUNNER_TEMP/browser"
           "$RUNNER_TEMP/browser/bin/pip" install --disable-pip-version-check playwright==1.55.0
-      - name: Exercise real local model and both SDKs
+      - name: Exercise the HTTPS provider form, real inference and both SDKs
         env:
           PUBLIC_INSTALLER_SHA256: ${{ inputs.installer_sha256 }}
+          PUBLIC_ARCHIVE_SHA256: ${{ inputs.published_sha256 }}
           PUBLIC_RELEASE_TAG: ${{ inputs.release_tag }}
         run: bash tooling/boxlite-linux-model.sh
       - uses: actions/upload-artifact@v4

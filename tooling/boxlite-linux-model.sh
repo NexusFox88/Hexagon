@@ -80,28 +80,17 @@ printf 'Hello from Hexagon\n' | cmp - "$HEXAGON_DATA_DIR/hello.txt"
 npm run verify:boxlite -- --allow-two-model-runs
 test -z "$(ls -A "$HEXAGON_DATA_DIR/boxlite/boxes")"
 echo 'Verified packaged Pi + local Qwen, two SDK Runs and empty VM inventory.'
-# Exercise the actual browser path with a keyless, loopback-only model.
+# Exercise the default browser form in a new workspace. The CI-only HTTPS
+# endpoint requires authentication. No discovery server is listening.
 "$launcher" stop
-kill "$pid"
-wait "$pid" || true
-unset HEXAGON_BOXLITE_HOST_CERT HEXAGON_MODEL_URL
-LD_LIBRARY_PATH="$(dirname "$server")" "$server" -m "$work/model.gguf" -a "$HEXAGON_MODEL_ID" \
-  -t 4 -c 16384 --parallel 1 --host 127.0.0.1 --port 11434 --jinja --temp 0 --seed 42 \
-  > "$work/browser-model.log" 2>&1 &
-pid=$!
-for _ in {1..90}; do
-  kill -0 "$pid"
-  if curl -fs http://127.0.0.1:11434/health >/dev/null; then break; fi
-  sleep 1
-done
-curl -fsS http://127.0.0.1:11434/health
+export HEXAGON_MODEL_URL="$HEXAGON_MODEL_URL/v1"
+export HOME="$work/customer"
+mkdir -m 700 "$HOME"
+export HEXAGON_DATA_DIR="$HOME/.hexagon/boxlite"
 options=()
 if [[ -n ${PUBLIC_INSTALLER_SHA256:-} ]]; then
   # Use a new home and the public download, with no saved connections or sibling archive.
   [[ $PUBLIC_INSTALLER_SHA256 =~ ^[a-f0-9]{64}$ && $PUBLIC_RELEASE_TAG =~ ^v[0-9][0-9A-Za-z.-]+$ ]]
-  export HOME="$work/customer"
-  mkdir -m 700 "$HOME"
-  export HEXAGON_DATA_DIR="$HOME/.hexagon/boxlite"
   launcher="$HOME/.local/bin/hexagon"
   start=$(python3 -c 'import time;print(time.monotonic())')
   echo "Starting public installer with an empty home and a prepared model."
@@ -112,16 +101,18 @@ if [[ -n ${PUBLIC_INSTALLER_SHA256:-} ]]; then
   PATH=/usr/bin:/bin "$launcher"
   options+=(--fresh-start "$start")
 else
+  launcher="$HOME/.local/bin/hexagon"
+  PATH=/usr/bin:/bin bash "$GITHUB_WORKSPACE/.local/releases/install.sh"
   PATH=/usr/bin:/bin "$launcher" start
 fi
 port=$(node -p "require(process.env.HEXAGON_DATA_DIR+'/local-ports.json').api")
-"$RUNNER_TEMP/browser/bin/python" testing/browser/boxlite-first-use.py \
-  --channel chrome --base "http://127.0.0.1:$port" --run-local-model "$HEXAGON_MODEL_ID" \
+HEXAGON_MODEL_KEY="$(<"$work/access")" "$RUNNER_TEMP/browser/bin/python" testing/browser/boxlite-first-use.py \
+  --channel chrome --base "http://127.0.0.1:$port" --run-https-model \
   --drop-ack --evidence "$work/review" "${options[@]}"
 test -s "$work/review/review.md"
 test -z "$(ls -A "$HEXAGON_DATA_DIR/boxlite/boxes")"
 echo 'Verified browser review, retained report and empty VM inventory.'
-if [[ ${PUBLIC_RELEASE_TAG:-} == v0.1.0 && -n ${PUBLIC_INSTALLER_SHA256:-} ]]; then
+if [[ ${PUBLIC_RELEASE_TAG:-} == v0.1.1 && -n ${PUBLIC_INSTALLER_SHA256:-} ]]; then
   "$launcher" stop
   # Exercise the managed lifecycle with two actual releases. Only use the old
   # binary in a disposable home, never against the review database.
@@ -132,9 +123,10 @@ if [[ ${PUBLIC_RELEASE_TAG:-} == v0.1.0 && -n ${PUBLIC_INSTALLER_SHA256:-} ]]; t
     cmd="$HOME/.local/bin/hexagon"
     versions="$HOME/.local/share/hexagon-boxlite/versions"
     file=hexagon-boxlite-linux-x64.tar.gz
-    previous=09e307f7a8d56594f7277595447ca3a77c0449001d4b9e4f0e8222e63f4c33b1
-    current=3a6bd77f339aed3173dc54e86c7d9394b29d929be8e8433d007ec587e7d18cb2
-    fetch "https://github.com/NexusFox88/Hexagon/releases/download/v0.1.0-boxlite.1/$file" "$work/previous.tar.gz" "$previous"
+    previous=3a6bd77f339aed3173dc54e86c7d9394b29d929be8e8433d007ec587e7d18cb2
+    current=${PUBLIC_ARCHIVE_SHA256:?}
+    [[ $current =~ ^[a-f0-9]{64}$ ]]
+    fetch "https://github.com/NexusFox88/Hexagon/releases/download/v0.1.0/$file" "$work/previous.tar.gz" "$previous"
     bash "$work/install.sh" "$work/previous.tar.gz" "$previous"
     "$cmd" upgrade "$GITHUB_WORKSPACE/.local/releases/$file" "$current"
     [[ $(<"$versions") == "$current $previous" ]]

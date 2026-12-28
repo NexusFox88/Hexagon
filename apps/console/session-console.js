@@ -7,7 +7,7 @@ import {confirmAction} from './components.js';
 import {renderReusePlayground} from './session-reuse.js';
 import {renderInitialization} from './session-initialization.js';
 import {playgroundAction} from './playground.js';
-import {localWorkspace} from './local-workspace.js';
+import {localWorkspace,canDefaultModel} from './local-workspace.js';
 import {t,formatDate,formatNumber} from './i18n.js';
 import {sessionCode} from './session-code.js';
 const node=(tag,text,css)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(css)n.className=css;return n;};
@@ -32,12 +32,12 @@ export function renderSessionHome(root,data,connections,api){
 let draft={key:'',journal:crypto.randomUUID(),sandbox:'',model:'',harness:'',tools:[],prompt:null,language:'python'};
 export async function renderSessionExample(root,connections,catalog,api){
  if(new URLSearchParams(location.hash.split('?')[1]??'').has('from_session'))return renderReusePlayground(root,connections,catalog,api);
- const query=new URLSearchParams(location.hash.split('?')[1]??'');const key=query.get('new');if(key&&draft.key!==key)draft={...draft,key,journal:crypto.randomUUID(),prompt:null};
+ const query=new URLSearchParams(location.hash.split('?')[1]??'');const key=query.get('new');if(key&&draft.key!==key)draft={...draft,key,model:'',journal:crypto.randomUUID(),prompt:null};
  const selectedHarness=query.get('harness');
  if(selectedHarness&&draft.key!==`harness:${selectedHarness}`){
   const h=catalog.harnesses.find(h=>`${h.id}@${h.version}`===selectedHarness);
   if(h){draft={...draft,key:`harness:${selectedHarness}`,harness:selectedHarness,journal:crypto.randomUUID()};
-   draft.model=ready(connections,'model').find(c=>h.model_providers.includes(c.provider))?.id??'';
+   draft.model=ready(connections,'model').find(c=>canDefaultModel(c.config)&&h.model_providers.includes(c.provider))?.id??'';
    draft.sandbox=ready(connections,'sandbox').find(c=>!h.image||catalog.connections?.find(p=>p.kind==='sandbox'&&p.provider===c.provider)?.capabilities.includes('oci_image'))?.id??'';}
  }
  const session=query.get('session');root.replaceChildren();
@@ -47,7 +47,7 @@ export async function renderSessionExample(root,connections,catalog,api){
  const select=(id,key,options,value,onchange)=>{const label=node('label',t(key));label.htmlFor=id;const input=node('hx-select');input.id=id;input.setAttribute('aria-label',t(key));input.setOptions(options);input.value=value;input.onchange=onchange;form.append(label,input);return input;};
  if(session)form.append(node('h2',t('ui.journey_continue_session')),node('code',session));
  else {
-  for(const [kind,key] of [['sandbox','ui.sandbox_connections'],['model','ui.model_endpoints']]){const rows=ready(connections,kind);if(!rows.some(c=>c.id===draft[kind]))draft[kind]=rows.length===1?rows[0].id:'';const input=select(`direct-${kind}`,key,[{value:'',label:t('ui.select_an_option')},...rows.map(c=>({value:c.id,label:c.name}))],draft[kind],()=>{draft[kind]=input.value;renderSessionExample(root,connections,catalog,api);});if(!rows.length)form.append(configLink(kind==='sandbox'?'#sandboxes':'#models'));}
+  for(const [kind,key] of [['sandbox','ui.sandbox_connections'],['model','ui.model_endpoints']]){const rows=ready(connections,kind);if(!rows.some(c=>c.id===draft[kind]))draft[kind]=rows.length===1&&(kind!=='model'||canDefaultModel(rows[0].config))?rows[0].id:'';const input=select(`direct-${kind}`,key,[{value:'',label:t('ui.select_an_option')},...rows.map(c=>({value:c.id,label:c.name}))],draft[kind],()=>{draft[kind]=input.value;renderSessionExample(root,connections,catalog,api);});if(!rows.length)form.append(configLink(kind==='sandbox'?'#sandboxes':'#models'));}
   const model=connections.find(c=>c.id===draft.model),sandbox=connections.find(c=>c.id===draft.sandbox),provider=catalog.connections?.find(p=>p.kind==='sandbox'&&p.provider===sandbox?.provider);const engines=catalog.harnesses.filter(h=>(sandbox?.provider!=='boxlite'||(h.id==='pi'&&h.version==='1.5.2'))&&h.capabilities.includes('conversation')&&(!model||h.model_providers.includes(model.provider))&&(!h.image||!sandbox||(provider?.capabilities.includes('oci_image')&&(!h.image.registry_secret_id||provider.capabilities.includes('private_oci_image')))));
   if(sandbox?.provider==='boxlite')form.append(node('p',t('ui.boxlite_guest'),'hint'));
   else if(sandbox)form.append(node('p',t(provider?.capabilities.includes('pause_resume')?'ui.session_pause_help':provider?.capabilities.includes('automatic_standby')?'ui.session_provider_standby_help':'ui.session_retained_help'),'hint'));

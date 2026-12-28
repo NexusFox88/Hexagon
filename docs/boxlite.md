@@ -23,11 +23,11 @@ Stop the managed service with `~/.local/bin/hexagon stop` before maintenance. Us
 
 ## Install on Linux
 
-The [English guide](https://docs.hexagon.autos/en/start/local) and [中文指南](https://docs.hexagon.autos/zh-CN/start/local) include a copyable installation command pinned to the v0.1.0 installer digest.
+The [English guide](https://docs.hexagon.autos/en/start/local) and [中文指南](https://docs.hexagon.autos/zh-CN/start/local) include a copyable installation command pinned to the v0.1.1 installer digest.
 
 Use an ordinary user account on Ubuntu 22.04 x86_64 with access to `/dev/kvm`, working unprivileged user namespaces, Bubblewrap, Bash, curl, GNU tar, xz, coreutils, flock and 4 GiB of free space. Test with `bwrap --unshare-user --ro-bind / / -- /usr/bin/true`. If this fails, consult your administrator. Keep the system security policy in place.
 
-Download `install.sh` and `install.sh.sha256` from the [Linux v0.1.0 release](https://github.com/NexusFox88/Hexagon/releases/tag/v0.1.0) into an empty private directory. With GitHub CLI you can also verify provenance using `gh attestation verify install.sh --repo NexusFox88/Hexagon`. Compare the checksum with a trusted copy before running the script. The installer verifies the versioned archive.
+Download `install.sh` and `install.sh.sha256` from the [Linux v0.1.1 release](https://github.com/NexusFox88/Hexagon/releases/tag/v0.1.1) into an empty private directory. With GitHub CLI you can also verify provenance using `gh attestation verify install.sh --repo NexusFox88/Hexagon`. Compare the checksum with a trusted copy before running the script. The installer verifies the versioned archive.
 
 ```sh
 sha256sum -c install.sh.sha256 &&
@@ -90,6 +90,6 @@ From the source root, `npm run verify:boxlite:native` runs a real local VM with 
 
 ## 中文速览
 
-Linux x86_64 用户可从[发行页](https://github.com/NexusFox88/Hexagon/releases/tag/v0.1.0)下载 `install.sh` 和 `install.sh.sha256`，在空目录中按[安装说明](#install-on-linux)核验并运行。Linux 需要 KVM、Bubblewrap、用户命名空间和至少 4 GiB 空间。Apple Silicon Mac 可从源码构建，尚未提供签名公证的安装包。
+Linux x86_64 用户可从[发行页](https://github.com/NexusFox88/Hexagon/releases/tag/v0.1.1)下载 `install.sh` 和 `install.sh.sha256`，在空目录中按[安装说明](#install-on-linux)核验并运行。Linux 需要 KVM、Bubblewrap、用户命名空间和至少 4 GiB 空间。Apple Silicon Mac 可从源码构建，尚未提供签名公证的安装包。
 
 执行 `~/.local/bin/hexagon`，在「会话」使用运费示例或添加自己的源码，选择已保存的连接或接入你使用的模型服务。先检查文件和模型的数据边界。可选的测试设计会启动第二台虚拟机。刷新后可回到原任务，下载报告后分别关闭会话。结果页可复制只读示例或带 `--start`、`--resume`、`--close` 的双 SDK 示例。`~/.local/bin/hexagon stop` 只停止管理服务，数据保留。升级和回退前请备份工作区。

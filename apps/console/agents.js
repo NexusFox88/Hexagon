@@ -1,3 +1,4 @@
+import {canDefaultModel} from './local-workspace.js';
 import {renderCredentialMode} from './credential-mode.js';
 import {renderAgentBehavior} from './agent-behavior.js';
 import {t,formatDate,formatNumber} from './i18n.js';
@@ -33,7 +34,7 @@ export function renderAgents(root,agents,connections,catalog,api,refresh,onError
  function draw(){
   editor.replaceChildren();editor.hidden=!draft;layout.classList.toggle('has-editor',!!draft);if(!draft)return;
   const definition=draft.definition;definition.bindings??=defaults().bindings;const bindings=definition.bindings;
-  if(!draft.id)for(const kind of ['sandbox','model']){const choices=connections.filter(c=>c.kind===kind&&c.enabled&&c.status==='ready');if(!bindings[`${kind}_connection_id`]&&choices.length===1)bindings[`${kind}_connection_id`]=choices[0].id;}
+  if(!draft.id)for(const kind of ['sandbox','model']){const choices=connections.filter(c=>c.kind===kind&&c.enabled&&c.status==='ready');if(!bindings[`${kind}_connection_id`]&&choices.length===1&&(kind!=='model'||canDefaultModel(choices[0].config)))bindings[`${kind}_connection_id`]=choices[0].id;}
   const missing=['sandbox','model'].filter(kind=>!connections.some(c=>c.kind===kind&&c.enabled&&c.status==='ready'));
   if(missing.length){editor.append(node('p',t('ui.walk_agent_missing'),'hint'));for(const kind of missing){const a=node('a',t(kind==='sandbox'?'ui.walk_add_sandbox':'ui.walk_add_model'),'button-link');a.href=kind==='sandbox'?'#sandboxes':'#models';editor.append(a);}}
 

@@ -13,7 +13,19 @@ const { readSnapshot, uploadFiles, sample, readReport, submitTask, definitionFor
 // @ts-expect-error Browser module shared with the Console.
 import { repeatCode, sampleMatches } from '../apps/console/local-example.js';
 
+// @ts-expect-error Browser module shared with the Console.
+import { canDefaultModel } from '../apps/console/local-workspace.js';
+
 const vm = { base_url: 'http://127.0.0.1:11434/v1', model: 'qwen3:4b' };
+it('requires explicit selection of local models even when they are the only saved connection', () => {
+  for (const config of [
+    vm, undefined, {}, { base_url: 'http://127.0.0.1:1234/v1' }, { base_url: 'https://localhost/v1' },
+    { base_url: 'https://127.0.0.1/v1' }, { base_url: 'https://[::1]/v1' },
+    { base_url: 'https://host.boxlite.internal:18931' },
+  ]) expect(canDefaultModel(config)).toBe(false);
+  expect(canDefaultModel({ base_url: 'https://api.example.com/v1' })).toBe(true);
+});
+
 const file = (name: string, source = 'x') => new File([source], name);
 it('only maps exact model addresses for local BoxLite', async () => {
   expect(guestModelUrl(vm)).toBe('http://host.boxlite.internal:11434/v1');
