@@ -42,12 +42,25 @@ jobs:
             echo '::error::/dev/kvm unavailable'
             exit 1
           fi
+      - name: Verify user namespaces with the distribution sandbox helper
+        run: |
+          if ! command -v bwrap; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends bubblewrap
+          fi
+          bwrap --version
+          bwrap --unshare-user --ro-bind / / -- /usr/bin/true
       - run: npm ci --no-audit --no-fund
       - run: |
           ls -l /dev/kvm
           node -e "require('node:fs').closeSync(require('node:fs').openSync('/dev/kvm','r+'))"
           npm run build:boxlite-image
-      - run: npm run verify:boxlite:native
+      - name: Verify native VM operations
+        run: |
+          if ! npm run verify:boxlite:native; then
+            grep -hE 'ERROR|WARN' .local/boxlite-native/*/boxlite/logs/boxlite.log* | tail -15 || true
+            exit 1
+          fi
       - run: npm run build:boxlite -- .local/releases/hexagon-boxlite-linux-x64
       - name: Extract the archive as a clean user
         run: |
