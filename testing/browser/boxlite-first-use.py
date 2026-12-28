@@ -123,8 +123,11 @@ def run_sample(browser, base, args):
             download.value.save_as(args.evidence / "review.md")
         assert "shipping.js" in report and re.search(r"5[,.]?000|50(?:\.00)?", report)
         assert not errors, errors
+        verified = time.monotonic()
         if args.fresh_start:
-            print(f"Public installer to verified report: {time.monotonic() - args.fresh_start:.2f}s (model ready)", flush=True)
+            print(f"Public installer to verified report: {verified - args.fresh_start:.2f}s (model ready)", flush=True)
+        elif args.sample_only:
+            print(f"Warm review to verified report: {verified - started:.2f}s", flush=True)
     finally:
         release = tab.get_by_text("Close session and remove VM", exact=True)
         if release.is_visible():
@@ -134,6 +137,10 @@ def run_sample(browser, base, args):
     tab.reload()
     tab.wait_for_selector(".local-report")
     tab.get_by_text("VM removed", exact=False).wait_for()
+    with tab.expect_download() as after_close:
+        tab.locator(".local-result button.primary").click()
+    assert Path(after_close.value.path()).read_bytes() == Path(download.value.path()).read_bytes()
+    print(f"VM removal and second download: {time.monotonic() - verified:.2f}s", flush=True)
     assert submissions == [202]
     print(f"Verified review, one submission, closure and readback. Browser to report {elapsed:.2f}s")
     tab.close()
@@ -147,8 +154,11 @@ if __name__ == "__main__":
     parser.add_argument("--run-local-model")
     parser.add_argument("--port", type=int, choices=[11434, 1234], default=11434)
     parser.add_argument("--drop-ack", action="store_true")
+    parser.add_argument("--sample-only", action="store_true", help="Time a review without running layout checks")
     parser.add_argument("--fresh-start", type=float, help="Installer start on this host (monotonic seconds). Open the default route first.")
     options = parser.parse_args()
+    if options.sample_only and not options.run_local_model:
+        parser.error("--sample-only requires --run-local-model")
     parsed = urlsplit(options.base)
     if (parsed.scheme != "http" or parsed.hostname != "127.0.0.1" or not parsed.port or
             parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment):
@@ -157,8 +167,11 @@ if __name__ == "__main__":
         options.evidence.mkdir(parents=True, mode=0o700, exist_ok=False)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel=options.channel, headless=True)
-        if options.fresh_start and options.run_local_model:
+        if (options.fresh_start or options.sample_only) and options.run_local_model:
             run_sample(browser, options.base, options)
+        if options.sample_only:
+            browser.close()
+            raise SystemExit(0)
         for size, language, mode in [(1280, "en", "light"), (390, "zh-CN", "dark"),
                                      (390, "en", "light"), (1280, "zh-CN", "dark")]:
             inspect_layout(browser, options.base, options.evidence, size, language, mode)

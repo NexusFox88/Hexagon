@@ -2,6 +2,10 @@ name: BoxLite Linux
 on:
   workflow_dispatch:
     inputs:
+      measure_first_use:
+        description: Run the 20 cold and 10 warm public release trials
+        type: boolean
+        default: false
       published_sha256:
         description: Verify the published Linux archive with this expected digest instead of building it
         type: string
@@ -21,6 +25,7 @@ permissions:
   contents: read
 jobs:
   kvm:
+    if: ${{ !inputs.measure_first_use }}
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     env:
@@ -166,3 +171,76 @@ jobs:
           subject-path: |
             hexagon-boxlite-linux-x64.tar.gz
             install.sh
+
+  prepare-model:
+    if: inputs.measure_first_use
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          key: first-use-qwen-3605803b982cb64a
+          path: ${{ runner.temp }}/first-use-model
+      - run: bash testing/boxlite-first-use-series.sh prepare
+  measure:
+    needs: prepare-model
+    runs-on: ubuntu-22.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        trial: [1, 11, 2, 12, 3, 13, 4, 14, 5, 15, 6, 16, 7, 17, 8, 18, 9, 19, 10, 20]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@v4
+        with:
+          key: first-use-qwen-3605803b982cb64a
+          path: ${{ runner.temp }}/first-use-model
+          fail-on-cache-miss: true
+      - name: Check Linux virtualization
+        run: |
+          uname -m
+          lscpu | grep -E 'Architecture|Virtualization|Hypervisor|Model name' || true
+          if test -c /dev/kvm; then
+            # Limit the device to this ephemeral runner, including after a udev refresh.
+            echo "KERNEL==\"kvm\", OWNER=\"$(id -un)\", MODE=\"0600\"" | sudo tee /etc/udev/rules.d/99-hexagon-runner.rules
+            sudo udevadm control --reload-rules
+            sudo chown "$(id -u):$(id -g)" /dev/kvm
+            sudo chmod 0600 /dev/kvm
+            python3 - <<'PY'
+          import os, fcntl
+          kvm = os.open("/dev/kvm", os.O_RDWR)
+          vm = fcntl.ioctl(kvm, 0xAE01, 0)
+          os.close(vm)
+          os.close(kvm)
+          print("KVM_CREATE_VM succeeded")
+          PY
+          else
+            echo '::error::/dev/kvm unavailable'
+            exit 1
+          fi
+      - name: Verify user namespaces with the distribution sandbox helper
+        run: |
+          if ! command -v bwrap; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends bubblewrap
+          fi
+          bwrap --version
+          bwrap --unshare-user --ro-bind / / -- /usr/bin/true
+      - name: Set up the browser verifier
+        run: |
+          google-chrome --version
+          python3 -m venv "$RUNNER_TEMP/browser"
+          "$RUNNER_TEMP/browser/bin/pip" install --disable-pip-version-check playwright==1.55.0
+      - name: Measure the public installation and local code review
+        env:
+          PUBLIC_INSTALLER_SHA256: ${{ inputs.installer_sha256 }}
+          PUBLIC_RELEASE_TAG: ${{ inputs.release_tag }}
+          TRIAL: ${{ matrix.trial }}
+        run: bash testing/boxlite-first-use-series.sh
