@@ -81,7 +81,7 @@ def run_sample(browser, base, args):
         return route.fulfill(response=response)
 
     tab.route("**/v1/sessions/*/runs", observe)
-    tab.goto(base + "/console/#sessions?local=1")
+    tab.goto(base + ("/console/" if args.fresh_start else "/console/#sessions?local=1"))
     tab.wait_for_selector(".local-tabs")
     expect(tab.locator(".local-plain")).to_be_enabled(timeout=10000)
     tab.locator(".local-plain").click()
@@ -123,6 +123,8 @@ def run_sample(browser, base, args):
             download.value.save_as(args.evidence / "review.md")
         assert "shipping.js" in report and re.search(r"5[,.]?000|50(?:\.00)?", report)
         assert not errors, errors
+        if args.fresh_start:
+            print(f"Public installer to verified report: {time.monotonic() - args.fresh_start:.2f}s (model ready)", flush=True)
     finally:
         release = tab.get_by_text("Close session and remove VM", exact=True)
         if release.is_visible():
@@ -145,6 +147,7 @@ if __name__ == "__main__":
     parser.add_argument("--run-local-model")
     parser.add_argument("--port", type=int, choices=[11434, 1234], default=11434)
     parser.add_argument("--drop-ack", action="store_true")
+    parser.add_argument("--fresh-start", type=float, help="Installer start on this host (monotonic seconds). Open the default route first.")
     options = parser.parse_args()
     parsed = urlsplit(options.base)
     if (parsed.scheme != "http" or parsed.hostname != "127.0.0.1" or not parsed.port or
@@ -154,9 +157,11 @@ if __name__ == "__main__":
         options.evidence.mkdir(parents=True, mode=0o700, exist_ok=False)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel=options.channel, headless=True)
+        if options.fresh_start and options.run_local_model:
+            run_sample(browser, options.base, options)
         for size, language, mode in [(1280, "en", "light"), (390, "zh-CN", "dark"),
                                      (390, "en", "light"), (1280, "zh-CN", "dark")]:
             inspect_layout(browser, options.base, options.evidence, size, language, mode)
-        if options.run_local_model:
+        if options.run_local_model and not options.fresh_start:
             run_sample(browser, options.base, options)
         browser.close()

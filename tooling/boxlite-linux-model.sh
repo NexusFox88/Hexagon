@@ -95,11 +95,60 @@ for _ in {1..90}; do
   sleep 1
 done
 curl -fsS http://127.0.0.1:11434/health
-PATH=/usr/bin:/bin "$launcher" start
+options=()
+if [[ -n ${PUBLIC_INSTALLER_SHA256:-} ]]; then
+  # Use a new home and the public download, with no saved connections or sibling archive.
+  [[ $PUBLIC_INSTALLER_SHA256 =~ ^[a-f0-9]{64}$ && $PUBLIC_RELEASE_TAG =~ ^v[0-9][0-9A-Za-z.-]+$ ]]
+  export HOME="$work/customer"
+  mkdir -m 700 "$HOME"
+  export HEXAGON_DATA_DIR="$HOME/.hexagon/boxlite"
+  launcher="$HOME/.local/bin/hexagon"
+  start=$(python3 -c 'import time;print(time.monotonic())')
+  echo "Starting public installer with an empty home and a prepared model."
+  curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 \
+    "https://github.com/NexusFox88/Hexagon/releases/download/$PUBLIC_RELEASE_TAG/install.sh" -o "$work/install.sh"
+  echo "$PUBLIC_INSTALLER_SHA256  $work/install.sh" | sha256sum -c -
+  PATH=/usr/bin:/bin bash "$work/install.sh"
+  PATH=/usr/bin:/bin "$launcher"
+  options+=(--fresh-start "$start")
+else
+  PATH=/usr/bin:/bin "$launcher" start
+fi
 port=$(node -p "require(process.env.HEXAGON_DATA_DIR+'/local-ports.json').api")
 "$RUNNER_TEMP/browser/bin/python" testing/browser/boxlite-first-use.py \
   --channel chrome --base "http://127.0.0.1:$port" --run-local-model "$HEXAGON_MODEL_ID" \
-  --drop-ack --evidence "$work/review"
+  --drop-ack --evidence "$work/review" "${options[@]}"
 test -s "$work/review/review.md"
 test -z "$(ls -A "$HEXAGON_DATA_DIR/boxlite/boxes")"
 echo 'Verified browser review, retained report and empty VM inventory.'
+if [[ ${PUBLIC_RELEASE_TAG:-} == v0.1.0 && -n ${PUBLIC_INSTALLER_SHA256:-} ]]; then
+  "$launcher" stop
+  # Exercise the managed lifecycle with two actual releases. Only use the old
+  # binary in a disposable home, never against the review database.
+  (
+    export HOME="$work/lifecycle"
+    mkdir -m 700 "$HOME"
+    export HEXAGON_DATA_DIR="$HOME/.hexagon/boxlite"
+    cmd="$HOME/.local/bin/hexagon"
+    versions="$HOME/.local/share/hexagon-boxlite/versions"
+    file=hexagon-boxlite-linux-x64.tar.gz
+    previous=09e307f7a8d56594f7277595447ca3a77c0449001d4b9e4f0e8222e63f4c33b1
+    current=3a6bd77f339aed3173dc54e86c7d9394b29d929be8e8433d007ec587e7d18cb2
+    fetch "https://github.com/NexusFox88/Hexagon/releases/download/v0.1.0-boxlite.1/$file" "$work/previous.tar.gz" "$previous"
+    bash "$work/install.sh" "$work/previous.tar.gz" "$previous"
+    "$cmd" upgrade "$GITHUB_WORKSPACE/.local/releases/$file" "$current"
+    [[ $(<"$versions") == "$current $previous" ]]
+    "$cmd" rollback
+    [[ $(<"$versions") == "$previous $current" ]]
+    "$cmd" rollback
+    [[ $(<"$versions") == "$current $previous" ]]
+    "$cmd" start
+    if "$cmd" rollback; then exit 1; fi
+    [[ $(<"$versions") == "$current $previous" ]]
+    "$cmd" stop
+    echo retained > "$HEXAGON_DATA_DIR/workspace-check"
+    "$cmd" uninstall
+    [[ ! -e $cmd && ! -e $versions && $(<"$HEXAGON_DATA_DIR/workspace-check") == retained ]]
+    echo 'Verified public upgrade, rollback, active service protection and retained workspace.'
+  )
+fi

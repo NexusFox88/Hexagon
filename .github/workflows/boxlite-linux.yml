@@ -130,6 +130,9 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/browser"
           "$RUNNER_TEMP/browser/bin/pip" install --disable-pip-version-check playwright==1.55.0
       - name: Exercise real local model and both SDKs
+        env:
+          PUBLIC_INSTALLER_SHA256: ${{ inputs.installer_sha256 }}
+          PUBLIC_RELEASE_TAG: ${{ inputs.release_tag }}
         run: bash tooling/boxlite-linux-model.sh
       - uses: actions/upload-artifact@v4
         if: inputs.published_sha256 == ''
