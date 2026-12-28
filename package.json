@@ -25,7 +25,8 @@
     "quickstart": "./hexagon quickstart --sandbox boxlite",
     "verify:boxlite:native": "tsx tooling/verify-boxlite-native.ts",
     "verify:boxlite": "node tooling/verify-boxlite.mjs",
-    "verify:boxlite:first-run": "node tooling/verify-boxlite-first-run.mjs"
+    "verify:boxlite:first-run": "node tooling/verify-boxlite-first-run.mjs",
+    "build:boxlite-linux": "node tooling/build-boxlite-linux.mjs"
   },
   "dependencies": {
     "@daytona/sdk": "^0.231.1",

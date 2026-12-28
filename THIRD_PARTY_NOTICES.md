@@ -12,3 +12,9 @@ This inventory records existing provenance; it does not grant a project license 
 | Harness recipes | `examples/harnesses/oci/*/Dockerfile` | Build recipes, not a blanket license to redistribute every upstream binary/image; review exact upstream artifact before publishing |
 
 `npm run release:check` verifies retained Activepieces source hashes and generates a private inventory. Local builds preserve this file, retained source notices and provenance, and font/icon license files. Public release remains blocked until artwork review and artifact-specific review are completed. See [source survey](docs/saas-source-survey.md).
+
+## Linux bootstrap distribution
+
+The Linux installer includes compiled Hexagon code, original Hexagon interface artwork, the application snapshots and notices listed above, and fonts. The license files for Funnel Display, Inter and IBM Plex Mono accompany the font files in `apps/console/fonts/design-system`. This package uses the original terminal glyph in place of vendor favicons. It includes no npm dependency directories, PostgreSQL or Node binaries, BoxLite kernel, OCI layers or model weights.
+
+At installation, the bootstrap fetches Node.js 24.8.0 from nodejs.org and @embedded-postgres/linux-x64 17.10.0-beta.17 from npm with pinned hashes. It installs production dependencies and the guest's Pi and Node packages using the two supplied npm lockfiles. BoxLite retrieves the Python image at its pinned manifest digest. Upstream components keep their respective terms and are installed on your machine. The optional offline bundle builder produces a separate artifact outside this distribution review.

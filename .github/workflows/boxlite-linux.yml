@@ -61,7 +61,7 @@ jobs:
             grep -hE 'ERROR|WARN' .local/boxlite-native/*/boxlite/logs/boxlite.log* | tail -15 || true
             exit 1
           fi
-      - run: npm run build:boxlite -- .local/releases/hexagon-boxlite-linux-x64
+      - run: npm run build:boxlite-linux
       - name: Extract the archive as a clean user
         run: |
           cd .local/releases
@@ -70,7 +70,8 @@ jobs:
           tar xzf hexagon-boxlite-linux-x64.tar.gz -C "$RUNNER_TEMP/installed"
           cd "$RUNNER_TEMP/installed"
           export HOME="$RUNNER_TEMP/empty" PATH=/usr/bin:/bin
-          ./hexagon doctor --sandbox boxlite
+          sha256sum -c --quiet files.sha256
+          time ./hexagon doctor --sandbox boxlite
           ./hexagon start
           ./hexagon status
           ./hexagon stop

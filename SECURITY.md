@@ -1,10 +1,12 @@
 # Security boundaries and reporting
 
-No stable security support SLA or private vulnerability contact has been approved yet. **Distribution and package publication require a working private reporting channel recorded in `release-policy.json`.** Do not publish exploit details or credentials in public issues. Do not invent an email address; use an already established private maintainer channel if one exists.
+Use [GitHub private vulnerability reporting](https://github.com/NexusFox88/Hexagon/security/advisories/new) to reach the repository maintainers. Keep credentials and sensitive details out of public issues. This developer preview does not offer a response-time SLA.
 
 ## Trust model
 
 The control plane is trusted with encrypted provider/model/Tool credentials and cloud resource authority. Database ciphertext and the matching master key must be protected separately and backed up together. Local discovery and browser bootstrap are local-workspace conveniences, not anonymous hosted access. Hosted mode requires explicit credentials and appropriately protected management access. Do not expose local management listeners to the internet.
+
+BoxLite uses a local VM. The guest has outbound network access and can reach services bound to host loopback. Authenticate those services and only run trusted code with a dedicated model key.
 
 Cloud Sandbox isolation is provided by the selected provider. Guest code and Harness plugins are untrusted relative to the control plane. Sandbox provider management credentials remain outside the guest. Model keys use explicitly selected provider-native injection where implemented, or explicit guest delivery. Authenticated Sandbox-local Tools currently require guest delivery; there is no universal Tool-native credential isolation backend.
 
