@@ -1,5 +1,7 @@
 # 创建你的第一个 Agent Session
 
+**本机预览**　使用 [BoxLite 安装路径](install.md) 可以直接完成这个文件任务。要在 SDK 中再跑一次，请选择 BoxLite 连接、Pi 1.5.2 和支持工具调用的模型。仅在允许虚拟机读取模型密钥时设置 `HEXAGON_EXAMPLE_ALLOW_GUEST_MODEL_KEY=1`。每次新任务都可能产生模型费用。下文保留云端原生凭证隔离示例。
+
 本教程使用内置 Pi 1.5.2，让 Agent 在云 Sandbox 中生成一个文本文件。你将获得 Session 和 Run 标识、最终回答、可下载产物，并验证关闭 Session 后产物仍可读取。
 
 > 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。

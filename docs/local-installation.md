@@ -2,7 +2,11 @@
 
 Main source repository: [NexusFox88/Hexagon](https://github.com/NexusFox88/Hexagon).
 
-Local and hosted describe the control plane. Sandboxes remain cloud resources. This source checkout is not a published npm/PyPI distribution.
+Local and hosted describe the control plane. A local control plane can run BoxLite on this computer or manage cloud sandboxes. Hosted deployments use cloud providers.
+
+## BoxLite bundle for Apple Silicon
+
+Run `./hexagon quickstart --sandbox boxlite` inside the trusted extracted bundle. The bundle includes a private database, a Linux VM image and Pi. No cloud sandbox signup is needed. An external model can charge for requests. The guest can read the dedicated key after explicit approval. See [setup and recovery](boxlite.md) for the build, security boundary and CLI commands. The prerequisites below apply to the standard source installation.
 
 ## Prerequisites and startup
 

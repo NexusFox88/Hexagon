@@ -1,4 +1,4 @@
-/** Run from the repository root; creates billable cloud resources. */
+/** Run from the repository root; model and cloud provider usage may be billable. */
 import { mkdir, open, writeFile, rename } from 'node:fs/promises';
 import { randomUUID, createHash } from 'node:crypto';
 import { Hexagon } from '../../sdk/typescript/dist/index.js';
@@ -25,7 +25,7 @@ try {
   const session = await client.createSession({
     harness: { id: 'pi', version: '1.5.2' },
     sandbox_connection_id: sandbox, model_connection_id: model,
-    credential_mode: 'provider_native',
+    credential_mode: process.env.HEXAGON_EXAMPLE_ALLOW_GUEST_MODEL_KEY === '1' ? 'sandbox' : 'provider_native',
   });
   record.session = session.id; record.phase = 'before_run_submission'; await save();
   const run = await client.submit(session.id, record.input, record.key);
@@ -66,7 +66,7 @@ try {
       throw new Error('Artifact integrity mismatch');
     if (index === 0) firstBytes = bytes;
     await writeFile(`${folder}/artifact-${index}.bin`, bytes);
-    matched ||= Buffer.from(bytes).toString('utf8').trim() === 'Hello from Hexagon';
+    matched ||= artifact.name === 'hello.txt' && Buffer.from(bytes).equals(Buffer.from('Hello from Hexagon\n'));
   }
   if (!matched) throw new Error('Artifact content did not match the task');
   record.output = result.output;

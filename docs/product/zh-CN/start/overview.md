@@ -1,6 +1,6 @@
 # Hexagon 是什么
 
-Hexagon 为应用提供一个开源、可自托管的 Agent 控制平面。应用提交任务，Hexagon 管理云执行资源、运行状态、工具调用、事件与产物，让应用能够围绕长期存在的工作上下文构建自己的产品体验。
+Hexagon 为应用提供一个开源、可自托管的 Agent 控制平面。应用提交任务，Hexagon 管理执行资源、运行状态、工具调用、事件与产物，让应用能够围绕长期存在的工作上下文构建自己的产品体验。
 
 > 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
 
@@ -21,14 +21,14 @@ Hexagon 为应用提供一个开源、可自托管的 Agent 控制平面。应�
 
 假设你的应用允许用户上传一个 Web 项目，并要求 Agent 增加筛选功能：
 
-1. 你配置一个云 Sandbox 连接和一个模型连接，验证并启用它们。
+1. 你配置一个Sandbox 连接和一个模型连接，验证并启用它们。
 2. 应用选择兼容的 Harness，创建 Session 并上传项目文件。
 3. 应用提交修改要求，得到 Run 标识。
-4. Hexagon 在云 Sandbox 内运行 Agent。应用订阅持久事件，在自己的界面呈现进度。
+4. Hexagon 在Sandbox 内运行 Agent。应用订阅持久事件，在自己的界面呈现进度。
 5. Agent 修改文件、运行测试，并将交付文件写入该 Run 的产物目录。
 6. 应用读取最终结果、下载产物，必要时提供有访问控制的 Web 预览。
 7. 用户继续提出修改要求时，应用在同一个 Session 中创建新的 Run。
-8. 工作完成后关闭 Session，确认云资源清理；已导出的产物和完成记录仍可查询。
+8. 工作完成后关闭 Session，确认沙箱资源清理；已导出的产物和完成记录仍可查询。
 
 是否能够执行每一步，取决于所选组合的实际能力和验证范围。测试是否通过，应读取真实测试结果；不能仅凭 Agent 的自然语言回答判定。
 
@@ -38,8 +38,8 @@ Hexagon 为应用提供一个开源、可自托管的 Agent 控制平面。应�
 | --- | --- |
 | 你的应用 | 用户体验、业务身份和权限、任务标识保存、结果交付 |
 | Console | 配置连接，观察 Session、Run 和资源，处理授权与管理操作 |
-| 控制平面 | 持久化 Session / Run / 事件，管理云资源、凭据和执行调度 |
-| Sandbox | 实际执行任务的云环境，承载工作区和进程 |
+| 控制平面 | 持久化 Session / Run / 事件，管理沙箱资源、凭据和执行调度 |
+| Sandbox | 实际执行任务的隔离环境，承载工作区和进程 |
 | Runtime | 在 Sandbox 内监督 Harness 进程并衔接执行协议 |
 | Harness | 运行 Agent 逻辑，使用模型和获准工具完成任务 |
 | 模型与 Tools | 提供推理和外部操作能力，受各自连接与权限约束 |
@@ -49,7 +49,7 @@ flowchart LR
   App[应用 / SDK] --> CP[Hexagon 控制平面]
   Console[Console] --> CP
   CP --> DB[(PostgreSQL)]
-  CP --> Sandbox["云 Sandbox<br/>Runtime + Harness"]
+  CP --> Sandbox["Sandbox<br/>Runtime + Harness"]
   Sandbox --> Services[模型端点 / 外部服务]
 ```
 
@@ -65,7 +65,7 @@ flowchart LR
 
 ## 部署位置与执行位置
 
-local 和 hosted 描述控制平面的位置。本地控制平面使用本地数据库和私有配置，但真实 Agent 任务仍在云 Sandbox 中执行。Hexagon 不要求你通过本机 Docker 来替代真实云执行。
+local 和 hosted 表示控制平面的位置。使用本地控制平面时，可以选择 [BoxLite 开发预览](install.md) 在这台电脑的 Linux 虚拟机里执行 Pi，也可以使用Sandbox。Hosted 仍需Sandbox。
 
 控制平面保留运行记录和导出产物。Sandbox 工作区、进程与内存的保留能力因 Provider 和生命周期动作而异，不能从“Session 持久存在”推导出“进程永不丢失”。
 

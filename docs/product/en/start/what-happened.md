@@ -6,13 +6,13 @@ The [first Session tutorial](first-session.md) produces three distinct results: 
 
 ## Follow the request
 
-1. **Connections establish prerequisites.** The Sandbox connection identifies cloud access; the model connection identifies an endpoint, model, and protocol. Both must be verified and enabled.
+1. **Connections establish prerequisites.** The Sandbox connection selects the execution environment; the model connection identifies an endpoint, model, and protocol. Both must be verified and enabled.
 2. **The Session pins configuration.** The selected Harness and connection configuration become its execution context. Direct creation does not require an Agent template.
 3. **The Run represents one submission.** The example saves its input and idempotency key before submitting. Reusing that request after a lost response recovers the original Run instead of creating a second task.
-4. **The control plane schedules execution.** It owns cloud resources and execution records. Inside the Sandbox, Runtime supervises the Harness process; the Harness uses the model to perform the task.
+4. **The control plane schedules execution.** It owns sandbox resources and execution records. Inside the Sandbox, Runtime supervises the Harness process; the Harness uses the model to perform the task.
 5. **State and events are persisted.** Observers read durable execution state. This example polls; an event-stream client can also reconnect to observe the original Run.
 6. **Artifacts are exported before completion.** The Harness receives a Run-specific output directory. Ordinary workspace files are not automatically exported artifacts.
-7. **Closing releases cloud resources.** Run completion and Session closure are separate actions. Exported artifacts remain in control-plane storage and can be downloaded after closure.
+7. **Closing releases sandbox resources.** Run completion and Session closure are separate actions. Exported artifacts remain in control-plane storage and can be downloaded after closure.
 
 ## Match the tutorial's output to the work
 
@@ -32,7 +32,7 @@ Both programs validate the size/hash of every listed download before closure and
 sequenceDiagram
   participant P as Tutorial program
   participant C as Control plane and database
-  participant R as Cloud Sandbox
+  participant R as Sandbox
   P->>C: Create Session, submit Run
   C->>C: Commit Run and queued event
   C-->>P: Return identifiers
@@ -41,7 +41,7 @@ sequenceDiagram
   C->>C: Capture artifacts, commit completion
   P->>C: Poll Run, download and verify
   P->>C: Close Session
-  C->>R: Clean up cloud resources
+  C->>R: Clean up sandbox resources
   C-->>P: Confirm closed
   P->>C: Download retained Artifact
 ```

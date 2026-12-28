@@ -8,6 +8,10 @@ The control plane creates and manages cloud resources, sends invocations to the 
 
 Explicit enterprise tool brokerage, approval decisions, control-plane enforced resource expiry and result collection still require an online control plane. Ordinary Sandbox-local tools do not. Removing reverse ingress does not promise fully offline orchestration. An already running pure model/local-tool computation does not depend on a local credential forwarding service.
 
+## BoxLite local preview
+
+BoxLite does not need a provider secret. A local, authenticated user explicitly chooses `sandbox` mode for the model key. The agent and other code in the guest can read the key and can make outbound requests. Use a limited key and trusted code. The controller never selects this mode as an automatic fallback. The default native-isolation request fails before allocating a VM. The [local launcher](boxlite.md) uses a private workspace and does not import credentials from other developer tools.
+
 ## Explicit model credential mode
 
 Both Session and reusable Agent definitions accept `credential_mode`:

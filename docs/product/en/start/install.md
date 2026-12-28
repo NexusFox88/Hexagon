@@ -1,5 +1,13 @@
 # Install and start a local control plane
 
+## Run the first task on this computer
+
+With a trusted Apple Silicon BoxLite preview bundle, run `./hexagon quickstart --sandbox boxlite` from the extracted directory. You can [build the bundle from source](../../../boxlite.md). It includes PostgreSQL, Node and the Pi image. No cloud sandbox account is required. Use a dedicated model key and review the endpoint and permissions. After confirmation, code in the VM can read the key. Remote inference may incur charges.
+
+Open the printed `hello.txt` and wait for the download check after cleanup. Use `./hexagon quickstart --resume` if interrupted. The prerequisites below apply to the standard source and cloud sandbox path.
+
+## Connect to a cloud sandbox from source
+
 Start Hexagon from a source checkout. You will be able to open Console, configure cloud Sandbox/model connections, and let local SDKs discover the workspace.
 
 > Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).

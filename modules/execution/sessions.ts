@@ -157,6 +157,10 @@ export class Sessions {
       if (!harness.model_providers.includes(model.provider)) throw new ExecutionError('incompatible_model', 400);
       const credentialMode=parsed.credential_mode??definition.credential_mode;
       const provider = this.connections.adapter('sandbox', sandbox.provider);
+      if (sandbox.provider==='boxlite' && definition.network.mode!=='unrestricted')
+        throw new ExecutionError('network_allowlist_unsupported',400);
+      if (sandbox.provider==='boxlite' && (definition.harness.id!=='pi' || definition.harness.version!=='1.5.2'))
+        throw new ExecutionError('boxlite_harness_unsupported',400);
       if(credentialMode==='provider_native'&&!provider.capabilities.includes('native_credential_auth'))throw new ExecutionError('native_credential_isolation_unsupported',400);
       if(harness.image&&!provider.capabilities.includes('oci_image'))throw new ExecutionError('sandbox_oci_image_unsupported',400);
       if(harness.image?.registry_secret_id&&!provider.capabilities.includes('private_oci_image'))throw new ExecutionError('sandbox_private_image_unsupported',400);

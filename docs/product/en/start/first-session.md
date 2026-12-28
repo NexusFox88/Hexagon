@@ -1,5 +1,7 @@
 # Create your first Agent Session
 
+**Local preview** — The [BoxLite installation path](install.md) runs this file task directly. To repeat it with an SDK, select the BoxLite connection, Pi 1.5.2 and a tool-capable model. Set `HEXAGON_EXAMPLE_ALLOW_GUEST_MODEL_KEY=1` only if you trust the VM with the model key. Each new task may incur model charges. The cloud example below uses native isolation.
+
 Run built-in Pi 1.5.2 in a cloud sandbox, create a small text artifact, and verify that the artifact remains readable after closing the Session.
 
 > Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).

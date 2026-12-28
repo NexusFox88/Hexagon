@@ -9,7 +9,7 @@ import { SecretStore } from '../credentials/secret-store.js';
 import { ExecutionError } from '../execution/runs.js';
 import type { SandboxConnector, SandboxResource } from './connector.js';
 
-export type ConnectorFactory = (provider: string, config: Record<string, unknown>, credential: string) => SandboxConnector;
+export type ConnectorFactory = (provider: string, config: Record<string, unknown>, credential: string, scope?:{tenant:string;session:string}) => SandboxConnector;
 
 /** Serializes each Session's remote mutations while recording intent before effects. */
 export class SandboxLifecycle {
@@ -42,9 +42,15 @@ export class SandboxLifecycle {
 
   private async connector(db: pg.PoolClient, row: any, requireEnabled: boolean) {
     const connection = (await db.query('SELECT * FROM connections WHERE tenant_id=$1 AND id=$2', [row.tenant_id, row.sandbox_connection_id])).rows[0];
-    if (!connection?.secret_id) throw new ExecutionError('sandbox_credential_missing', 409);
+    if (!connection || connection.kind !== 'sandbox') throw new ExecutionError('connection_not_found',404);
     if (requireEnabled && (!connection.enabled || connection.status !== 'ready' || connection.deleted_at)) throw new ExecutionError('connection_not_ready', 409);
     const pinned = row.definition.connections.find((c: any) => c.id === row.sandbox_connection_id);
+    if (!pinned || pinned.provider!==connection.provider) throw new ExecutionError('connection_not_found',404);
+    if (connection.provider==='boxlite') {
+      if(connection.secret_id) throw new ExecutionError('boxlite_no_credential',400);
+      return this.factory('boxlite',pinned.config,'',{tenant:row.tenant_id,session:row.id});
+    }
+    if (!connection.secret_id) throw new ExecutionError('sandbox_credential_missing',409);
     const credential = await this.secrets.read(row.tenant_id, connection.secret_id, `connection:${connection.id}`, db);
     return this.factory(pinned.provider, pinned.config, credential);
   }

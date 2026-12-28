@@ -1,0 +1,66 @@
+name: BoxLite Linux
+on:
+  workflow_dispatch:
+  push:
+    branches: [release/boxlite-local]
+permissions:
+  contents: read
+jobs:
+  kvm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      npm_config_registry: https://registry.npmjs.org
+      npm_config_replace_registry_host: always
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.8.0
+          cache: npm
+      - name: Check Linux virtualization
+        run: |
+          uname -m
+          lscpu | grep -E 'Architecture|Virtualization|Hypervisor|Model name' || true
+          if test -c /dev/kvm; then
+            sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+            python3 - <<'PY'
+          import os, fcntl
+          kvm = os.open("/dev/kvm", os.O_RDWR)
+          vm = fcntl.ioctl(kvm, 0xAE01, 0)
+          os.close(vm)
+          os.close(kvm)
+          print("KVM_CREATE_VM succeeded")
+          PY
+          else
+            echo '::error::/dev/kvm unavailable'
+            exit 1
+          fi
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build:boxlite-image
+      - run: npm run verify:boxlite:native
+      - run: npm run build:boxlite -- .local/releases/hexagon-boxlite-linux-x64
+      - name: Extract the archive as a clean user
+        run: |
+          cd .local/releases
+          sha256sum -c hexagon-boxlite-linux-x64.tar.gz.sha256
+          mkdir "$RUNNER_TEMP/installed" "$RUNNER_TEMP/empty"
+          tar xzf hexagon-boxlite-linux-x64.tar.gz -C "$RUNNER_TEMP/installed"
+          cd "$RUNNER_TEMP/installed"
+          export HOME="$RUNNER_TEMP/empty" PATH=/usr/bin:/bin
+          ./hexagon doctor --sandbox boxlite
+          ./hexagon start
+          ./hexagon status
+          ./hexagon stop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64-verified
+          path: |
+            .local/releases/hexagon-boxlite-linux-x64.tar.gz
+            .local/releases/hexagon-boxlite-linux-x64.tar.gz.sha256
+          include-hidden-files: true
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 3

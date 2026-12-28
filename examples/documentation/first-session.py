@@ -1,4 +1,4 @@
-"""Run from the repository root; creates billable cloud resources."""
+"""Run from the repository root; model and cloud provider usage may be billable."""
 import json
 import hashlib
 import os
@@ -33,7 +33,7 @@ try:
     session = client.create_session(
         harness={'id': 'pi', 'version': '1.5.2'},
         sandbox_connection_id=sandbox, model_connection_id=model,
-        credential_mode='provider_native',
+        credential_mode='sandbox' if os.environ.get('HEXAGON_EXAMPLE_ALLOW_GUEST_MODEL_KEY') == '1' else 'provider_native',
     )
     record.update(session=session['id'], phase='before_run_submission')
     save()
@@ -82,7 +82,7 @@ try:
             raise RuntimeError('Artifact integrity mismatch')
         (folder / f'artifact-{index}.bin').write_bytes(data)
         contents.append(data)
-    if not any(data.strip() == b'Hello from Hexagon' for data in contents):
+    if not any(item['name'] == 'hello.txt' and data == b'Hello from Hexagon\n' for item, data in zip(artifacts, contents)):
         raise RuntimeError('Artifact content did not match the task')
     record['output'] = result['output']
     record['artifacts'] = artifacts
@@ -92,7 +92,7 @@ try:
     if closed.get('state') != 'closed':
         raise RuntimeError('Cleanup not confirmed; inspect the same Session')
     record['cleanup'] = closed
-    # Retention is checked after cloud cleanup.
+    # Retention is checked after sandbox cleanup.
     retained = client.download_artifact(artifacts[0]['id'])
     if retained != contents[0]:
         raise RuntimeError('Retained artifact differs after closure')

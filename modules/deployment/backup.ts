@@ -11,7 +11,7 @@ const digest=(value:Buffer)=>createHash('sha256').update(value).digest('hex');
 function postgresEnvironment(database:string){
  const url=new URL(database);
  if(!['postgres:','postgresql:'].includes(url.protocol))throw Error('backup_database_url_invalid');
- return {...process.env,PGHOST:url.hostname,PGPORT:url.port||'5432',PGDATABASE:decodeURIComponent(url.pathname.slice(1)),PGUSER:decodeURIComponent(url.username),PGPASSWORD:decodeURIComponent(url.password),PGSSLMODE:url.searchParams.get('sslmode')??'prefer',PGOPTIONS:url.searchParams.get('options')??''};
+ return {...process.env,PGHOST:url.searchParams.get('host')??url.hostname,PGPORT:url.port||'5432',PGDATABASE:decodeURIComponent(url.pathname.slice(1)),PGUSER:decodeURIComponent(url.username),PGPASSWORD:decodeURIComponent(url.password),PGSSLMODE:url.searchParams.get('sslmode')??'prefer',PGOPTIONS:url.searchParams.get('options')??''};
 }
 async function pg(command:string,args:string[],database:string){
  await new Promise<void>((done,reject)=>{

@@ -25,7 +25,17 @@ installScrollLayout($('content'));
 installListValues($('content'));
 let token = '', view = 'sandboxes', connections = [], fleet = [], editing = null, selected = null, selectedRun = null, loading = false, refreshPending = false;
 const labels = () => ({ paused:t('ui.paused'),pausing:t('ui.pausing'),resuming:t('ui.resuming'), rejected: t("ui.rejected"), runtime_ready: t("ui.ready"), unreachable: t("ui.unreachable_process_state_unknown"), interrupted: t("ui.interrupted_environment_recovery_required"), stopped: t("ui.stopped"), destroyed: t("ui.destroyed"), ready: t("ui.verified"), draft: t("ui.not_verified"), invalid: t("ui.verification_failed"), open: t("ui.open"), closed: t("ui.closed"), closing: t("ui.cleaning_up"), queued: t("ui.queued"), provisioning: t("ui.provisioning"), running: t("ui.running"), waiting_authorization: t("ui.awaiting_authorization"), waiting_approval: t("ui.awaiting_approval"), cancelling: t("ui.cancelling"), cancelled: t("ui.cancelled"), completed: t("ui.completed"), failed: t("ui.failed"), preparing: t("ui.preparing_files"), reserved: t("ui.reserved"), starting: t("ui.starting"), not_started: t("ui.not_started"), unknown: t("ui.unknown") });
-const errors = () => ({ tool_runtime_node_required:t('ui.tool_runtime_node_required'), tool_native_credentials_unsupported:t('ui.tool_native_credentials_unsupported'),tool_sandbox_approval_unsupported:t('ui.tool_sandbox_approval_unsupported'),tool_authorization_expired:t('ui.tool_authorization_expired'), native_credential_isolation_unsupported:t('ui.native_credential_isolation_unsupported'),protected_http_retired_use_tools:t('ui.protected_http_retired_use_tools'),legacy_credentials_require_new_session:t('ui.legacy_credentials_require_new_session'), sandbox_quota_exceeded: t("ui.sandbox_quota_exceeded"), sandbox_openssh_unavailable: t("ui.sandbox_openssh_unavailable"), secret_in_use: t("ui.this_secret_is_still_referenced_remove_its_connection_references_before"), secret_disabled: t("ui.this_secret_is_disabled_enable_it_in_secrets_then_verify"), credential_proxy_not_configured: t("ui.legacy_credentials_require_new_session"), session_connection_changed: t("ui.the_connection_or_secret_has_changed_create_a_new_session"), sandbox_creation_unconfirmed: t("ui.creation_is_unconfirmed_the_original_resource_will_be_reconciled_without"), sandbox_deletion_unconfirmed: t("ui.resource_deletion_is_unconfirmed_retry_cleanup_to_reconcile_the_provider"), unauthorized: t("ui.the_api_token_is_invalid_or_revoked_connect_again"), connection_in_use: t("ui.this_connection_is_in_use_close_its_sessions_before_deleting"), validation_required: t("ui.verify_the_current_configuration_and_credentials_before_enabling_this_connection"), invalid_request: t("ui.check_the_input_fields_and_configuration_format"), session_busy: t("ui.this_session_has_active_runs_cancel_them_and_wait_for"), connection_changed_during_validation: t("ui.the_configuration_changed_during_verification_verify_it_again"), active_run: t("ui.finish_the_active_run_first") });
+const errors = () => ({
+    boxlite_local_only:t('ui.boxlite_local_only'),
+    boxlite_engine_unavailable:t('ui.boxlite_engine_unavailable'),
+    boxlite_memory:t('ui.boxlite_memory'),
+    boxlite_disk_space:t('ui.boxlite_disk_space'),
+    boxlite_platform_unsupported:t('ui.boxlite_platform_unsupported'),
+    boxlite_virtualization_unavailable:t('ui.boxlite_virtualization_unavailable'),
+    boxlite_kvm_unavailable:t('ui.boxlite_kvm_unavailable'),
+    boxlite_image_unavailable:t('ui.boxlite_image_unavailable'),
+    boxlite_harness_unsupported:t('ui.boxlite_harness_unsupported'),
+ tool_runtime_node_required:t('ui.tool_runtime_node_required'), tool_native_credentials_unsupported:t('ui.tool_native_credentials_unsupported'),tool_sandbox_approval_unsupported:t('ui.tool_sandbox_approval_unsupported'),tool_authorization_expired:t('ui.tool_authorization_expired'), native_credential_isolation_unsupported:t('ui.native_credential_isolation_unsupported'),protected_http_retired_use_tools:t('ui.protected_http_retired_use_tools'),legacy_credentials_require_new_session:t('ui.legacy_credentials_require_new_session'), sandbox_quota_exceeded: t("ui.sandbox_quota_exceeded"), sandbox_openssh_unavailable: t("ui.sandbox_openssh_unavailable"), secret_in_use: t("ui.this_secret_is_still_referenced_remove_its_connection_references_before"), secret_disabled: t("ui.this_secret_is_disabled_enable_it_in_secrets_then_verify"), credential_proxy_not_configured: t("ui.legacy_credentials_require_new_session"), session_connection_changed: t("ui.the_connection_or_secret_has_changed_create_a_new_session"), sandbox_creation_unconfirmed: t("ui.creation_is_unconfirmed_the_original_resource_will_be_reconciled_without"), sandbox_deletion_unconfirmed: t("ui.resource_deletion_is_unconfirmed_retry_cleanup_to_reconcile_the_provider"), unauthorized: t("ui.the_api_token_is_invalid_or_revoked_connect_again"), connection_in_use: t("ui.this_connection_is_in_use_close_its_sessions_before_deleting"), validation_required: t("ui.verify_the_current_configuration_and_credentials_before_enabling_this_connection"), invalid_request: t("ui.check_the_input_fields_and_configuration_format"), session_busy: t("ui.this_session_has_active_runs_cancel_them_and_wait_for"), connection_changed_during_validation: t("ui.the_configuration_changed_during_verification_verify_it_again"), active_run: t("ui.finish_the_active_run_first") });
 const errorKeys = {
  native_credential_isolation_unsupported:'ui.native_credential_isolation_unsupported',
  tool_native_credentials_unsupported:'ui.tool_native_credentials_unsupported',
@@ -356,7 +366,7 @@ async function refresh() {
         }
     }
 }
-function connectionNextStep(c){return !c.has_credential&&!(c.provider==='mcp-remote'&&c.config.authentication==='none')?'ui.next_credentials':c.status==='invalid'?'ui.next_repair':c.status!=='ready'?'ui.next_verify':!c.enabled?'ui.next_enable':'ui.walk_connection_ready';}
+function connectionNextStep(c){return !c.has_credential&&c.provider!=='boxlite'&&!(c.provider==='mcp-remote'&&c.config.authentication==='none')?'ui.next_credentials':c.status==='invalid'?'ui.next_repair':c.status!=='ready'?'ui.next_verify':!c.enabled?'ui.next_enable':'ui.walk_connection_ready';}
 function filterProviders(){const count=$('provider').filter($('provider-search').value);$('provider-no-matches').hidden=count>0;}
 function openAgentFromConnection(connection){location.hash='quickstart';}
 $('navigation-toggle').onclick=()=>{const open=$('navigation-toggle').getAttribute('aria-expanded')!=='true';$('navigation-toggle').setAttribute('aria-expanded',String(open));$('main-navigation').classList.toggle('mobile-open',open);};
@@ -395,7 +405,7 @@ function renderConnections() {
         toggle.disabled = !c.enabled && c.status !== 'ready';
         if(c.kind==='tool'&&c.has_credential)actions.append(button(t('ui.crm_disconnect'),async()=>{if(!await confirmAction(()=>t('ui.crm_disconnect_confirm',{name:c.name})))return;await api('POST',`/connections/${c.id}/disconnect`);notice(()=>t('ui.crm_disconnected'));await refresh();},'danger'));
         actions.append(toggle, button(t(missing==='model'&&c.kind==='sandbox'?'ui.walk_add_model':missing==='sandbox'&&c.kind==='model'?'ui.walk_add_sandbox':'ui.simple_api'), () => {if(missing&&c.kind!==missing){location.hash=missing==='model'?'models':'sandboxes';}else openAgentFromConnection(c);}));
-        const nextAction = c.status === 'ready' && c.enabled ? actions.children[1] : c.status === 'ready' ? toggle : c.status === 'invalid' || (!c.has_credential&&!(c.provider==='mcp-remote'&&c.config.authentication==='none')) ? actions.children[1] : actions.children[2];
+        const nextAction = c.status === 'ready' && c.enabled ? actions.children[1] : c.status === 'ready' ? toggle : c.status === 'invalid' || (!c.has_credential&&c.provider!=='boxlite'&&!(c.provider==='mcp-remote'&&c.config.authentication==='none')) ? actions.children[1] : actions.children[2];
         actions.prepend(nextAction);
         if(c.kind==='tool')actions.prepend(button(t('ui.tool_usage'),()=>{location.hash=`tools?id=${c.id}`;}));
         actions.append(button(t("ui.delete"), async () => {
@@ -413,7 +423,7 @@ function renderConnections() {
         else config.append(el('span',c.config?.region??c.config?.template??c.config?.project_id??'—'));
         const name=el('div');name.append(button(c.name,()=>{if(c.kind==='tool')location.hash=`tools?id=${c.id}`;else openEditor(c);},'name-button'),el('code',c.id,'secondary'));
         body.append(el('tr'));body.lastChild.id=`connection-row-${c.id}`;
-        body.lastChild.append(cell(name),cell(providerIdentity(c.provider,applicationCatalog)),cell(config),cell(state),cell(el('span',c.provider==='mcp-remote'&&c.config.authentication==='none'?t('ui.table_no_auth'):c.has_credential?t('ui.saved'):t('ui.not_configured'),'secondary')),cell(el('span',c.validation?.checked_at?formatDate(c.validation.checked_at):'—','secondary')),cell(compactActions(actions,c.name,1)));
+        body.lastChild.append(cell(name),cell(providerIdentity(c.provider,applicationCatalog)),cell(config),cell(state),cell(el('span',(c.provider==='boxlite'||(c.provider==='mcp-remote'&&c.config.authentication==='none'))?t('ui.table_no_auth'):c.has_credential?t('ui.saved'):t('ui.not_configured'),'secondary')),cell(el('span',c.validation?.checked_at?formatDate(c.validation.checked_at):'—','secondary')),cell(compactActions(actions,c.name,1)));
     }
     wrap.classList.add('connection-table');root.append(wrap);
 }
@@ -449,10 +459,11 @@ function providerFields(config = {}) {
         info.append(el('p',t('ui.integration_pause_expiry'),'hint'));$('provider-fields').append(info);
       }
     }
+    const localBox=kind==='sandbox' && $('provider').value==='boxlite';
     const isModal = kind === 'sandbox' && $('provider').value === 'modal';
     const hasCredentialFields = kind === 'tool' && Boolean(applicationCatalog.find(app => app.id === $('provider').value)?.credential_fields?.length);
-    $('credential').hidden = isModal || hasCredentialFields;
-    document.querySelector('label[for=credential]').hidden = isModal || hasCredentialFields;
+    $('credential').hidden = localBox || isModal || hasCredentialFields;
+    document.querySelector('label[for=credential]').hidden = localBox || isModal || hasCredentialFields;
     $('credential-hint').textContent = editing?.has_credential ? t("ui.credentials_saved_leave_blank_to_keep_them_credential_or_configuration") : t('ui.connection_credential_next');
     if (isModal) {
         field('modal-token-id', t("ui.modal_token_id"), '', 'password');
@@ -522,6 +533,10 @@ function layoutSandboxEditor(){
  const body=document.querySelector('#connection-form .dialog-body');body.append(...connectionBodyOrder);
  const sandbox=$('kind').value==='sandbox',provider=$('provider').value;
  $('editor').classList.add('connection-onboarding');$('editor').classList.toggle('sandbox-editor',sandbox);$('sandbox-advanced').open=!sandbox;
+ const localBox=sandbox && provider==='boxlite';
+ $('sandbox-secret-choice').hidden=localBox;
+ $('sandbox-credentials').hidden=localBox;
+ $('sandbox-advanced').hidden=localBox;
  if(!sandbox){layoutIntegrationEditor();return;}
  $('sandbox-advanced').querySelector('summary').textContent=t('ui.sandbox_advanced');
  const name=providers().sandbox.find(([id])=>id===provider)?.[1]??provider;
@@ -539,6 +554,12 @@ function layoutSandboxEditor(){
  $('credential-hint').textContent=t(editing?.has_credential?'ui.sandbox_credential_saved':'ui.sandbox_credential_help');
  const submit=$('connection-form').querySelector('.dialog-footer button[type=submit]');submit.textContent=t('ui.sandbox_verify_connect');
  document.querySelector('#editor .footer-help').textContent=t('ui.sandbox_connect_footer');
+ if(localBox){
+   $('editor-description').textContent=t('ui.boxlite_description');
+   $('credential-hint').textContent=t('ui.boxlite_resources');
+   document.querySelector('#editor .footer-help').textContent=t('ui.boxlite_footer');
+   submit.textContent=t('ui.boxlite_verify');
+ }
  const template=$('instabox-template')??$('template');if(template){const hint=template.parentElement.querySelector('.hint');if(hint)hint.textContent=t('ui.sandbox_template_help');}
 }
 function layoutIntegrationEditor(){
@@ -666,7 +687,7 @@ async function authorizeApplication(id) {
 }
 let sandboxCreationUncertain=false;
 const providers = () => ({
-    sandbox: [['e2b', 'E2B'], ['modal', 'Modal'], ['boat', 'Boat'], ['instabox', 'Instabox'], ['vercel', 'Vercel Sandbox'], ['blaxel', 'Blaxel'], ['sprites', 'Fly Sprites'], ['upstash', 'Upstash Box'], ['agent37', 'Agent37'], ['fly-machines', 'Fly Machines'], ['freestyle', 'Freestyle VMs']],
+    sandbox: [...(executionCatalog.connections?.some(c=>c.kind==='sandbox' && c.provider==='boxlite') ? [['boxlite','BoxLite']] : []),['e2b', 'E2B'], ['modal', 'Modal'], ['boat', 'Boat'], ['instabox', 'Instabox'], ['vercel', 'Vercel Sandbox'], ['blaxel', 'Blaxel'], ['sprites', 'Fly Sprites'], ['upstash', 'Upstash Box'], ['agent37', 'Agent37'], ['fly-machines', 'Fly Machines'], ['freestyle', 'Freestyle VMs']],
     tool: [...applicationCatalog.map(app => [app.id, app.name]), ['mcp-remote',t('ui.mcp_remote')], ['http-json', t("ui.http_json_tool")]], model: [['openai-responses',t('ui.responses_endpoint')], ['openai-compatible', t('ui.openai_compatible_endpoint')], ['anthropic-compatible', t("ui.anthropic_compatible_endpoint")]],
 });
 function changeKind() { $('provider').setOptions(providers()[$('kind').value].map(([value, label]) => ({ value, label }))); providerFields(); }
@@ -712,7 +733,7 @@ async function openEditor(connection = null,preferredProvider=null) {
 }
 function credentialMode() {
     const oauth = $('kind').value === 'tool' && $('app-authentication')?.value === 'oauth';
-    const anonymous=$('provider').value==='mcp-remote'&&$('mcp-auth')?.value==='none';
+    const anonymous=$('provider').value==='boxlite'||($('provider').value==='mcp-remote'&&$('mcp-auth')?.value==='none');
     $('secret-reference').disabled = oauth||anonymous;
     if(anonymous){$('secret-reference').value='';$('credential').value='';}
     if($('mcp-header'))$('mcp-header').parentElement.hidden=$('mcp-auth')?.value!=='header';
@@ -789,7 +810,7 @@ $('connection-form').onsubmit = async (event) => {
         }
         if (editing?.secret_id && !$('secret-reference').value && !credential && $('app-authentication')?.value !== 'oauth' && !($('provider').value==='mcp-remote'&&config.authentication==='none'))
             throw new UiError("ui.enter_new_access_credentials_when_switching_away_from_a_secret");
-        if(!editing?.has_credential&&!credential&&!$('secret-reference').value&&$('app-authentication')?.value!=='oauth'&&!($('provider').value==='mcp-remote'&&config.authentication==='none'))throw new UiError('ui.sandbox_credential_required');
+        if($('provider').value!=='boxlite'&&!editing?.has_credential&&!credential&&!$('secret-reference').value&&$('app-authentication')?.value!=='oauth'&&!($('provider').value==='mcp-remote'&&config.authentication==='none'))throw new UiError('ui.sandbox_credential_required');
         if($('app-authentication')?.value==='oauth'){
           const setup=oauthClients.find(c=>c.provider===$('provider').value);
           if($('app-client-secret').value){await api('PUT',`/applications/${$('provider').value}/oauth-client`,{client_id:$('app-client-id').value,client_secret:$('app-client-secret').value,redirect_uri:$('app-redirect').value});$('app-client-secret').value='';oauthClients=(await api('GET','/applications')).oauth_clients;}
@@ -1070,7 +1091,7 @@ $('create').onclick = async () => {
         if(view==='sessions'){location.hash=`quickstart?new=${crypto.randomUUID()}`;return;}
         if (view === 'secrets')
             openSecretEditor();
-        else if(view==='sandboxes')openConnectionCatalog(providers().sandbox.map(([id,name])=>({id,name,description:t('ui.catalog_sandbox_card')})),id=>openEditor(null,id),noticeError,'sandbox');
+        else if(view==='sandboxes')openConnectionCatalog(providers().sandbox.map(([id,name])=>({id,name,description:t(id==='boxlite'?'ui.boxlite_card':'ui.catalog_sandbox_card')})),id=>openEditor(null,id),noticeError,'sandbox');
         else if(view==='models')openConnectionCatalog(providers().model.map(([id,name])=>({id,name,icon:id.startsWith('openai')?'openai':'claude',description:t(id==='openai-responses'?'ui.responses_help':id==='openai-compatible'?'ui.catalog_openai_help':'ui.catalog_anthropic_help')})),id=>openEditor(null,id),noticeError,'model');
         else if(view==='tools'){const catalog=await api('GET','/applications');applicationCatalog=catalog.applications;oauthClients=catalog.oauth_clients;openToolCatalog(applicationCatalog,id=>openEditor(null,id),noticeError);}
         else

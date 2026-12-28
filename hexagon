@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if [ -x "$here/bin/node" ]; then
+  exec "$here/bin/node" "$here/tooling/boxlite.mjs" "$@"
+fi
+: "Source checkout"
+cd "$here"
+if [ -z "${HEXAGON_PG_BIN:-}" ] && command -v pg_ctl >/dev/null 2>&1; then
+  HEXAGON_PG_BIN=$(dirname "$(command -v pg_ctl)")
+  export HEXAGON_PG_BIN
+fi
+exec node --import tsx "$here/tooling/boxlite.mjs" "$@"

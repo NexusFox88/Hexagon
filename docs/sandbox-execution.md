@@ -2,7 +2,7 @@
 
 ## Architectural rule
 
-Ordinary Agent execution closes its model/tool loop inside the cloud Sandbox. The control plane configures, schedules and manages resources; it is not a mandatory hop for every model or ordinary tool request. Losing the control plane must not stop an already started, noninteractive computation within the provider's resource lifetime. Observability is asynchronous: Runtime persists events/results and the control plane fetches them when connected.
+Ordinary Agent execution closes its model/tool loop inside the selected Sandbox. On a local control plane, [BoxLite](boxlite.md) can run the same Runtime and Pi in a Linux microVM on the host. The control plane configures, schedules and manages resources; it is not a mandatory hop for every model or ordinary tool request. Losing the control plane must not stop an already started, noninteractive computation within the provider's resource lifetime. Observability is asynchronous: Runtime persists events/results and the control plane fetches them when connected.
 
 This does not promise execution after provider expiry, destruction of the only workspace, arbitrary process loss, or indefinite offline storage. Provider lifecycle limits remain authoritative.
 

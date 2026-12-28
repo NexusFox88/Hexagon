@@ -1,6 +1,6 @@
 # Hexagon
 
-**面向应用、可自托管的 Agent 控制平面。** 通过 Python、TypeScript 或 REST 创建有状态的 Session，在云 Sandbox 执行 Agent 任务，读取持久事件，并获取结果与产物。Console 管理连接和执行，所选 Harness 在 Sandbox 内运行 Agent。
+**面向应用、可自托管的 Agent 控制平面。** 通过 Python、TypeScript 或 REST 创建有状态的 Session，在本机 BoxLite 或云 Sandbox 执行 Agent 任务，读取持久事件，并获取结果与产物。Console 管理连接和执行，所选 Harness 在 Sandbox 内运行 Agent。
 
 [**访问官网 ↗**](https://hexagon.autos) · [GitHub 主仓库](https://github.com/NexusFox88/Hexagon) · [English](README.md) · [产品文档](https://docs.hexagon.autos/zh-CN) · [第一个 Session](https://docs.hexagon.autos/zh-CN/start/first-session) · [编程 Agent 指南](https://docs.hexagon.autos/zh-CN/agents)
 
@@ -23,9 +23,19 @@ Hexagon 是开源、自托管的 Agent 控制平面，采用 [Apache-2.0](LICENS
 flowchart LR
   A[应用 / SDK] --> C[控制平面]
   B[Console] --> C
-  C --> S[云 Sandbox: Runtime + Harness]
+  C --> S[Sandbox: Runtime + Harness]
   S -->|直连调用| E[模型端点与普通 Tools]
 ```
+
+## 在本机运行第一个 Agent
+
+Apple Silicon Mac 可使用 [BoxLite 开发预览包](docs/boxlite.md#中文速览)。在可信的解压目录执行以下命令，无需注册云 Sandbox 或安装数据库。从源码开始请先按[构建说明](docs/boxlite.md#build-and-verify-from-source)准备安装包。
+
+```sh
+./hexagon quickstart --sandbox boxlite
+```
+
+准备一枚专用的限额模型密钥，确认端点和授权范围后输入。模型可能收费，虚拟机中的代码能读取该密钥。Pi 会在本机虚拟机里生成 `hello.txt`。命令会校验文件、关闭 Session、移除虚拟机并再次读取文件。终端中断时使用 `./hexagon quickstart --resume`。
 
 ## 从源码启动
 

@@ -74,13 +74,23 @@ The catalog distinguishes published images, build recipes and linked verificatio
 
 | Layer | Available integration paths |
 | --- | --- |
-| **Sandbox** | E2B, Modal, Vercel Sandbox, Blaxel, Fly Sprites, Fly Machines, Upstash Box, Instabox, Freestyle VMs, Boat and Agent37 |
+| **Sandbox** | BoxLite (local preview), E2B, Modal, Vercel Sandbox, Blaxel, Fly Sprites, Fly Machines, Upstash Box, Instabox, Freestyle VMs, Boat and Agent37 |
 | **Harness** | Built-in Pi and OpenCode; OCI adapters/templates for Codex, Hermes, OpenClaw, OpenCode, Aider, Claude Code, DeepSeek Harness and custom agents |
 | **Model** | Anthropic Messages, OpenAI Chat Completions and OpenAI Responses; bring a compatible endpoint and model |
 | **Tools** | Remote MCP, application connectors and HTTP Tools, with explicit Session bindings |
 | **Client** | Python SDK, TypeScript SDK and REST; Console uses the same control plane |
 
 **Check the evidence for your exact combination.** Image distribution, tool support, model protocols and pause/recovery vary by adapter. Some Harness templates require a build. Daytona is excluded. See [integration selection](https://docs.hexagon.autos/en/integrations/choose), [Sandbox capabilities](https://docs.hexagon.autos/en/integrations/sandboxes) and [dated cloud evidence](https://docs.hexagon.autos/en/integrations/verified-combinations).
+
+## Try a local agent without a cloud sandbox account
+
+On Apple Silicon, the [BoxLite preview](docs/boxlite.md) runs Pi in a Linux VM and exports a real file. In a trusted, extracted BoxLite build, run:
+
+```sh
+./hexagon quickstart --sandbox boxlite
+```
+
+Bring a dedicated model key. The VM can read it after you confirm access. The model endpoint can charge for verification and inference. The launcher includes a private database and checks `hello.txt` again after deleting the VM. [Build the local bundle](docs/boxlite.md#build-and-verify-from-source) to try this from source.
 
 ## Launch your first Session
 
@@ -129,7 +139,7 @@ Submission returns a Run, not a completed answer. Use the complete [Python](exam
 
 **[Follow the full first-Session walkthrough →](https://docs.hexagon.autos/en/start/first-session)**
 
-Your cloud and model accounts fund execution. The startup commands do not provision PostgreSQL. Close unused Sessions and confirm cleanup; a disconnected client does not stop a Run.
+Cloud execution uses your provider and model accounts. The source startup commands above require an existing PostgreSQL database. Close unused Sessions and confirm cleanup; a disconnected client does not stop a Run.
 
 ## A control plane you can reason about
 
@@ -137,7 +147,7 @@ Your cloud and model accounts fund execution. The startup commands do not provis
 flowchart LR
     APP["Your application<br/>Python · TypeScript · REST"] --> CP["Hexagon control plane<br/>Sessions · Runs · Events · Access"]
     UI["Console<br/>Configure · Inspect · Operate"] --> CP
-    CP --> SB["Cloud Sandbox<br/>Runtime + selected Harness"]
+    CP --> SB["Sandbox<br/>Runtime + selected Harness"]
     SB -->|Direct model request| LLM[Your model endpoint]
     SB -->|Sandbox-local tool execution| TOOLS[MCP · Applications · HTTP tools]
     CP -.->|Explicit online broker tools only| TOOLS

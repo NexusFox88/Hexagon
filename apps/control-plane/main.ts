@@ -6,6 +6,7 @@ import {publishLocalDiscovery} from '../../modules/deployment/local-discovery.js
 import {configureOutboundProxy} from '../../modules/deployment/outbound.js';
 import {deploymentMode} from '../../modules/deployment/mode.js';
 import {DeploymentSettings,deploymentEnvironment} from '../../modules/deployment/settings.js';
+import { boxliteConnection } from '../../integrations/sandboxes/boxlite.js';
 import { sandboxConnections, createSandboxConnector } from '../../integrations/sandboxes/registry.js';
 import { HarnessPackages } from '../../modules/execution/harness-packages.js';
 import { piAdapter } from '../../integrations/harnesses/pi.js';
@@ -44,7 +45,7 @@ if (owner) {
   process.stdout.write(`Initial API access saved to ${resolve(data, 'owner.json')} (private file).\n`);
 }
 const secrets = new SecretStore(pool, cipher);
-const connections = new Connections(pool, secrets, [...sandboxConnections, anthropicModelConnection, openaiModelConnection, responsesModelConnection, httpToolConnection]);
+const connections = new Connections(pool, secrets, [...(mode.mode==='local'?[boxliteConnection]:[]), ...sandboxConnections, anthropicModelConnection, openaiModelConnection, responsesModelConnection, httpToolConnection]);
 const harnesses = new HarnessRegistry([openCodeAdapter, piAdapter], new HarnessPackages(pool), new HarnessImages(pool,secrets));
 const lifecycle = new SandboxLifecycle(pool, secrets, createSandboxConnector);
 const previews = new Previews(pool, lifecycle, { scheme: process.env.PREVIEW_SCHEME ?? 'http', domain: process.env.PREVIEW_DOMAIN ?? 'localhost', port: Number(process.env.PREVIEW_PORT ?? 8788) });

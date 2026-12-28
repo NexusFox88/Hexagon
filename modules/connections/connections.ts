@@ -68,6 +68,8 @@ export class Connections {
     if(parsed.kind==='http')throw new ExecutionError('protected_http_retired_use_tools',400);
     if(parsed.secret_id && parsed.credential)throw new ExecutionError('ambiguous_credential',400);
     const config = this.adapter(parsed.kind, parsed.provider).config.parse(parsed.config);
+    if (parsed.kind==='sandbox' && parsed.provider==='boxlite' && (parsed.credential || parsed.secret_id))
+      throw new ExecutionError('boxlite_no_credential',400);
     const id = randomUUID();
     await transaction(this.pool, async db => {
       const secret = parsed.secret_id ? await this.managedSecrets().copyForConnection(tenant,parsed.secret_id,id,db) : parsed.credential ? await this.secrets.save(tenant, `connection:${id}`, parsed.credential, db) : null;
@@ -83,6 +85,10 @@ export class Connections {
       const referencedSecret = patch.secret_id ? await this.managedSecrets().copyForConnection(tenant,patch.secret_id,id,db) : undefined;
       const row = (await db.query('SELECT * FROM connections WHERE tenant_id=$1 AND id=$2 AND deleted_at IS NULL FOR UPDATE', [tenant, id])).rows[0];
       if (!row) throw new ExecutionError('connection_not_found', 404);
+      if (row.kind==='sandbox' && row.provider==='boxlite') {
+        this.adapter(row.kind,row.provider);
+        if (patch.secret_id || patch.credential) throw new ExecutionError('boxlite_no_credential',400);
+      }
       if(row.kind==='http'&&(patch.enabled===true||patch.config!==undefined||patch.credential!==undefined||patch.secret_id!==undefined||patch.execution!==undefined))throw new ExecutionError('protected_http_retired_use_tools',400);
       const changed = patch.execution !== undefined || patch.config !== undefined || patch.credential !== undefined || patch.secret_id !== undefined;
       if (patch.enabled && (changed || row.status !== 'ready')) throw new ExecutionError('validation_required', 409);
@@ -103,7 +109,7 @@ export class Connections {
     try {
       if(row.kind==='tool')validateToolExecution(row);
       if(row.managed_secret_id && !(await this.pool.query('SELECT 1 FROM managed_secrets WHERE tenant_id=$1 AND id=$2 AND enabled AND deleted_at IS NULL',[tenant,row.managed_secret_id])).rowCount)throw new Error('secret_disabled');
-      if (!row.secret_id && !(row.provider==='mcp-remote'&&row.config.authentication==='none')) throw new Error('missing_credential');
+      if (!row.secret_id && !(row.kind==='sandbox' && row.provider==='boxlite') && !(row.provider==='mcp-remote'&&row.config.authentication==='none')) throw new Error('missing_credential');
       const credential = !row.secret_id||(row.provider==='mcp-remote'&&row.config.authentication==='none')?'':row.config.authentication==='oauth' ? await this.oauth().credential(tenant,id) : await this.secrets.read(tenant, row.secret_id, `connection:${id}`);
       let grantedScope:string|undefined;
       if(row.config.authentication==='oauth'){const latest=(await this.pool.query('SELECT secret_id FROM connections WHERE tenant_id=$1 AND id=$2',[tenant,id])).rows[0];const envelope=JSON.parse(await this.secrets.read(tenant,latest.secret_id,`connection:${id}`));grantedScope=typeof envelope.scope==='string'?envelope.scope:undefined;}

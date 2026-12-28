@@ -19,7 +19,13 @@
     "release:check": "tsx tooling/release-check.ts",
     "release:public-check": "tsx tooling/release-check.ts --public",
     "console:tokens": "node tooling/generate-console-tokens.mjs",
-    "verify:autonomous": "tsx tooling/cloud-autonomous-matrix.ts"
+    "verify:autonomous": "tsx tooling/cloud-autonomous-matrix.ts",
+    "build:boxlite-image": "node tooling/boxlite-image.mjs",
+    "build:boxlite": "node tooling/build-boxlite.mjs",
+    "quickstart": "./hexagon quickstart --sandbox boxlite",
+    "verify:boxlite:native": "tsx tooling/verify-boxlite-native.ts",
+    "verify:boxlite": "node tooling/verify-boxlite.mjs",
+    "verify:boxlite:first-run": "node tooling/verify-boxlite-first-run.mjs"
   },
   "dependencies": {
     "@daytona/sdk": "^0.231.1",
@@ -53,5 +59,8 @@
   "engines": {
     "node": ">=22.19.0"
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "optionalDependencies": {
+    "@boxlite-ai/boxlite": "0.18.0"
+  }
 }

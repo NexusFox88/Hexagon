@@ -1,5 +1,13 @@
 # 安装并启动本地控制平面
 
+## 在本机运行首个任务
+
+如果你有可信的 Apple Silicon 版 BoxLite 开发预览包，解压后在包内执行 `./hexagon quickstart --sandbox boxlite`。当前开发版本可以从源码[构建本地包](../../../boxlite.md)。它自带 PostgreSQL、Node 和 Pi 镜像，无需云 Sandbox 账号。准备一枚专用模型密钥，核对地址、费用和访问权限。确认后，虚拟机中的代码可以读取密钥。推理可能使用远程服务并计费。
+
+打开终端显示的 `hello.txt`，等待关闭后重读完成。使用 `./hexagon quickstart --resume` 恢复观察。下方先决条件适用于原有的源码与云 Sandbox 路径。
+
+## 从源码连接云 Sandbox
+
 本教程从源码检出启动 Hexagon。完成后，你可以打开 Console，配置云 Sandbox 和模型连接，并使用本地 SDK 自动发现工作区。
 
 > 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。

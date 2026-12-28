@@ -1,3 +1,4 @@
+import { BoxLiteConnector, type LocalScope } from './boxlite.js';
 import { instaboxConnection, InstaboxConnector } from './instabox.js';
 import { boatConnection, BoatConnector } from './boat.js';
 import type { SandboxConnector } from '../../modules/sandboxes/connector.js';
@@ -36,7 +37,11 @@ const setupUrls:Record<string,string>={
  upstash:'https://upstash.com/docs/box/overall/quickstart',
 };
 export const sandboxConnections = Object.values(providers).map(entry => ({...entry.connection,setup_url:setupUrls[entry.connection.provider],evidence:{implemented:true,contract_tests:true,live_resource:true,scope:'historical-resource-and-sdk',autonomous_execution:'requires_exact_combination_evidence',source:'docs/sandbox-providers.md'}}));
-export function createSandboxConnector(provider: string, config: Record<string, unknown>, credential: string): SandboxConnector {
+export function createSandboxConnector(provider: string, config: Record<string, unknown>, credential: string, scope?: LocalScope): SandboxConnector {
+  if (provider === 'boxlite') {
+    if (!scope) throw new Error('boxlite_scope_required');
+    return new BoxLiteConnector(config,credential,scope);
+  }
   // Candidate only: retain access to historical resources for reconciliation/cleanup.
   // No Connection adapter is registered, so new Connections/Sessions cannot select it.
   if (provider === 'daytona') return new DaytonaConnector(config, credential);

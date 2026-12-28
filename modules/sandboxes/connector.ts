@@ -44,6 +44,8 @@ export interface SandboxImagePreparation {
   record(handle: PreparedSandboxImage): Promise<void>;
 }
 export interface SandboxConnector {
+  /** Use a pinned guest bundle rather than running a registry install on first boot. */
+  readonly piBundle?: string;
   prepareImage?(request: SandboxImagePreparation): Promise<PreparedSandboxImage>;
   inspectImage?(handle: PreparedSandboxImage): Promise<'building' | 'ready' | 'failed'>;
   findImageByOperation?(operation: string): Promise<PreparedSandboxImage | undefined>;

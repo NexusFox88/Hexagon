@@ -11,6 +11,13 @@ const extension = `${root}/hexagon-extension.mjs`;
 export const piAdapter: HarnessAdapter = {
   definition: { id: 'pi', version: '1.5.2', capabilities: ['tools', 'conversation', 'initialization'], model_providers: ['anthropic-compatible', 'openai-compatible', 'openai-responses'] },
   async install(connector, sandbox) {
+    if (connector.piBundle) {
+      if (connector.piBundle !== '/opt/hexagon-pi/node_modules') throw new Error('invalid_pi_bundle');
+      const prepared = await connector.execute(sandbox, `mkdir -p ${root} && (test -L ${root}/node_modules || ln -s ${connector.piBundle} ${root}/node_modules) && test "$(readlink ${root}/node_modules)" = ${connector.piBundle} && ${node} ${cli} --version`, { timeout_seconds: 20 });
+      if (prepared.exit_code !== 0 || prepared.stdout.trim() !== '1.5.2') throw new Error('harness_version_mismatch');
+      await connector.write(sandbox, extension, await readFile(new URL('./pi-extension.mjs', import.meta.url)));
+      return;
+    }
     // Bootstrap probes include provider cold-start/transport time, not just
     // local Node execution. Keep them bounded without a 20-second wake race.
     const version = await connector.execute(sandbox, `${node} ${cli} --version`, { timeout_seconds: 60 });

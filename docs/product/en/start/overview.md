@@ -1,6 +1,6 @@
 # What is Hexagon?
 
-Hexagon is an open-source, self-hostable Agent control plane for applications. Your application submits work; Hexagon manages cloud execution resources, task state, Tool calls, events, and artifacts around a continuing work context.
+Hexagon is an open-source, self-hostable Agent control plane for applications. Your application submits work; Hexagon manages execution resources, task state, Tool calls, events, and artifacts around a continuing work context.
 
 > Version scope: [November 20, 2026 development snapshot](../changelog.md#documentation-snapshot--november-20-2026).
 
@@ -21,14 +21,14 @@ A **Harness** is the engine that runs the Agent loop: it interprets the task, in
 
 Suppose your application lets users upload a Web project and ask an Agent to add filtering:
 
-1. Configure, validate, and enable a cloud Sandbox connection and model connection.
+1. Configure, validate, and enable a Sandbox connection and model connection.
 2. Choose a compatible Harness, create a Session, and upload project files.
 3. Submit the change request and retain its Run ID.
-4. Hexagon executes in the cloud Sandbox. Your application observes durable events and presents progress.
+4. Hexagon executes in the selected Sandbox. Your application observes durable events and presents progress.
 5. The Agent edits files, runs tests, and places deliverables in the Run's artifact directory.
 6. Retrieve results and artifacts, optionally exposing an authorized private Web preview.
 7. Submit follow-up work as another Run in the same Session.
-8. Close the Session and confirm cloud cleanup; exported artifacts and completed records remain queryable.
+8. Close the Session and confirm sandbox cleanup; exported artifacts and completed records remain queryable.
 
 Each step depends on the selected combination's capabilities and evidence. Inspect actual test results rather than accepting the Agent's statement that tests passed.
 
@@ -38,8 +38,8 @@ Each step depends on the selected combination's capabilities and evidence. Inspe
 | --- | --- |
 | Your application | User experience, business identity/permissions, persisted task IDs, result delivery |
 | Console | Connection configuration, Session/Run/resource observation, authorization and management |
-| Control plane | Durable Sessions/Runs/events, cloud resources, credentials, execution scheduling |
-| Sandbox | Cloud environment containing workspace and processes |
+| Control plane | Durable Sessions/Runs/events, sandbox resources, credentials, execution scheduling |
+| Sandbox | Isolated environment containing workspace and processes |
 | Runtime | In-Sandbox Harness process supervision and execution protocol |
 | Harness | Agent logic using a model and authorized Tools |
 | Model and Tools | Reasoning and external operations under connection/permission constraints |
@@ -49,7 +49,7 @@ flowchart LR
   App[Application / SDK] --> CP[Hexagon control plane]
   Console[Console] --> CP
   CP --> DB[(PostgreSQL)]
-  CP --> Sandbox[Cloud Sandbox: Runtime + Harness]
+  CP --> Sandbox[Sandbox: Runtime + Harness]
   Sandbox --> Services[Model endpoint / external services]
 ```
 
@@ -65,7 +65,7 @@ Ordinary model and Tool requests run inside Sandbox and go directly to upstream 
 
 ## Deployment and execution locations
 
-Local and hosted refer to the control plane. A local control plane uses a local database/private configuration, while real Agent tasks still execute in cloud Sandboxes. Local Docker is not required as a replacement for actual cloud execution.
+Local and hosted describe the control plane. The [BoxLite preview](install.md) lets a local control plane run Pi in a Linux VM on this computer. Cloud providers work with either deployment.
 
 The control plane retains execution records and exported artifacts. Workspace, process, and memory preservation vary by provider/lifecycle action. A durable Session does not imply an immortal process.
 

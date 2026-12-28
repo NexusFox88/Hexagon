@@ -41,11 +41,15 @@ export function renderQuickstart(root, connections, catalog, agents=[]) {
         if (!candidates.length) { const link = node('a', t('ui.qs_configure_missing')); link.href = kind === 'sandbox' ? '#sandboxes' : '#models'; config.append(link); }
     }
     renderCredentialMode(config,draft,()=>update());
+    const localHint=node('p',t('ui.boxlite_guest'),'hint');config.append(localHint);
     const harness = select('harness', 'Harness', []);
     function updateHarnesses() {
         const model = connections.find(c => c.id === draft.model);
-        const items = (catalog.harnesses || []).filter(h => h.capabilities.includes('conversation') && (!model || h.model_providers.includes(model.provider)) && (!draft.tools.length || h.capabilities.includes('tools')));
+        const localBox=connections.some(c=>c.id===draft.sandbox && c.provider==='boxlite');
+        localHint.hidden=!localBox;
+        const items = (catalog.harnesses || []).filter(h => (!localBox || (h.id==='pi' && h.version==='1.5.2')) && h.capabilities.includes('conversation') && (!model || h.model_providers.includes(model.provider)) && (!draft.tools.length || h.capabilities.includes('tools')));
         if (!items.some(h => `${h.id}@${h.version}` === draft.harness)) draft.harness = '';
+        if(localBox && items.length===1) draft.harness='pi@1.5.2';
         harness.setOptions([{ value: '', label: t('ui.qs_select') }, ...items.map(h => ({ value: `${h.id}@${h.version}`, label: `${h.id} · ${h.version}` }))]);
         harness.value = draft.harness;
     }
@@ -82,8 +86,9 @@ export function renderQuickstart(root, connections, catalog, agents=[]) {
     language.onchange = () => { draft.language = language.value; update(); };
     function update() {
         const selected = (catalog.harnesses || []).find(h => `${h.id}@${h.version}` === draft.harness);
-        const valid = draft.sandbox && draft.model && selected && prompt.value.trim();
-        status.textContent = !valid ? t('ui.qs_incomplete') : t('ui.qs_ready');
+        const needsConsent=!localHint.hidden && draft.credential_mode!=='sandbox';
+        const valid = !needsConsent && draft.sandbox && draft.model && selected && prompt.value.trim();
+        status.textContent = needsConsent ? t('ui.boxlite_consent') : !valid ? t('ui.qs_incomplete') : t('ui.qs_ready');
         copy.disabled = download.disabled = !valid;
         install.textContent = draft.language === 'python' ? 'python3 -m venv .venv\n.venv/bin/python -m pip install ./sdk/python\n.venv/bin/python hexagon-example.py' : 'npm --prefix sdk/typescript run build\nnpm install ./sdk/typescript\nnpx tsx hexagon-example.mts';
         bindingList.replaceChildren();

@@ -2,6 +2,12 @@
 
 # Sandbox provider contracts and historical integration evidence
 
+## BoxLite preview on this computer
+
+[BoxLite](boxlite.md) is available to a local control plane only. It takes an empty configuration and no sandbox secret. Apple Silicon macOS has been exercised with the embedded Node binding 0.18.0, Pi 1.5.2 and MiniMax-M3 over Messages. The VM has two vCPUs, 1 GiB of memory and a private writable filesystem. Use `credential_mode: "sandbox"` only with explicit consent. The preview has no custom images, host mounts, operator-supplied remote context, native model-key isolation or network allowlist support. Cleanup and expiry require the control plane. Linux KVM remains a candidate pending hardware validation.
+
+## Cloud integration snapshot
+
 Historical snapshot, 2026-11-16. The registered integration scope is 11 integration targets across 10 vendors: Fly Sprites and Fly Machines have different resource and execution APIs. Authentication success, resource execution, registered Connector support, and full SDK acceptance are separate milestones.
 
 | Integration | Historical evidence | Follow-up at that snapshot |

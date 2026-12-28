@@ -7,7 +7,7 @@ import {loadLocalCipher,SecretStore} from '../modules/credentials/secret-store.j
 import {initializeOwner} from '../modules/credentials/api-auth.js';
 import {backupLocal,restoreLocal} from '../modules/deployment/backup.js';
 const id=randomUUID().replaceAll('-',''),root=resolve('.local/beta-acceptance',id),sourceUrl=new URL(process.env.TEST_DATABASE_URL??'postgres://hexagon@127.0.0.1:55432/hexagon'),targetUrl=new URL(sourceUrl),admin=openDatabase(sourceUrl.href);
-const database='hexagon_restore_'+id;targetUrl.pathname='/'+database;targetUrl.search='';const schema='backup_'+id;sourceUrl.searchParams.set('options',`-c search_path=${schema}`);const source=openDatabase(sourceUrl.href);let target:ReturnType<typeof openDatabase>|undefined;
+const database='hexagon_restore_'+id;targetUrl.pathname='/'+database;targetUrl.searchParams.delete('options');const schema='backup_'+id;sourceUrl.searchParams.set('options',`-c search_path=${schema}`);const source=openDatabase(sourceUrl.href);let target:ReturnType<typeof openDatabase>|undefined;
 const evidence:any={root,schema,database,state:'running'};
 try{
  await mkdir(root,{recursive:true,mode:0o700});await admin.query(`CREATE SCHEMA "${schema}"`);await admin.query(`CREATE DATABASE "${database}"`);
