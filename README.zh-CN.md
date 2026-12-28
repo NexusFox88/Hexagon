@@ -2,7 +2,7 @@
 
 **面向应用、可自托管的 Agent 控制平面。** 通过 Python、TypeScript 或 REST 创建有状态的 Session，在本机 BoxLite 或云 Sandbox 执行 Agent 任务，读取持久事件，并获取结果与产物。Console 管理连接和执行，所选 Harness 在 Sandbox 内运行 Agent。
 
-[**访问官网 ↗**](https://hexagon.autos) · [GitHub 主仓库](https://github.com/NexusFox88/Hexagon) · [English](README.md) · [产品文档](https://docs.hexagon.autos/zh-CN) · [第一个 Session](https://docs.hexagon.autos/zh-CN/start/first-session) · [编程 Agent 指南](https://docs.hexagon.autos/zh-CN/agents)
+[**访问官网 ↗**](https://hexagon.autos) · [**在本机运行 →**](https://docs.hexagon.autos/zh-CN/start/boxlite) · [GitHub 主仓库](https://github.com/NexusFox88/Hexagon) · [English](README.md) · [产品文档](https://docs.hexagon.autos/zh-CN) · [第一个 Session](https://docs.hexagon.autos/zh-CN/start/first-session) · [编程 Agent 指南](https://docs.hexagon.autos/zh-CN/agents)
 
 Hexagon 是开源、自托管的 Agent 控制平面，采用 [Apache-2.0](LICENSE)，并保留适用的[第三方声明](THIRD_PARTY_NOTICES.md)。请按所选 Sandbox、Harness、模型协议和 SDK 查看[兼容性与验收证据](docs/release/support.md)；集成存在不代表所有组合都已验证。
 
@@ -29,7 +29,7 @@ flowchart LR
 
 ## 在本机运行第一个 Agent
 
-[安装 Linux x86_64 发行包](docs/boxlite.md#install-on-linux)，或在 [Apple Silicon 上从源码构建](docs/boxlite.md#build-and-verify-from-source)。托管安装执行 `~/.local/bin/hexagon`，解压版执行 `./hexagon`。在「会话」中审查运费示例，对照三个边界用例核验修复。下载 `review.md` 并关闭虚拟机后，可用 Python 或 TypeScript 读回报告。无需注册云沙箱。
+[在支持 KVM 的 Linux x86_64 上安装](https://docs.hexagon.autos/zh-CN/start/boxlite)，或在 [Apple Silicon 上从源码构建](docs/boxlite.md#build-and-verify-from-source)。托管安装执行 `~/.local/bin/hexagon`，解压版执行 `./hexagon`。在「会话」中审查运费示例，对照三个边界用例核验修复。下载 `review.md` 并关闭虚拟机后，可用 Python 或 TypeScript 读回报告。无需注册云沙箱。
 
 模型需另行准备。选择支持工具调用的本机模型，或提供专用限额密钥。远程模型服务可能收到文件和请求并收取费用，虚拟机内的代码可以读取该密钥。
 

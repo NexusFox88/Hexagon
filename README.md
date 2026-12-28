@@ -14,7 +14,8 @@
 
 <p align="center">
   <a href="https://hexagon.autos"><strong>Official website ↗</strong></a> ·
-  <a href="https://docs.hexagon.autos/en/start/first-session"><strong>Run your first Session →</strong></a> ·
+  <a href="https://docs.hexagon.autos/en/start/boxlite"><strong>Run locally →</strong></a> ·
+  <a href="https://docs.hexagon.autos/en/start/first-session">First SDK Session</a> ·
   <a href="https://docs.hexagon.autos/en">Documentation</a> ·
   <a href="https://github.com/NexusFox88/Hexagon">GitHub</a> ·
   <a href="#see-your-fleet">Console</a> ·
@@ -84,7 +85,7 @@ The catalog distinguishes published images, build recipes and linked verificatio
 
 ## Try a local agent without a cloud sandbox account
 
-[Install Hexagon on Linux x86_64](docs/boxlite.md#install-on-linux) or [build for Apple Silicon](docs/boxlite.md#build-and-verify-from-source). Run `~/.local/bin/hexagon` for a managed installation or `./hexagon` in the bundle. In **Sessions**, review a checkout function that charges shipping on a $50 order. Compare the agent's reasoning with three boundary checks. Download `review.md`, close the VM and read the saved result from Python or TypeScript.
+[Install Hexagon on Linux x86_64 with KVM](https://docs.hexagon.autos/en/start/boxlite) or [build for Apple Silicon](docs/boxlite.md#build-and-verify-from-source). Run `~/.local/bin/hexagon` for a managed installation or `./hexagon` in the bundle. In **Sessions**, review a checkout function that charges shipping on a $50 order. Compare the agent's reasoning with three boundary checks. Download `review.md`, close the VM and read the saved result from Python or TypeScript.
 
 Use a local model with tool support or a dedicated HTTPS model key. Model weights are separate. A remote endpoint can receive your files and charge for requests. The VM can read the key.
 

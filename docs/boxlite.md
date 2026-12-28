@@ -23,6 +23,8 @@ Stop the managed service with `~/.local/bin/hexagon stop` before maintenance. Us
 
 ## Install on Linux
 
+The [English guide](https://docs.hexagon.autos/en/start/boxlite) and [中文指南](https://docs.hexagon.autos/zh-CN/start/boxlite) include a copyable installation command pinned to the v0.1.0 installer digest.
+
 Use an ordinary user account on Ubuntu 22.04 x86_64 with access to `/dev/kvm`, working unprivileged user namespaces, Bubblewrap, Bash, curl, GNU tar, xz, coreutils, flock and 4 GiB of free space. Test with `bwrap --unshare-user --ro-bind / / -- /usr/bin/true`. If this fails, consult your administrator. Keep the system security policy in place.
 
 Download `install.sh` and `install.sh.sha256` from the [Linux v0.1.0 release](https://github.com/NexusFox88/Hexagon/releases/tag/v0.1.0) into an empty private directory. With GitHub CLI you can also verify provenance using `gh attestation verify install.sh --repo NexusFox88/Hexagon`. Compare the checksum with a trusted copy before running the script. The installer verifies the versioned archive.
@@ -49,7 +51,7 @@ Use the extracted **BoxLite** bundle. The compressed macOS build is about 250 Mi
 2. Read the endpoint, task and key notice. Validation and inference may cost money. Only confirm if you trust the code in this VM. Paste a dedicated key at the hidden prompt when asked. Declining stops before model verification or task creation.
 3. Open the printed `hello.txt`. It should contain `Hello from Hexagon` and one newline. The CLI checks the actual downloaded bytes, size and SHA-256, closes the Session, verifies removal and downloads the file again. The Console link opens the original Session. Use API Playground to generate Python or TypeScript code for another task.
 
-The agent runs inside the VM. It has outbound internet access and can read the model key in `sandbox` credential mode. The host checkout is not mounted. The control plane stores the model connection encrypted in the private workspace. Do not give this preview an unrestricted production key. Native key isolation, arbitrary images, network allowlists and attached host directories are unavailable. The tested model is remote. Running the VM locally still sends prompts and tool results to the model.
+The agent runs inside the VM. It has outbound internet access and can read the model key in `sandbox` credential mode. The host checkout is not mounted. The control plane stores the model connection encrypted in the private workspace. Do not give this preview an unrestricted production key. Native key isolation, arbitrary images, network allowlists and attached host directories are unavailable. The Console supports a tool-capable model on loopback. CLI quickstart uses a Messages endpoint. For both paths, prompts and tool results go to the selected model.
 
 ## Stop, resume or retry
 
