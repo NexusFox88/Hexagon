@@ -74,6 +74,8 @@ jobs:
           ./hexagon start
           ./hexagon status
           ./hexagon stop
+      - name: Exercise real local model and both SDKs
+        run: bash tooling/boxlite-linux-model.sh
       - uses: actions/upload-artifact@v4
         with:
           name: linux-x64-verified

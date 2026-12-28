@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomUUID, X509Certificate } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { homedir } from 'node:os';
@@ -134,6 +134,20 @@ async function prepare() {
   if (packaged) {
     const components = await load(join(root, 'components.json'));
     childEnv.HEXAGON_BOXLITE_DIGEST = process.env.HEXAGON_BOXLITE_DIGEST = components.guest.manifests[0].digest;
+  }
+  // A self-signed leaf is useful for a private, loopback-only inference server.
+  // Never import a CA, a private key, a chain, or a path supplied by an API client.
+  if (process.env.HEXAGON_BOXLITE_HOST_CERT) {
+    const pem = await readFile(process.env.HEXAGON_BOXLITE_HOST_CERT, 'utf8');
+    const cert = new X509Certificate(pem);
+    if (cert.ca || cert.subjectAltName !== 'DNS:host.boxlite.internal' ||
+        !cert.verify(cert.publicKey) || pem.trim() !== cert.toString().trim())
+      throw Error('invalid_boxlite_host_certificate');
+    const file = join(data, 'model-host-' + createHash('sha256').update(cert.raw).digest('hex') + '.pem');
+    if (!await exists(file)) await writeFile(file,cert.toString(),{mode:0o600,flag:'wx'});
+    if (await readFile(file,'utf8') !== cert.toString()) throw Error('invalid_boxlite_host_certificate');
+    childEnv.NODE_EXTRA_CA_CERTS = file;
+    childEnv.HEXAGON_BOXLITE_PUBLIC_LEAF = cert.toString();
   }
   await module.checkBoxLite();
   stage('BoxLite and guest image ready');

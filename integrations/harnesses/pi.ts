@@ -1,3 +1,4 @@
+import {X509Certificate} from 'node:crypto';
 import {initializationInput} from '../../modules/execution/initialization.js';
 import { artifactDelivery } from './artifact-delivery.js';
 import { readFile } from 'node:fs/promises';
@@ -15,6 +16,12 @@ export const piAdapter: HarnessAdapter = {
       if (connector.piBundle !== '/opt/hexagon-pi/node_modules') throw new Error('invalid_pi_bundle');
       const prepared = await connector.execute(sandbox, `mkdir -p ${root} && (test -L ${root}/node_modules || ln -s ${connector.piBundle} ${root}/node_modules) && test "$(readlink ${root}/node_modules)" = ${connector.piBundle} && ${node} ${cli} --version`, { timeout_seconds: 20 });
       if (prepared.exit_code !== 0 || prepared.stdout.trim() !== '1.5.2') throw new Error('harness_version_mismatch');
+      if (process.env.HEXAGON_BOXLITE_PUBLIC_LEAF) {
+        const cert = new X509Certificate(process.env.HEXAGON_BOXLITE_PUBLIC_LEAF);
+        if (cert.ca || cert.subjectAltName !== 'DNS:host.boxlite.internal' || !cert.verify(cert.publicKey))
+          throw new Error('invalid_boxlite_host_certificate');
+        await connector.write(sandbox, root + '/host.pem', Buffer.from(cert.toString()));
+      }
       await connector.write(sandbox, extension, await readFile(new URL('./pi-extension.mjs', import.meta.url)));
       return;
     }
@@ -53,7 +60,10 @@ fs.symlinkSync(process.execPath,'${node}');
         '--no-extensions', '--extension', extension, '--no-mcp', '--no-skills', '--no-prompt-templates', '--no-themes', '--no-context-files',
         ...(initialization?.system?['--append-system-prompt',initialization.system]:[]),
         `${input}\n\n${artifactDelivery(id)}`],
-      env: { PI_CODING_AGENT_DIR: `${root}/config`, HEXAGON_MODEL_KEY: model.credential,
+      env: {
+        ...(process.env.HEXAGON_BOXLITE_PUBLIC_LEAF && new URL(model.base_url).hostname === 'host.boxlite.internal'
+          ? {NODE_EXTRA_CA_CERTS:root+'/host.pem'} : {}),
+        PI_CODING_AGENT_DIR: `${root}/config`, HEXAGON_MODEL_KEY: model.credential,
         // Runtime redacts individual environment values from output. Keep public
         // metadata together so the native session id is not treated as a secret.
         HEXAGON_MODEL_CONFIG: JSON.stringify({ base_url: ['openai-compatible','openai-responses'].includes(model.provider??'')?model.base_url.replace(/\/+$/, '').replace(/\/v1$/, '')+'/v1':model.base_url.replace(/\/+$/, '').replace(/\/v1$/, ''), provider:model.provider, model: model.model, run_id: id }),
