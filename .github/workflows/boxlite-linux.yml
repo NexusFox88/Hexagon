@@ -1,6 +1,11 @@
 name: BoxLite Linux
 on:
   workflow_dispatch:
+    inputs:
+      published_sha256:
+        description: Verify the public v0.1.0-boxlite.1 archive with this expected digest instead of building it
+        type: string
+        required: false
   push:
     branches: [release/boxlite-local]
 permissions:
@@ -62,7 +67,24 @@ jobs:
             exit 1
           fi
       - run: npm run build:boxlite-linux
+        if: inputs.published_sha256 == ''
+      - name: Download the released installer as a consumer
+        if: inputs.published_sha256 != ''
+        env:
+          EXPECTED: ${{ inputs.published_sha256 }}
+        run: |
+          [[ "$EXPECTED" =~ ^[a-f0-9]{64}$ ]]
+          node node_modules/typescript/bin/tsc -p sdk/typescript/tsconfig.json
+          mkdir -p .local/releases
+          cd .local/releases
+          file=hexagon-boxlite-linux-x64.tar.gz
+          base=https://github.com/NexusFox88/Hexagon/releases/download/v0.1.0-boxlite.1
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 -O "$base/$file" -O "$base/$file.sha256"
+          echo "$EXPECTED  $file" | cmp - "$file.sha256"
+          echo "$EXPECTED  $file" | sha256sum -c -
       - name: Extract the archive as a clean user
+        env:
+          CONSUMER: ${{ inputs.published_sha256 != '' }}
         run: |
           cd .local/releases
           sha256sum -c hexagon-boxlite-linux-x64.tar.gz.sha256
@@ -71,6 +93,7 @@ jobs:
           cd "$RUNNER_TEMP/installed"
           export HOME="$RUNNER_TEMP/empty" PATH=/usr/bin:/bin
           sha256sum -c --quiet files.sha256
+          if [[ "$CONSUMER" == true ]]; then exit 0; fi
           time ./hexagon doctor --sandbox boxlite
           ./hexagon start
           ./hexagon status
@@ -78,6 +101,7 @@ jobs:
       - name: Exercise real local model and both SDKs
         run: bash tooling/boxlite-linux-model.sh
       - uses: actions/upload-artifact@v4
+        if: inputs.published_sha256 == ''
         with:
           name: linux-x64-verified
           path: |
@@ -89,7 +113,7 @@ jobs:
           retention-days: 3
   provenance:
     needs: kvm
-    if: github.repository == 'NexusFox88/Hexagon' && (github.ref == 'refs/heads/release/boxlite-local' || github.ref == 'refs/heads/main')
+    if: inputs.published_sha256 == '' && github.repository == 'NexusFox88/Hexagon' && (github.ref == 'refs/heads/release/boxlite-local' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     permissions:
       contents: read

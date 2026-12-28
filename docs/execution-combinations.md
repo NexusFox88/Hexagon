@@ -2,6 +2,8 @@
 
 Use `GET /v1/catalog`, TypeScript `catalog()` or Python `catalog()` to discover registered Harness versions and connection providers. Harness entries identify tool/conversation support and compatible model provider types. Sandbox entries identify files, commands, preview and optional network allowlisting. Tool entries identify credential registration and approval support. These are adapter declarations; the acceptance evidence records which combinations have actually run.
 
+For a [local BoxLite task](boxlite.md), select the local control plane, Pi 1.5.2 and a tool-capable Messages endpoint. BoxLite uses a private VM on this host with outbound network access. Choose sandbox credential mode only when code in the VM can be trusted with that model key.
+
 Register an Agent with its exact Harness id/version, required capabilities, tool names, resource timeout and network policy. Create a Session with that Agent and the selected Sandbox/model/Tool connection IDs. Session creation performs compatibility checks before any cloud resource operation.
 
 | Rejection code | Meaning |

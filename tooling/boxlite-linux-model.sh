@@ -69,10 +69,14 @@ for _ in {1..90}; do
 done
 curl --cacert "$work/leaf.pem" -fsS "$HEXAGON_MODEL_URL/health"
 # Print only the launcher's fixed stage records. Never echo model output or a journal.
+start=$(cut -d" " -f1 /proc/uptime)
 PATH=/usr/bin:/bin "$app/hexagon" quickstart --sandbox boxlite --allow-guest-model-key \
   | grep -E '^\[[0-9.]+s\] |^First result:'
 printf 'Hello from Hexagon\n' | cmp - "$HEXAGON_DATA_DIR/hello.txt"
+awk -v start="$start" '{printf "Through first readback and cleanup: %.2fs (prepared model)\n", $1-start}' /proc/uptime
 unset HEXAGON_MODEL_KEY
+PATH=/usr/bin:/bin "$app/hexagon" quickstart --resume > "$work/resumed.log"
+printf 'Hello from Hexagon\n' | cmp - "$HEXAGON_DATA_DIR/hello.txt"
 npm run verify:boxlite -- --allow-two-model-runs
 test -z "$(ls -A "$HEXAGON_DATA_DIR/boxlite/boxes")"
 echo 'Verified packaged Pi + local Qwen, two SDK Runs and empty VM inventory.'

@@ -4,7 +4,7 @@
 
 ## BoxLite preview on this computer
 
-[BoxLite](boxlite.md) is available to a local control plane only. It takes an empty configuration and no sandbox secret. Apple Silicon macOS has been exercised with the embedded Node binding 0.18.0, Pi 1.5.2 and MiniMax-M3 over Messages. The VM has two vCPUs, 1 GiB of memory and a private writable filesystem. Use `credential_mode: "sandbox"` only with explicit consent. The preview has no custom images, host mounts, operator-supplied remote context, native model-key isolation or network allowlist support. Cleanup and expiry require the control plane. Linux KVM remains a candidate pending hardware validation.
+[BoxLite](boxlite.md) is available to a local control plane only. It takes an empty configuration and no sandbox secret. Apple Silicon macOS has been exercised with the embedded Node binding 0.18.0, Pi 1.5.2 and MiniMax-M3 over Messages. The VM has two vCPUs, 1 GiB of memory and a private writable filesystem. Use `credential_mode: "sandbox"` only with explicit consent. The preview has no custom images, host mounts, operator-supplied remote context, native model-key isolation or network allowlist support. Cleanup and expiry require the control plane. The [Linux installer](boxlite.md#install-on-linux) requires KVM and working unprivileged user namespaces. The VM lifecycle was exercised on an Ubuntu 22.04 x86_64 runner with nested KVM. Check your host policy before installation.
 
 ## Cloud integration snapshot
 
