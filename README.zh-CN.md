@@ -29,7 +29,7 @@ flowchart LR
 
 ## 在本机运行第一个 Agent
 
-Apple Silicon Mac 可使用 [BoxLite 开发预览包](docs/boxlite.md#中文速览)。在可信的解压目录执行以下命令，无需注册云 Sandbox 或安装数据库。从源码开始请先按[构建说明](docs/boxlite.md#build-and-verify-from-source)准备安装包。
+Linux x86_64 可用在线安装包，Apple Silicon Mac 可从源码构建。详见 [BoxLite 开发预览包](docs/boxlite.md#中文速览)。在可信的解压目录执行以下命令，无需注册云 Sandbox 或安装数据库。从源码开始请先按[构建说明](docs/boxlite.md#build-and-verify-from-source)准备安装包。
 
 ```sh
 ./hexagon quickstart --sandbox boxlite

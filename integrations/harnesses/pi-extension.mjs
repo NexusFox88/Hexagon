@@ -4,6 +4,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 // Loaded only inside the sandbox. Provider account credentials never enter it.
 export default function hexagon(pi) {
   const model = JSON.parse(process.env.HEXAGON_MODEL_CONFIG);
+  // Shell tools inherit a workspace-relative destination, never a host path.
+  if (/^[a-zA-Z0-9_-]+$/.test(model.run_id)) process.env.HEXAGON_ARTIFACT_DIR = 'artifacts/' + model.run_id;
   pi.registerProvider('hexagon', {
     name: 'User model endpoint', baseUrl: model.base_url, apiKey: '$HEXAGON_MODEL_KEY', api: model.provider==='openai-responses'?'openai-responses':model.provider==='openai-compatible'?'openai-completions':'anthropic-messages',
     models: [{ id: model.model, name: model.model, reasoning: false, input: ['text'],

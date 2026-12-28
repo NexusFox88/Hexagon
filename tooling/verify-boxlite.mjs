@@ -57,6 +57,8 @@ for (const language of ['python', 'typescript']) {
     child.once('close', done);
   });
   const job = JSON.parse(await readFile(join(folder, 'journal.json'), 'utf8'));
+  if (rc) console.error('SDK failure', { language, rc, sessionCreated:!!job.session, runCreated:!!job.run,
+    reconnected:!!job.cursor_after_reconnect, hasOutput:!!job.output, artifacts:job.artifacts?.length });
   assert.equal(rc, 0, 'Inspect the private SDK journal. Reconcile the original Run before retrying.');
   assert.equal(job.phase, 'closed_and_retention_checked');
   assert(!seen.has(job.run));

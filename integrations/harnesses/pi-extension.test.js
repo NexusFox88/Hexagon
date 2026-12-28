@@ -6,8 +6,10 @@ it('retries the identical mailbox call and surfaces rejected tool results', asyn
   vi.stubEnv('HEXAGON_MODEL_CONFIG', JSON.stringify({ base_url: 'https://model.example', model: 'model', run_id: 'run' }));
   vi.stubEnv('HEXAGON_TOOLS', JSON.stringify([{ name: 'report__write', description: 'write', inputSchema: { type: 'object' } }]));
   vi.stubEnv('HEXAGON_RUN_ID', 'run'); vi.stubEnv('HEXAGON_TOOL_TOKEN', 'scoped-token');
+  vi.stubEnv('HEXAGON_ARTIFACT_DIR', undefined);
   let tool;
   extension({ registerProvider: vi.fn(), registerTool: value => { tool = value; } });
+  expect(process.env.HEXAGON_ARTIFACT_DIR).toBe('artifacts/run');
   const fetch = vi.fn().mockRejectedValueOnce(new Error('lost response')).mockResolvedValueOnce(new Response(JSON.stringify({ state: 'completed', result: { content: [{ type: 'text', text: 'saved' }] } })));
   vi.stubGlobal('fetch', fetch);
   expect((await tool.execute('native-tool-id', { summary: 'done' })).content[0].text).toBe('saved');

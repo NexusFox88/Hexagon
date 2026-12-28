@@ -286,7 +286,7 @@ async function firstTask(api) {
   if (!job.run) {
     const run = await api.submit(
       job.session,
-      'Create hello.txt in your supplied Run artifact directory. Write exactly Hello from Hexagon followed by a single newline. Then tell me what you created.',
+      "Use the bash tool to run this exact command in the initial workspace. It creates the requested downloadable file hello.txt. The shell already has HEXAGON_ARTIFACT_DIR set. Keep the variable as written. After the command succeeds, tell me the file size in one sentence.\n\nmkdir -p \"$HEXAGON_ARTIFACT_DIR\" && printf 'Hello from Hexagon\\n' > \"$HEXAGON_ARTIFACT_DIR/hello.txt\" && wc -c \"$HEXAGON_ARTIFACT_DIR/hello.txt\"",
       job.key,
     );
     job.run = run.id;

@@ -68,8 +68,30 @@ if (!reconnect) {
       tunnel.release();
     }
     assert.equal((await client.request('GET', '/health')).state, 'ready');
+    // Interrupt only this disposable VM's idle Runtime, before any Run has started.
+    const interrupted = await connector.execute(id, `python3 - <<'PY'
+import os, signal, time
+from pathlib import Path
+servers = [p for p in Path('/proc').glob('[0-9]*/cmdline') if
+           p.exists() and p.read_bytes().split(b'\\0')[1:2] == [b'/tmp/hexagon-runtime/launch.py']]
+assert len(servers) == 1
+os.kill(int(servers[0].parent.name), signal.SIGKILL)
+time.sleep(0.3)
+PY`);
+    assert.equal(interrupted.exit_code, 0);
+    await assert.rejects(client.request('GET', '/health'));
+    await client.reconcileStart();
+    await client.reconcileStart();
+    assert.equal((await client.request('GET', '/health')).state, 'ready');
+    assert.equal((await connector.read(id, '/tmp/a file.bin')).length, 131073);
+    assert.equal((await connector.findByOperation(operation)).length, 1);
+    console.log('Recovered an interrupted idle Runtime in the original VM.');
   } finally {
-    if (id) await connector.destroy(id);
+    if (id) {
+      await connector.destroy(id);
+      assert.equal(await connector.inspect(id), null);
+      await connector.destroy(id);
+    }
     assert.deepEqual(await connector.findByOperation(operation), []);
     assert.deepEqual(await readdir(join(data, 'boxlite/boxes')), []);
   }

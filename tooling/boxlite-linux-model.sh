@@ -37,6 +37,23 @@ LD_LIBRARY_PATH="$(dirname "$server")" "$server" -m "$work/model.gguf" -a "$HEXA
   > "$work/server.log" 2>&1 &
 pid=$!
 finish() {
+  if (( $? != 0 )); then
+    node --input-type=module <<'NODE' || true
+import { Hexagon } from './sdk/typescript/dist/index.js';
+import { readFile } from 'node:fs/promises';
+const dataDirectory = process.env.HEXAGON_DATA_DIR;
+try {
+  const job = JSON.parse(await readFile(dataDirectory+'/first-task.json','utf8'));
+  const api = await Hexagon.local({ dataDirectory });
+  const {events} = await api.events(job.run);
+  const run = await api.run(job.run);
+  const output = run.output?.text || '';
+  console.log('Diagnostic counts', { events:events.length, outputLength:output.length,
+    literalToolMarkup:/<tool_call>/.test(output), mentionedFile:output.includes('hello.txt'),
+    artifacts:(await api.artifacts(job.run)).artifacts.length });
+} catch { console.log('No accessible first-task record.'); }
+NODE
+  fi
   "$app/hexagon" stop > /dev/null 2>&1 || true
   kill "$pid" 2>/dev/null || true
   wait "$pid" || true

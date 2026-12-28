@@ -87,3 +87,20 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 3
+  provenance:
+    needs: kvm
+    if: github.repository == 'NexusFox88/Hexagon' && (github.ref == 'refs/heads/release/boxlite-local' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-x64-verified
+      - run: sha256sum -c hexagon-boxlite-linux-x64.tar.gz.sha256
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: hexagon-boxlite-linux-x64.tar.gz

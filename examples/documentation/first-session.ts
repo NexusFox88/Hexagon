@@ -10,7 +10,7 @@ const folder = process.env.HEXAGON_EXAMPLE_JOURNAL_DIR ?? '.local/docs-first-typ
 await mkdir(folder, { recursive: true, mode: 0o700 });
 const journal = `${folder}/journal.json`;
 const record: { input: string; key: string; phase: string; session?: string; run?: string; connections: {sandbox: string; model: string}; artifacts?: unknown[]; cursor_before_disconnect?: string; cursor_after_reconnect?: string; output?: unknown; cleanup?: unknown } = {
-  input: 'Create hello.txt in your supplied Run artifact directory containing exactly Hello from Hexagon followed by a newline. Then explain what you created.',
+  input: "Use the bash tool to run this exact command in the initial workspace. It creates the requested downloadable file hello.txt. The shell already has HEXAGON_ARTIFACT_DIR set. Keep the variable as written. After the command succeeds, tell me the file size in one sentence.\n\nmkdir -p \"$HEXAGON_ARTIFACT_DIR\" && printf 'Hello from Hexagon\\n' > \"$HEXAGON_ARTIFACT_DIR/hello.txt\" && wc -c \"$HEXAGON_ARTIFACT_DIR/hello.txt\"",
   key: randomUUID(), phase: 'before_session_creation',
   connections: {sandbox, model},
 };

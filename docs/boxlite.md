@@ -1,8 +1,24 @@
 # Run your first agent on this computer
 
-**Developer preview · Apple Silicon macOS**. BoxLite starts a Linux VM on your Mac. The bundled Pi agent calls the model endpoint you choose. You need internet access to that endpoint and a dedicated model key with a spending limit. You can leave the cloud sandbox account field out entirely.
+**Developer preview · x86_64 Linux and Apple Silicon macOS**. Run Pi in a Linux VM on this computer. The first task produces a file you can download even after the VM is gone. You need a tool-capable HTTPS Messages endpoint and a dedicated key for that endpoint. No cloud sandbox account is required.
 
-## Start with a trusted local build
+## Install on Linux
+
+Use an ordinary user account on Ubuntu 22.04 x86_64 with access to `/dev/kvm`, working unprivileged user namespaces, Bubblewrap, Bash, curl, GNU tar, xz, coreutils, flock and 4 GiB of free space. Test with `bwrap --unshare-user --ro-bind / / -- /usr/bin/true`. If this fails, consult your administrator. Keep the system security policy in place.
+
+Download the archive and its checksum from the [Linux release](https://github.com/NexusFox88/Hexagon/releases/tag/v0.1.0-boxlite.1) into a new directory. If you use the GitHub CLI, you can also verify the build with `gh attestation verify hexagon-boxlite-linux-x64.tar.gz --repo NexusFox88/Hexagon`.
+
+```sh
+sha256sum -c hexagon-boxlite-linux-x64.tar.gz.sha256 &&
+mkdir -m 700 hexagon-local &&
+tar xzf hexagon-boxlite-linux-x64.tar.gz -C hexagon-local &&
+cd hexagon-local &&
+./hexagon quickstart --sandbox boxlite
+```
+
+The installer downloads Node.js, PostgreSQL, npm packages and the guest image layers on first use. Keep the directory writable and private. If a download stops, run the same command from the same directory. Model weights are separate. You can run a local HTTPS server reachable as `host.boxlite.internal`. For a self-signed test server, `HEXAGON_BOXLITE_HOST_CERT` accepts a public PEM leaf with that single DNS name. Keep the private key on the host.
+
+## Start on Apple Silicon
 
 Use the extracted **BoxLite** bundle. The compressed macOS build is about 250 MiB. Leave several GiB free for extraction, image caches, the VM and PostgreSQL. Hardware virtualization must be available. The bundle includes Node, PostgreSQL and the guest image. It does not install a system daemon or require Docker. This repository does not yet distribute a signed, notarized download. Verify the archive against the digest from your trusted build before extracting. A local checksum alone does not establish who built it.
 
@@ -53,6 +69,6 @@ From the source root, `npm run verify:boxlite:native` runs a real local VM with 
 
 ## 中文速览
 
-在 Apple Silicon Mac 上，进入可信的 BoxLite 解压目录，运行 `./hexagon quickstart --sandbox boxlite`。无需注册云沙箱，无需预装 Node、Python、PostgreSQL 或 Docker。终端会显示模型地址、模型名、任务和密钥权限。确认后在隐藏输入框粘贴专用限额密钥。当前实测组合为 Pi 1.5.2 和 MiniMax-M3。模型验证及推理可能计费，提示词和工具结果会发往所选端点。虚拟机里的代码能读取模型密钥，宿主机项目目录不挂载。
+Linux x86_64 用户可从[发行页](https://github.com/NexusFox88/Hexagon/releases/tag/v0.1.0-boxlite.1)下载在线安装包，按上方命令校验、解压。Linux 需要 KVM、Bubblewrap、用户命名空间和至少 4 GiB 空间。Apple Silicon Mac 用户需从源码构建。进入可信的 BoxLite 解压目录，运行 `./hexagon quickstart --sandbox boxlite`。无需注册云沙箱，无需预装 Node、Python、PostgreSQL 或 Docker。终端会显示模型地址、模型名、任务和密钥权限。确认后在隐藏输入框粘贴专用限额密钥。当前实测组合为 Pi 1.5.2 和 MiniMax-M3。模型验证及推理可能计费，提示词和工具结果会发往所选端点。虚拟机里的代码能读取模型密钥，宿主机项目目录不挂载。
 
-看到 `hello.txt` 后，等待虚拟机清理和关闭后重读完成。终端中断可运行 `./hexagon quickstart --resume`，查看历史或下载文件用输出的 Console 链接。`./hexagon stop` 停止管理服务并保留数据。暂停管理期间，正在执行的虚拟机可能继续运行，资源到期回收可能延迟。当前包仅供本地开发验证，尚未进行公开发行签名、公证、跨机器和新用户验收。
+看到 `hello.txt` 后，等待虚拟机清理和关闭后重读完成。终端中断可运行 `./hexagon quickstart --resume`，查看历史或下载文件用输出的 Console 链接。`./hexagon stop` 停止管理服务并保留数据。暂停管理期间，正在执行的虚拟机可能继续运行，资源到期回收可能延迟。macOS 包仅供本地开发验证，尚未进行公开发行签名、公证、跨机器和新用户验收。

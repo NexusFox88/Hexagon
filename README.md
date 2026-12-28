@@ -84,7 +84,7 @@ The catalog distinguishes published images, build recipes and linked verificatio
 
 ## Try a local agent without a cloud sandbox account
 
-On Apple Silicon, the [BoxLite preview](docs/boxlite.md) runs Pi in a Linux VM and exports a real file. In a trusted, extracted BoxLite build, run:
+On [x86_64 Linux](docs/boxlite.md#install-on-linux) or [Apple Silicon](docs/boxlite.md#start-on-apple-silicon), BoxLite runs Pi in a Linux VM and exports a real file. In a trusted, extracted BoxLite build, run:
 
 ```sh
 ./hexagon quickstart --sandbox boxlite

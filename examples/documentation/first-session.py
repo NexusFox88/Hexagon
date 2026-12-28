@@ -13,7 +13,7 @@ folder = Path(os.environ.get('HEXAGON_EXAMPLE_JOURNAL_DIR', '.local/docs-first-p
 folder.mkdir(parents=True, exist_ok=True, mode=0o700)
 journal = folder / 'journal.json'
 record = {
-    'input': 'Create hello.txt in your supplied Run artifact directory containing exactly Hello from Hexagon followed by a newline. Then explain what you created.',
+    'input': "Use the bash tool to run this exact command in the initial workspace. It creates the requested downloadable file hello.txt. The shell already has HEXAGON_ARTIFACT_DIR set. Keep the variable as written. After the command succeeds, tell me the file size in one sentence.\n\nmkdir -p \"$HEXAGON_ARTIFACT_DIR\" && printf 'Hello from Hexagon\\n' > \"$HEXAGON_ARTIFACT_DIR/hello.txt\" && wc -c \"$HEXAGON_ARTIFACT_DIR/hello.txt\"",
     'key': str(uuid.uuid4()),
     'phase': 'before_session_creation',
     'connections': {'sandbox': sandbox, 'model': model},
