@@ -1,20 +1,39 @@
 # Run your first agent on this computer
 
-**Developer preview · x86_64 Linux and Apple Silicon macOS**. Run Pi in a Linux VM on this computer. The first task produces a file you can download even after the VM is gone. You need a tool-capable HTTPS Messages endpoint and a dedicated key for that endpoint. No cloud sandbox account is required.
+**Developer preview for x86_64 Linux and Apple Silicon macOS.** BoxLite runs Pi in a Linux VM on your computer. You need a model that can use tools. No cloud sandbox account is required.
+
+## Review code in the Console
+
+[Install the Linux package](#install-on-linux) or [build from source](#build-and-verify-from-source). The first review uses a small JavaScript function with a shipping fee at the wrong boundary.
+
+1. Run `~/.local/bin/hexagon` after a managed installation, or `./hexagon` in the extracted bundle. In a graphical terminal it opens the local Console. For a headless start, use `./hexagon start` or set `HEXAGON_NO_OPEN=1`. Open the printed loopback address on this computer. Keep it private.
+2. Open **Sessions → Run locally**. A new workspace opens the review directly. The sample asks whether a $50 purchase qualifies for free shipping. To use your own code, drop individual UTF-8 files or paste a named file at a time. Review the list before starting. The limit is eight files and 128 KiB combined. The basic credential filters can miss sensitive content. Never submit secrets or untrusted files.
+3. Choose a verified model or look for a tool-capable OpenAI Chat Completions server on `127.0.0.1`, ports `11434` and `1234`. Discovery reads `/v1/models` without credentials. A new connection checks inference after confirmation. Leave the server running. Some servers forward requests externally. To use an HTTPS provider instead, select its API format, base URL, model ID and a dedicated key.
+4. The guest can use the network and read the configured model key. The model can receive your files and task. The control plane persists connections, uploaded copies, runs and reports in your workspace. Review these boundaries and confirm. Adding test design starts a second task in another VM and can incur separate charges.
+5. Follow the original run through **Sessions**. Closing a tab leaves it running. Keep the computer and service on. If you lose a response, check the session first. Avoid submitting a second review. Missing or corrupt reports require inspection in the session.
+6. Read or download `review.md` and, if requested, `tests.md`. Verify the finding against the source. For the sample, the correct total at 5,000 cents is 5,000. Close each finished session to release its VM. This removes unexported guest files. Saved reports remain in the local workspace.
+
+**Continue in code.** Install the Python or TypeScript SDK from the matching checkout. Copy a read-only example into a clean directory to retrieve the same bytes. For a fresh review use the second example in its own directory. Keep the original filenames under `inputs/` if you used custom code. The example checks their hashes before upload. Run `python review.py --start` or `npx tsx review.ts --start` in an ESM project. Each fresh start can cost money. Use `--resume` with the original journal and `--close` to release the VM. Move a downloaded output before reading it again. A journal missing its run ID requires reconciliation in Sessions.
+
+## Managed Linux builds
+
+The Linux builder produces a sibling `install.sh` pinned to the archive digest. Verify the installer and archive against a trusted release before running either. With both files in one private directory run `bash install.sh && "$HOME/.local/bin/hexagon"`. A build with `HEXAGON_RELEASE_TAG` set to its published version can fetch the matching archive if absent. Installation does not change your shell profile or add a system daemon.
+
+Stop the managed service with `~/.local/bin/hexagon stop` before maintenance. Use `hexagon upgrade PATH SHA256` with a trusted archive and its expected digest. Activation follows a successful `doctor`. Use `hexagon rollback` to switch to the previous binary. Back up the workspace first and check database compatibility. A binary switch cannot undo schema changes. `hexagon uninstall` removes managed binaries and keeps `~/.hexagon/boxlite`. Use an extracted bundle for a custom data directory.
 
 ## Install on Linux
 
 Use an ordinary user account on Ubuntu 22.04 x86_64 with access to `/dev/kvm`, working unprivileged user namespaces, Bubblewrap, Bash, curl, GNU tar, xz, coreutils, flock and 4 GiB of free space. Test with `bwrap --unshare-user --ro-bind / / -- /usr/bin/true`. If this fails, consult your administrator. Keep the system security policy in place.
 
-Download the archive and its checksum from the [Linux release](https://github.com/NexusFox88/Hexagon/releases/tag/v0.1.0-boxlite.1) into a new directory. If you use the GitHub CLI, you can also verify the build with `gh attestation verify hexagon-boxlite-linux-x64.tar.gz --repo NexusFox88/Hexagon`.
+Download `install.sh` and `install.sh.sha256` from the [Linux v0.1.0 release](https://github.com/NexusFox88/Hexagon/releases/tag/v0.1.0) into an empty private directory. With GitHub CLI you can also verify provenance using `gh attestation verify install.sh --repo NexusFox88/Hexagon`. Compare the checksum with a trusted copy before running the script. The installer verifies the versioned archive.
 
 ```sh
-sha256sum -c hexagon-boxlite-linux-x64.tar.gz.sha256 &&
-mkdir -m 700 hexagon-local &&
-tar xzf hexagon-boxlite-linux-x64.tar.gz -C hexagon-local &&
-cd hexagon-local &&
-./hexagon quickstart --sandbox boxlite
+sha256sum -c install.sh.sha256 &&
+bash install.sh &&
+"$HOME/.local/bin/hexagon"
 ```
+
+For an unmanaged installation, verify the archive and extract it into a private directory. Run `./hexagon` there. The older `./hexagon quickstart --sandbox boxlite` CLI task remains available for testing a dedicated HTTPS Messages endpoint and exporting `hello.txt`.
 
 The installer downloads Node.js, PostgreSQL, npm packages and the guest image layers on first use. Keep the directory writable and private. If a download stops, run the same command from the same directory. Model weights are separate. You can run a local HTTPS server reachable as `host.boxlite.internal`. For a self-signed test server, `HEXAGON_BOXLITE_HOST_CERT` accepts a public PEM leaf with that single DNS name. Keep the private key on the host.
 
@@ -69,6 +88,6 @@ From the source root, `npm run verify:boxlite:native` runs a real local VM with 
 
 ## 中文速览
 
-Linux x86_64 用户可从[发行页](https://github.com/NexusFox88/Hexagon/releases/tag/v0.1.0-boxlite.1)下载在线安装包，按上方命令校验、解压。Linux 需要 KVM、Bubblewrap、用户命名空间和至少 4 GiB 空间。Apple Silicon Mac 用户需从源码构建。进入可信的 BoxLite 解压目录，运行 `./hexagon quickstart --sandbox boxlite`。无需注册云沙箱，无需预装 Node、Python、PostgreSQL 或 Docker。终端会显示模型地址、模型名、任务和密钥权限。确认后在隐藏输入框粘贴专用限额密钥。当前实测组合为 Pi 1.5.2 和 MiniMax-M3。模型验证及推理可能计费，提示词和工具结果会发往所选端点。虚拟机里的代码能读取模型密钥，宿主机项目目录不挂载。
+Linux x86_64 用户可从[发行页](https://github.com/NexusFox88/Hexagon/releases/tag/v0.1.0)下载 `install.sh` 和 `install.sh.sha256`，在空目录中按[安装说明](#install-on-linux)核验并运行。Linux 需要 KVM、Bubblewrap、用户命名空间和至少 4 GiB 空间。Apple Silicon Mac 可从源码构建，尚未提供签名公证的安装包。
 
-看到 `hello.txt` 后，等待虚拟机清理和关闭后重读完成。终端中断可运行 `./hexagon quickstart --resume`，查看历史或下载文件用输出的 Console 链接。`./hexagon stop` 停止管理服务并保留数据。暂停管理期间，正在执行的虚拟机可能继续运行，资源到期回收可能延迟。macOS 包仅供本地开发验证，尚未进行公开发行签名、公证、跨机器和新用户验收。
+执行 `~/.local/bin/hexagon`，在「会话」使用运费示例或添加自己的源码，选择本机支持工具调用的模型或专用 HTTPS 端点。先检查文件和模型的数据边界。可选的测试设计会启动第二台虚拟机。刷新后可回到原任务，下载报告后分别关闭会话。结果页可复制只读示例或带 `--start`、`--resume`、`--close` 的双 SDK 示例。`~/.local/bin/hexagon stop` 只停止管理服务，数据保留。升级和回退前请备份工作区。

@@ -3,9 +3,18 @@ on:
   workflow_dispatch:
     inputs:
       published_sha256:
-        description: Verify the public v0.1.0-boxlite.1 archive with this expected digest instead of building it
+        description: Verify the published Linux archive with this expected digest instead of building it
         type: string
         required: false
+      installer_sha256:
+        description: Expected SHA-256 of the published install.sh
+        type: string
+        required: false
+      release_tag:
+        description: Version to pin in the installer or download for consumer verification
+        required: true
+        type: string
+        default: v0.1.0
   push:
     branches: [release/boxlite-local]
 permissions:
@@ -66,19 +75,29 @@ jobs:
             grep -hE 'ERROR|WARN' .local/boxlite-native/*/boxlite/logs/boxlite.log* | tail -15 || true
             exit 1
           fi
+      - name: Check the user installation lifecycle
+        run: bash testing/boxlite-installer.sh
       - run: npm run build:boxlite-linux
+        env:
+          HEXAGON_RELEASE_TAG: ${{ inputs.release_tag || 'v0.1.0' }}
         if: inputs.published_sha256 == ''
       - name: Download the released installer as a consumer
         if: inputs.published_sha256 != ''
         env:
           EXPECTED: ${{ inputs.published_sha256 }}
+          INSTALLER: ${{ inputs.installer_sha256 }}
+          TAG: ${{ inputs.release_tag }}
         run: |
           [[ "$EXPECTED" =~ ^[a-f0-9]{64}$ ]]
           node node_modules/typescript/bin/tsc -p sdk/typescript/tsconfig.json
           mkdir -p .local/releases
           cd .local/releases
           file=hexagon-boxlite-linux-x64.tar.gz
-          base=https://github.com/NexusFox88/Hexagon/releases/download/v0.1.0-boxlite.1
+          [[ "$TAG" =~ ^v[0-9][0-9A-Za-z.-]+$ && "$INSTALLER" =~ ^[a-f0-9]{64}$ ]]
+          base=https://github.com/NexusFox88/Hexagon/releases/download/$TAG
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 -O "$base/install.sh" -O "$base/install.sh.sha256"
+          echo "$INSTALLER  install.sh" | cmp - install.sh.sha256
+          sha256sum -c install.sh.sha256
           curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 -O "$base/$file" -O "$base/$file.sha256"
           echo "$EXPECTED  $file" | cmp - "$file.sha256"
           echo "$EXPECTED  $file" | sha256sum -c -
@@ -93,11 +112,23 @@ jobs:
           cd "$RUNNER_TEMP/installed"
           export HOME="$RUNNER_TEMP/empty" PATH=/usr/bin:/bin
           sha256sum -c --quiet files.sha256
-          if [[ "$CONSUMER" == true ]]; then exit 0; fi
-          time ./hexagon doctor --sandbox boxlite
-          ./hexagon start
-          ./hexagon status
-          ./hexagon stop
+          (cd "$GITHUB_WORKSPACE/.local/releases" && sha256sum -c install.sh.sha256)
+          script="$GITHUB_WORKSPACE/.local/releases/install.sh"
+          if [[ "$CONSUMER" == true ]]; then
+            # Verify the public single-script path without a sibling archive.
+            cp "$script" "$RUNNER_TEMP/install.sh"
+            script="$RUNNER_TEMP/install.sh"
+          fi
+          time bash "$script"
+          "$HOME/.local/bin/hexagon" start
+          "$HOME/.local/bin/hexagon" status
+          "$HOME/.local/bin/hexagon" stop
+          echo "HEXAGON_RUNNER_LAUNCHER=$HOME/.local/bin/hexagon" >> "$GITHUB_ENV"
+      - name: Set up the browser verifier
+        run: |
+          google-chrome --version
+          python3 -m venv "$RUNNER_TEMP/browser"
+          "$RUNNER_TEMP/browser/bin/pip" install --disable-pip-version-check playwright==1.55.0
       - name: Exercise real local model and both SDKs
         run: bash tooling/boxlite-linux-model.sh
       - uses: actions/upload-artifact@v4
@@ -107,6 +138,8 @@ jobs:
           path: |
             .local/releases/hexagon-boxlite-linux-x64.tar.gz
             .local/releases/hexagon-boxlite-linux-x64.tar.gz.sha256
+            .local/releases/install.sh
+            .local/releases/install.sh.sha256
           include-hidden-files: true
           compression-level: 0
           if-no-files-found: error
@@ -124,7 +157,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: linux-x64-verified
-      - run: sha256sum -c hexagon-boxlite-linux-x64.tar.gz.sha256
+      - run: sha256sum -c hexagon-boxlite-linux-x64.tar.gz.sha256 install.sh.sha256
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:
-          subject-path: hexagon-boxlite-linux-x64.tar.gz
+          subject-path: |
+            hexagon-boxlite-linux-x64.tar.gz
+            install.sh

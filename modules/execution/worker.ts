@@ -1,3 +1,4 @@
+import { localChat, guestModelUrl } from '../../integrations/models/boxlite-local.js';
 import {executionResult} from './result-contract.js';
 import {readFile} from 'node:fs/promises';
 import {validateToolExecution} from '../tools/execution-policy.js';
@@ -234,7 +235,13 @@ export class ExecutionWorker {
       }
       if(pinned.version!==model.version)throw new ExecutionError('session_connection_changed',409);
       if(model.managed_secret_id&&!(await db.query('SELECT 1 FROM managed_secrets WHERE tenant_id=$1 AND id=$2 AND enabled AND deleted_at IS NULL',[run.tenant_id,model.managed_secret_id])).rowCount)throw new ExecutionError('connection_not_ready',409);
-      const rawCredential=await this.secrets.read(run.tenant_id,model.secret_id,`connection:${model.id}`,db);
+      const loopback = pinned.provider==='openai-compatible' && localChat(pinned.config);
+      if(loopback && (model.secret_id || nativeAuth || !session.definition.connections.some(
+        (c:any)=>c.id===session.sandbox_connection_id && c.provider==='boxlite')))
+        throw new ExecutionError('local_model_requires_boxlite',409);
+      // Pi expects a nonempty API key. An unauthenticated local model receives
+      // a disposable placeholder independent of the owner's credentials.
+      const rawCredential=loopback?randomBytes(16).toString('hex'):await this.secrets.read(run.tenant_id,model.secret_id,`connection:${model.id}`,db);
       if(/[\r\n\0]/.test(rawCredential))throw new ExecutionError('invalid_credential',409);
       const credential=nativeAuth?randomBytes(32).toString('hex'):rawCredential;
       const nativeBindings=[{base_url:pinned.config.base_url,credential:rawCredential,provider:pinned.provider}];
@@ -262,7 +269,7 @@ export class ExecutionWorker {
       const documents=[];
       for(const file of session.definition.context?.files??[]){const row=(await db.query('SELECT content,sha256 FROM session_inputs WHERE tenant_id=$1 AND session_id=$2 AND path=$3',[run.tenant_id,session.id,file.path])).rows[0];if(!row||row.sha256!==file.sha256)throw new ExecutionError('context_file_changed',409);let text;try{text=new TextDecoder('utf-8',{fatal:true}).decode(row.content);}catch{throw new ExecutionError('context_file_encoding',400);}documents.push({name:file.path,text});}
       const effectiveInitialization=compileInitialization(session.definition,documents.length?documents:undefined);
-      const request = (await this.harnesses.resolveForTenant(session.tenant_id || run.tenant_id, session.definition.harness)).invocation(run.id, run.input, { ...pinned.config, provider:pinned.provider, base_url:pinned.config.base_url, credential }, nativeSession, definitions.length ? { token: randomBytes(32).toString('hex'), definitions } : undefined, effectiveInitialization);
+      const request = (await this.harnesses.resolveForTenant(session.tenant_id || run.tenant_id, session.definition.harness)).invocation(run.id, run.input, { ...pinned.config, provider:pinned.provider, base_url:loopback?guestModelUrl(loopback):pinned.config.base_url, credential }, nativeSession, definitions.length ? { token: randomBytes(32).toString('hex'), definitions } : undefined, effectiveInitialization);
       const env = session.env_secret_id ? environmentInput.parse(JSON.parse(await this.secrets.read(run.tenant_id, session.env_secret_id, `session-env:${session.id}`, db))) : {};
       if(request.tools)Object.assign(request.tools,{executors});
       request.env = { ...env, ...request.env, HEXAGON_CONNECTIONS:'{}' };

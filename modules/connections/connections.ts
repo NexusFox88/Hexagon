@@ -6,6 +6,7 @@ import { ApplicationOAuth } from '../apps/oauth.js';
 import { applicationConnections, application, verifyApplication, ApplicationVerificationError, AppRequestError } from '../../integrations/apps/registry.js';
 import { SandboxPrerequisiteError } from '../sandboxes/connector.js';
 import { ManagedSecrets } from '../credentials/managed-secrets.js';
+import {localChat} from '../../integrations/models/boxlite-local.js';
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { z } from 'zod';
@@ -68,6 +69,8 @@ export class Connections {
     if(parsed.kind==='http')throw new ExecutionError('protected_http_retired_use_tools',400);
     if(parsed.secret_id && parsed.credential)throw new ExecutionError('ambiguous_credential',400);
     const config = this.adapter(parsed.kind, parsed.provider).config.parse(parsed.config);
+    if(parsed.kind==='model' && localChat(config) && (parsed.credential||parsed.secret_id))
+      throw new ExecutionError('local_model_no_credential',400);
     if (parsed.kind==='sandbox' && parsed.provider==='boxlite' && (parsed.credential || parsed.secret_id))
       throw new ExecutionError('boxlite_no_credential',400);
     const id = randomUUID();
@@ -93,6 +96,8 @@ export class Connections {
       const changed = patch.execution !== undefined || patch.config !== undefined || patch.credential !== undefined || patch.secret_id !== undefined;
       if (patch.enabled && (changed || row.status !== 'ready')) throw new ExecutionError('validation_required', 409);
       const config = patch.config === undefined ? row.config : this.adapter(row.kind, row.provider).config.parse(patch.config);
+      if(row.kind==='model' && localChat(config) && (patch.credential||patch.secret_id||row.secret_id))
+        throw new ExecutionError('local_model_no_credential',400);
       if(patch.enabled && row.managed_secret_id && !(await db.query('SELECT 1 FROM managed_secrets WHERE tenant_id=$1 AND id=$2 AND enabled AND deleted_at IS NULL',[tenant,row.managed_secret_id])).rowCount)throw new ExecutionError('secret_disabled',409);
       const secret = referencedSecret ?? (patch.credential ? await this.secrets.save(tenant, `connection:${id}`, patch.credential, db) : row.secret_id);
       await db.query('UPDATE connections SET execution=$10,managed_secret_id=$9,name=$3,config=$4,secret_id=$5,status=$6,enabled=$7,validation=$8,version=version+1,updated_at=now() WHERE tenant_id=$1 AND id=$2', [tenant, id, patch.name ?? row.name, config, secret, changed ? 'draft' : row.status, changed ? false : patch.enabled ?? row.enabled, changed ? null : row.validation, patch.secret_id??(patch.credential?null:row.managed_secret_id),patch.execution??row.execution]);
@@ -109,7 +114,7 @@ export class Connections {
     try {
       if(row.kind==='tool')validateToolExecution(row);
       if(row.managed_secret_id && !(await this.pool.query('SELECT 1 FROM managed_secrets WHERE tenant_id=$1 AND id=$2 AND enabled AND deleted_at IS NULL',[tenant,row.managed_secret_id])).rowCount)throw new Error('secret_disabled');
-      if (!row.secret_id && !(row.kind==='sandbox' && row.provider==='boxlite') && !(row.provider==='mcp-remote'&&row.config.authentication==='none')) throw new Error('missing_credential');
+      if (!row.secret_id && !(row.kind==='model' && row.provider==='openai-compatible' && localChat(row.config)) && !(row.kind==='sandbox' && row.provider==='boxlite') && !(row.provider==='mcp-remote'&&row.config.authentication==='none')) throw new Error('missing_credential');
       const credential = !row.secret_id||(row.provider==='mcp-remote'&&row.config.authentication==='none')?'':row.config.authentication==='oauth' ? await this.oauth().credential(tenant,id) : await this.secrets.read(tenant, row.secret_id, `connection:${id}`);
       let grantedScope:string|undefined;
       if(row.config.authentication==='oauth'){const latest=(await this.pool.query('SELECT secret_id FROM connections WHERE tenant_id=$1 AND id=$2',[tenant,id])).rows[0];const envelope=JSON.parse(await this.secrets.read(tenant,latest.secret_id,`connection:${id}`));grantedScope=typeof envelope.scope==='string'?envelope.scope:undefined;}

@@ -9,6 +9,8 @@ import {installScrollLayout} from './scroll-layout.js';
 import {renderMcpEditor,mcpForm} from './mcp-editor.js';
 import {openHarnessEditor} from './harness-console.js';
 import {openToolCatalog,openConnectionCatalog} from './tool-catalog.js';
+import {renderLocalStart,rememberLocalDraft} from './local-start.js';
+let supportsBoxlite=false;
 import {setLocalWorkspace,localWorkspace} from './local-workspace.js';
 import {renderSessionHome,renderSessionExample,renderSessionDetail,renderSettings} from './session-console.js';
 import {renderRun} from './run-detail.js';
@@ -265,7 +267,7 @@ async function api(method, path, body, headers = {}) {
         response=await send();
         if(response.status===401&&localWorkspace()){
             const bootstrap=await fetch('/local/connect',{method:'POST',headers:{'X-Hexagon-Local':'1'},credentials:'same-origin',redirect:'error'});
-            if(bootstrap.ok){const grant=await bootstrap.json();if(grant.mode==='local'&&grant.token){token=grant.token;setLocalWorkspace(grant.data_directory);response=await send();}}
+            if(bootstrap.ok){const grant=await bootstrap.json();if(grant.mode==='local'&&grant.token){token=grant.token;setLocalWorkspace(grant.data_directory);supportsBoxlite=grant.boxlite===true;response=await send();}}
         }
     }
     catch {
@@ -276,6 +278,7 @@ async function api(method, path, body, headers = {}) {
         const code = error.error?.code || `HTTP ${response.status}`;
         const problem=apiError(code);problem.httpStatus=response.status;problem.fields=error.error?.fields;throw problem;
     }
+    if (path.startsWith('/artifacts/') && path.endsWith('/content')) return response.arrayBuffer();
     return response.status === 204 ? null : response.json();
 }
 function table(headings) { const wrap = el('div', undefined, 'table-wrap dense-table'), t = el('table'), head = el('thead'), row = el('tr'), body = el('tbody'); headings.forEach(text => {const th=el('th',text);th.scope='col';row.append(th);}); head.append(row); t.append(head, body); wrap.append(t); return { wrap, body }; }
@@ -310,7 +313,25 @@ async function refresh() {
         else if(requested==='sessions'){
             const query=new URLSearchParams(requestedHash.split('?')[1]??'');
             if(query.has('id'))await renderSessionDetail($('content'),query.get('id'),{api,showRun,isCurrent:()=>view===requested&&location.hash===requestedHash});
-            else{const [data,configured]=await Promise.all([api('GET',`/sessions?${query}`),api('GET','/connections')]);if(view===requested&&location.hash===requestedHash)renderSessionHome($('content'),data,configured.connections,api);}
+            else {
+                const explicit=query.has('local'), list=query.has('all');
+                query.delete('local');query.delete('all');
+                const [data,configured]=await Promise.all([api('GET',`/sessions?${query}`),api('GET','/connections')]);
+                if(view===requested && location.hash===requestedHash) {
+                    const readyCloud=configured.connections.some(c=>c.kind==='sandbox'&&c.provider!=='boxlite'&&c.enabled);
+                    const start=supportsBoxlite && (explicit || (!list && !query.size && !data.sessions.length && !readyCloud));
+                    $('create').hidden=start;
+                    if(start) renderLocalStart($('content'),configured.connections,api);
+                    else {
+                        renderSessionHome($('content'),data,configured.connections,api);
+                        if(supportsBoxlite && !$('local-entry')) {
+                            const entry=el('a',t('ui.start_launch'),'secondary');
+                            entry.id='local-entry';entry.href='#sessions?local=1';
+                            $('create').before(entry);
+                        }
+                    }
+                }
+            }
         }
         else if (['runs','pending'].includes(requested)) {
             const query=new URLSearchParams(location.hash.split('?')[1]??'');
@@ -1014,6 +1035,7 @@ function navigate(next) {
     $('navigation-toggle').setAttribute('aria-expanded','false');$('main-navigation').classList.remove('mobile-open');
     $('section-label').textContent = page.tab;
     $('scope-label').textContent = page.scope;
+    $('local-entry')?.remove();
     $('create').hidden = (view==='sessions'&&new URLSearchParams(query).has('id'))||['fleet', 'quickstart','network','operations','agents','overview','runs','pending','setup','tokens','runtime','settings'].includes(view);
     document.querySelector('.workspace-toolbar').hidden = ['quickstart','network','operations','agents','harnesses','overview','sessions','runs','pending','setup','tokens','runtime','settings'].includes(view);
     if(['tools','secrets'].includes(view)&&new URLSearchParams(query).has('id')){document.querySelector('.workspace-toolbar').hidden=true;$('create').hidden=true;}
@@ -1104,7 +1126,7 @@ $('create').onclick = async () => {
 $('refresh').onclick = refresh;
 navigate(location.hash.slice(1));
 setInterval(() => {
-    if (token && ((view==='sessions'&&(!new URLSearchParams(location.hash.split('?')[1]??'').has('id')||$('content').dataset.live==='true'))||view === 'fleet'||(view==='runs'&&(!new URLSearchParams(location.hash.split('?')[1]??'').has('id')||$('content').dataset.live==='true'))) && !document.hidden && !window.getSelection()?.toString() && !modalOpen() && !document.querySelector('hx-select:focus-within, input:focus, textarea:focus, .action-menu:focus-within, #content details[open]:not(.execution-trace)'))
+    if (token && !document.querySelector('#content .local-start') && ((view==='sessions'&&(!new URLSearchParams(location.hash.split('?')[1]??'').has('id')||$('content').dataset.live==='true'))||view === 'fleet'||(view==='runs'&&(!new URLSearchParams(location.hash.split('?')[1]??'').has('id')||$('content').dataset.live==='true'))) && !document.hidden && !window.getSelection()?.toString() && !modalOpen() && !document.querySelector('hx-select:focus-within, input:focus, textarea:focus, .action-menu:focus-within, #content details[open]:not(.execution-trace)'))
         refresh();
 }, 5000);
 function openSecretEditor(secret = null) { $('secret-error').hidden = true; formErrors.delete('secret-error'); editingSecret = secret; $('secret-name').value = secret?.name || ''; $('secret-value').value = ''; $('secret-value').required = !secret; $('secret-title').textContent = secret ? t("ui.update_rotate_secret") : t("ui.new_secret"); openModal('secret-editor'); }
@@ -1170,6 +1192,7 @@ $('locale').setOptions(localeOptions);
 $('locale').value = getLocale();
 $('locale').onchange = () => setLocale($('locale').value);
 document.addEventListener('localechange', () => {
+    rememberLocalDraft($('content'));
     const navigationOpen=$('navigation-toggle').getAttribute('aria-expanded')==='true';
     const search = $('search').value, filter = $('status-filter').value, session = selected, run = selectedRun;
     const showNotice = !$('notice').hidden;
@@ -1223,7 +1246,7 @@ async function connectLocalWorkspace(){
         if(!response.ok){$('login').hidden=false;return;}
         const grant=await response.json();
         if(grant.mode!=='local'||!grant.token){$('login').hidden=false;return;}
-        token=grant.token;setLocalWorkspace(grant.data_directory);
+        token=grant.token;setLocalWorkspace(grant.data_directory);supportsBoxlite=grant.boxlite===true;
         $('api-token').value='';$('workspace').hidden=false;$('logout').hidden=true;
         $('connection-state').textContent=t('ui.local_connected');document.body.classList.add('connected');
         await refresh();

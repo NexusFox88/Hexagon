@@ -6,6 +6,7 @@ import {publishLocalDiscovery} from '../../modules/deployment/local-discovery.js
 import {configureOutboundProxy} from '../../modules/deployment/outbound.js';
 import {deploymentMode} from '../../modules/deployment/mode.js';
 import {DeploymentSettings,deploymentEnvironment} from '../../modules/deployment/settings.js';
+import {localChatConnection} from '../../integrations/models/boxlite-local.js';
 import { boxliteConnection } from '../../integrations/sandboxes/boxlite.js';
 import { sandboxConnections, createSandboxConnector } from '../../integrations/sandboxes/registry.js';
 import { HarnessPackages } from '../../modules/execution/harness-packages.js';
@@ -45,7 +46,9 @@ if (owner) {
   process.stdout.write(`Initial API access saved to ${resolve(data, 'owner.json')} (private file).\n`);
 }
 const secrets = new SecretStore(pool, cipher);
-const connections = new Connections(pool, secrets, [...(mode.mode==='local'?[boxliteConnection]:[]), ...sandboxConnections, anthropicModelConnection, openaiModelConnection, responsesModelConnection, httpToolConnection]);
+const localPreview = mode.mode==='local' && Boolean(process.env.HEXAGON_BOXLITE_IMAGE)
+  && ['127.0.0.1','localhost','::1'].includes(process.env.HOST??'127.0.0.1');
+const connections = new Connections(pool, secrets, [...(mode.mode==='local'?[boxliteConnection]:[]), ...sandboxConnections, anthropicModelConnection, localPreview?localChatConnection:openaiModelConnection, responsesModelConnection, httpToolConnection]);
 const harnesses = new HarnessRegistry([openCodeAdapter, piAdapter], new HarnessPackages(pool), new HarnessImages(pool,secrets));
 const lifecycle = new SandboxLifecycle(pool, secrets, createSandboxConnector);
 const previews = new Previews(pool, lifecycle, { scheme: process.env.PREVIEW_SCHEME ?? 'http', domain: process.env.PREVIEW_DOMAIN ?? 'localhost', port: Number(process.env.PREVIEW_PORT ?? 8788) });
@@ -53,7 +56,7 @@ const previewApp = createPreviewServer(previews);
 await previewApp.listen({ host: process.env.PREVIEW_HOST ?? '127.0.0.1', port: Number(process.env.PREVIEW_PORT ?? 8788) });
 const sessions = new Sessions(pool, connections, harnesses, secrets);
 const worker = new ExecutionWorker(pool, secrets, lifecycle, harnesses);
-const localAccess=mode.mode==='local'&&['127.0.0.1','localhost','::1'].includes(process.env.HOST??'127.0.0.1')?new LocalAccess(data):undefined;
+const localAccess=mode.mode==='local'&&['127.0.0.1','localhost','::1'].includes(process.env.HOST??'127.0.0.1')?new LocalAccess(data,localPreview):undefined;
 const release=await consoleRelease(fileURLToPath(new URL('../console/',import.meta.url)));
 const app = createServer(pool, { harnessImages:new HarnessImages(pool,secrets), consoleRelease:release,localAccess,connections, sessions, lifecycle, previews, ...(mode.mode==='local'?{deployment,deploymentRevision:initialDeployment?.revision}:{}), workerHealth: () => worker.health(), credentialHealth: tenant => secrets.health(tenant) });
 const apiAddress=await app.listen({ host: process.env.HOST ?? '127.0.0.1', port: Number(process.env.PORT ?? 8787) });

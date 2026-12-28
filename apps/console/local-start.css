@@ -1,0 +1,252 @@
+#content:has(> .local-start) {
+  display: block;
+  overflow: auto;
+}
+.local-start {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 4px 0 32px;
+  overflow-wrap: anywhere;
+}
+.local-start :is(h2, h3, p, pre, label) {
+  margin: 0;
+}
+.local-start [hidden],
+.local-start :is(p, div):empty {
+  display: none !important;
+}
+.local-start .local-heading,
+.local-start .local-row,
+.local-start .local-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.local-start .local-heading {
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.local-start .local-panes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  margin: 20px 0 16px;
+}
+.local-start .local-pane {
+  padding: 18px;
+  align-self: start;
+  min-width: 0;
+}
+.local-start .local-panes:has(> .local-pane:only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.local-start .local-pane + .local-pane {
+  border-left: 1px solid var(--line);
+  min-height: 100%;
+  align-content: start;
+}
+.local-start .local-stack,
+.local-start .local-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.local-start .local-field {
+  gap: 5px;
+}
+.local-start .local-tabs {
+  gap: 0;
+}
+.local-start .local-tabs button + button {
+  margin-left: -1px;
+}
+.local-start .local-tabs button[aria-pressed='true'] {
+  border-color: currentColor;
+  background: var(--tone-selected);
+  z-index: 1;
+}
+.local-start .local-hint {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+.local-start .local-hint[role='alert']:not(:empty) {
+  color: var(--red);
+  border-left: 2px solid currentColor;
+  padding-left: 10px;
+}
+.local-start .local-plain,
+.local-start a,
+#local-entry {
+  color: var(--blue);
+  background: none;
+  padding: 0;
+  border: none;
+  min-height: 0;
+  height: auto;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: none;
+}
+.local-start :is(.local-plain, a):hover,
+#local-entry:hover {
+  text-decoration: underline;
+}
+.local-start pre {
+  font-size: 13px;
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  max-height: 300px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  background: var(--tone-selected);
+  color: inherit;
+}
+.local-start :is(textarea, input:not([type='checkbox']), hx-select) {
+  width: 100%;
+  min-width: 0;
+}
+.local-start textarea {
+  min-height: 62px;
+  resize: vertical;
+}
+.local-start .local-check {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  cursor: pointer;
+  line-height: 20px;
+  font-weight: 400;
+}
+.local-start .local-check input {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 3px 0 0;
+}
+.local-start summary {
+  cursor: pointer;
+  font-weight: 500;
+  padding: 8px 0;
+}
+.local-start details > .local-row {
+  margin: 12px 0;
+}
+.local-start .local-files button {
+  white-space: normal;
+  height: auto;
+  max-width: 100%;
+  margin: 8px 0;
+}
+.local-start .local-report {
+  max-height: min(52vh, 530px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  border: 1px solid var(--line);
+  background: var(--background);
+}
+.local-start .local-report > :first-child {
+  margin-top: 0;
+}
+.local-start .local-report :is(h1, h2, h3, h4, p, pre, ul, ol, table) {
+  margin: 12px 0;
+}
+.local-start .local-report :is(h1, h2, h3, h4) {
+  font-size: 16px;
+  line-height: 1.45;
+  letter-spacing: normal;
+}
+.local-start .local-report table {
+  min-width: 0;
+  width: 100%;
+  font-size: 13px;
+  white-space: normal;
+}
+.local-start .local-report :is(td, th) {
+  height: auto;
+  white-space: normal;
+  padding: 6px;
+  border: 1px solid var(--line);
+}
+.local-start .local-report :is(a, code) {
+  overflow-wrap: anywhere;
+}
+.local-start .local-report hr {
+  border: none;
+  border-bottom: 1px solid var(--line);
+}
+.local-start .local-import.is-over {
+  outline: 2px dashed var(--blue);
+  outline-offset: 5px;
+}
+.local-start .local-import textarea {
+  font-family: var(--console-type-code-family, monospace);
+}
+.local-start .local-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  border-block: 1px solid var(--line);
+  padding: 10px 0;
+  font-size: 12px;
+}
+.local-start .local-steps span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.local-start .local-steps span::before {
+  content: '';
+  height: 6px;
+  width: 6px;
+  background: var(--green, currentColor);
+}
+.local-start .local-pane :is(p, summary) {
+  overflow-wrap: anywhere;
+}
+.local-start .local-pane pre {
+  min-width: 0;
+}
+@media (max-width: 960px) {
+  .local-start .local-panes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .local-start .local-pane + .local-pane {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .local-start .local-pane {
+    padding: 16px;
+  }
+  .local-start pre {
+    font-size: 12px;
+    padding: 10px;
+  }
+}
+
+.local-start table.local-measurements {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+.local-start .local-measurements caption {
+  text-align: left;
+  padding-bottom: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.local-start .local-measurements :is(th, td) {
+  white-space: normal;
+  font-size: 12px;
+  padding: 6px;
+  height: auto;
+}
+.local-start .local-measurements .local-difference td {
+  font-weight: 600;
+  background: var(--tone-selected);
+}

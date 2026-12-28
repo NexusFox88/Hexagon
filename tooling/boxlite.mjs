@@ -14,7 +14,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const packaged = await exists(join(root, 'tooling/local.js'));
 const data = resolve(process.env.HEXAGON_DATA_DIR || join(homedir(), '.hexagon', 'boxlite'));
 const args = process.argv.slice(2);
-const action = args[0] || 'help';
+const action = args[0] || 'start';
 const resume = args.includes('--resume');
 const tick = performance.now();
 const stage = (name) => console.log(`[${((performance.now() - tick) / 1000).toFixed(1)}s] ${name}`);
@@ -63,6 +63,7 @@ async function liveController() {
   }
 }
 const help = `Hexagon on this computer
+  ./hexagon                        Open the local Console
   ./hexagon doctor --sandbox boxlite
   ./hexagon quickstart --sandbox boxlite
   ./hexagon quickstart --resume | --new
@@ -407,7 +408,16 @@ async function main() {
     else
       console.log('Another workspace is the SDK default. Set HEXAGON_DATA_DIR to ' + data + ' to select this one.');
     await startWorkspace();
-    console.log('Console: http://127.0.0.1:' + childEnv.PORT + '/console/');
+    const consoleUrl = 'http://127.0.0.1:' + childEnv.PORT + '/console/';
+    console.log('Console: ' + consoleUrl);
+    if (!args.length && process.stdout.isTTY && process.env.HEXAGON_NO_OPEN !== '1' &&
+        (process.platform === 'darwin' || process.env.DISPLAY || process.env.WAYLAND_DISPLAY)) {
+      try {
+        await call(process.platform === 'darwin' ? 'open' : 'xdg-open', [consoleUrl], { timeout: 5000 });
+      } catch {
+        console.log('Open the Console address above in a browser on this computer.');
+      }
+    }
     if (action === 'start') return;
     console.log('To resume after an interruption: ./hexagon quickstart --resume');
     const { Hexagon } = await import('../sdk/typescript/dist/index.js');

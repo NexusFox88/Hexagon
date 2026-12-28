@@ -18,7 +18,7 @@ for(const file of ['LICENSE','SECURITY.md','THIRD_PARTY_NOTICES.md'])await copyF
 for(const file of [join(target,'hexagon'),join(app,'hexagon')])await chmod(file,0o755);
 await writeFile(join(target,'README.md'),[
   '# Hexagon for Linux x86_64',
-  'Run ./hexagon quickstart --sandbox boxlite as your regular user in a private folder.',
+  'Run ./hexagon as a regular user in a private folder. Open Sessions to review code.',
   'First launch downloads pinned upstream tools and assembles the guest locally. Allow several hundred MB of network traffic.',
   'Requires KVM, user namespaces, Bubblewrap, Bash, curl, tar, xz and coreutils. See [the guide](payload/docs/boxlite.md).',
   'Model usage can incur charges. The VM can read the model key after confirmation.',
@@ -48,4 +48,12 @@ const tar=target+'.tar.gz';
 run('tar',['-czf',tar,'-C',target,'.']);
 const digest=createHash('sha256').update(await readFile(tar)).digest('hex');
 await writeFile(tar+'.sha256',digest+'  '+basename(tar)+'\n');
-console.log(JSON.stringify({file:basename(tar),sha256:digest,files:audit.files.length}));
+const tag=process.env.HEXAGON_RELEASE_TAG || '';
+if(tag && !/^v[0-9][0-9A-Za-z.-]+$/.test(tag))throw Error('invalid_release_tag');
+const script=(await readFile('tooling/install-boxlite.sh','utf8'))
+  .replace("pinned_digest=''",`pinned_digest='${digest}'`)
+  .replace("pinned_tag=''",`pinned_tag='${tag}'`);
+const installer=resolve(target,'..','install.sh');
+await writeFile(installer,script,{mode:0o755});
+await writeFile(installer+'.sha256',createHash('sha256').update(script).digest('hex')+'  install.sh\n');
+console.log(JSON.stringify({file:basename(tar),sha256:digest,files:audit.files.length,installer:basename(installer)}));

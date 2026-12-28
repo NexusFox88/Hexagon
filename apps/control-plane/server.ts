@@ -2,6 +2,7 @@ import {runOriginInput} from '../../modules/execution/runs.js';
 import {harnessProtocols} from '../../modules/harnesses/protocols.js';
 import {harnessCatalogEntry,templateCatalog} from '../../modules/harnesses/catalog.js';
 import {HarnessImages} from '../../modules/harnesses/images.js';
+import { discoverLocalModels } from '../../integrations/models/boxlite-local.js';
 import type {LocalAccess} from '../../modules/credentials/local-access.js';
 import {ApplicationTokens,applicationRoute} from '../../modules/credentials/application-tokens.js';
 import {ExecutionQueries} from '../../modules/execution/queries.js';
@@ -56,6 +57,13 @@ export function createServer(pool: pg.Pool, services?: { harnessImages?:HarnessI
       request.tenant = identity.tenant_id;
       (request as any).executionPrincipal={key_id:identity.id,role:identity.role};
     });
+    if(services?.localAccess?.localPreview) {
+      api.post('/local/models',async(req,reply)=>{
+        if(!services.localAccess?.authenticate(req)) throw new ExecutionError('owner_token_required',403);
+        reply.header('Cache-Control','no-store');
+        return {models:await discoverLocalModels()};
+      });
+    }
     const tokens=new ApplicationTokens(pool);
     api.get('/tokens',async req=>tokens.list(req.tenant));
     api.post('/tokens',async(req,reply)=>reply.header('cache-control','no-store').code(201).send(await tokens.create(req.tenant,req.body)));

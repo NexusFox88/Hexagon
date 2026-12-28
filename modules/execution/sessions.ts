@@ -1,3 +1,4 @@
+import { localChat } from '../../integrations/models/boxlite-local.js';
 import {canonicalJson} from './canonical-json.js';
 import {validateToolExecution} from '../tools/execution-policy.js';
 import {SessionConfiguration} from './session-configuration.js';
@@ -154,6 +155,9 @@ export class Sessions {
         if (c.kind !== 'tool') throw new ExecutionError('connection_kind_mismatch', 400);
         if (tool.required_at_start && (!c.enabled || c.status !== 'ready')) throw new ExecutionError('tool_not_ready', 409);
       }
+      if (localChat(model.config) && (sandbox.provider!=='boxlite' ||
+          model.provider!=='openai-compatible' || model.secret_id))
+        throw new ExecutionError('local_model_requires_boxlite',400);
       if (!harness.model_providers.includes(model.provider)) throw new ExecutionError('incompatible_model', 400);
       const credentialMode=parsed.credential_mode??definition.credential_mode;
       const provider = this.connections.adapter('sandbox', sandbox.provider);

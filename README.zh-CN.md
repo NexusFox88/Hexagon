@@ -29,13 +29,9 @@ flowchart LR
 
 ## 在本机运行第一个 Agent
 
-Linux x86_64 可用在线安装包，Apple Silicon Mac 可从源码构建。详见 [BoxLite 开发预览包](docs/boxlite.md#中文速览)。在可信的解压目录执行以下命令，无需注册云 Sandbox 或安装数据库。从源码开始请先按[构建说明](docs/boxlite.md#build-and-verify-from-source)准备安装包。
+[安装 Linux x86_64 发行包](docs/boxlite.md#install-on-linux)，或在 [Apple Silicon 上从源码构建](docs/boxlite.md#build-and-verify-from-source)。托管安装执行 `~/.local/bin/hexagon`，解压版执行 `./hexagon`。在「会话」中审查运费示例，对照三个边界用例核验修复。下载 `review.md` 并关闭虚拟机后，可用 Python 或 TypeScript 读回报告。无需注册云沙箱。
 
-```sh
-./hexagon quickstart --sandbox boxlite
-```
-
-准备一枚专用的限额模型密钥，确认端点和授权范围后输入。模型可能收费，虚拟机中的代码能读取该密钥。Pi 会在本机虚拟机里生成 `hello.txt`。命令会校验文件、关闭 Session、移除虚拟机并再次读取文件。终端中断时使用 `./hexagon quickstart --resume`。
+模型需另行准备。选择支持工具调用的本机模型，或提供专用限额密钥。远程模型服务可能收到文件和请求并收取费用，虚拟机内的代码可以读取该密钥。
 
 ## 从源码启动
 

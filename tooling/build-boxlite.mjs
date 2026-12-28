@@ -54,7 +54,7 @@ await cp(guest, join(target, 'guest'), { recursive: true });
 await writeFile(join(target, 'README.md'), [
   '# Hexagon on this computer',
   '',
-  'Run `./hexagon quickstart --sandbox boxlite` in this directory.',
+  'Run `./hexagon` in this directory and open Sessions to review code.',
   'The guest can read your dedicated model key after approval. Model calls can incur charges.',
   'The private workspace and exported files survive `./hexagon stop`.',
   '',

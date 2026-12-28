@@ -6,7 +6,7 @@ umask 077
 : "${RUNNER_TEMP:?Requires an isolated Linux runner}"
 test "${GITHUB_ACTIONS:-}" = true
 work=$(mktemp -d "$RUNNER_TEMP/hexagon-local-model.XXXXXXXX")
-app="$RUNNER_TEMP/installed"
+launcher="${HEXAGON_RUNNER_LAUNCHER:-$RUNNER_TEMP/installed/hexagon}"
 export HOME="$RUNNER_TEMP/empty"
 export HEXAGON_DATA_DIR="$HOME/.hexagon/boxlite"
 export HEXAGON_BOXLITE_HOST_CERT="$work/leaf.pem"
@@ -54,7 +54,7 @@ try {
 } catch { console.log('No accessible first-task record.'); }
 NODE
   fi
-  "$app/hexagon" stop > /dev/null 2>&1 || true
+  "$launcher" stop > /dev/null 2>&1 || true
   kill "$pid" 2>/dev/null || true
   wait "$pid" || true
 }
@@ -70,13 +70,36 @@ done
 curl --cacert "$work/leaf.pem" -fsS "$HEXAGON_MODEL_URL/health"
 # Print only the launcher's fixed stage records. Never echo model output or a journal.
 start=$(cut -d" " -f1 /proc/uptime)
-PATH=/usr/bin:/bin "$app/hexagon" quickstart --sandbox boxlite --allow-guest-model-key \
+PATH=/usr/bin:/bin "$launcher" quickstart --sandbox boxlite --allow-guest-model-key \
   | grep -E '^\[[0-9.]+s\] |^First result:'
 printf 'Hello from Hexagon\n' | cmp - "$HEXAGON_DATA_DIR/hello.txt"
 awk -v start="$start" '{printf "Through first readback and cleanup: %.2fs (prepared model)\n", $1-start}' /proc/uptime
 unset HEXAGON_MODEL_KEY
-PATH=/usr/bin:/bin "$app/hexagon" quickstart --resume > "$work/resumed.log"
+PATH=/usr/bin:/bin "$launcher" quickstart --resume > "$work/resumed.log"
 printf 'Hello from Hexagon\n' | cmp - "$HEXAGON_DATA_DIR/hello.txt"
 npm run verify:boxlite -- --allow-two-model-runs
 test -z "$(ls -A "$HEXAGON_DATA_DIR/boxlite/boxes")"
 echo 'Verified packaged Pi + local Qwen, two SDK Runs and empty VM inventory.'
+# Exercise the actual browser path with a keyless, loopback-only model.
+"$launcher" stop
+kill "$pid"
+wait "$pid" || true
+unset HEXAGON_BOXLITE_HOST_CERT HEXAGON_MODEL_URL
+LD_LIBRARY_PATH="$(dirname "$server")" "$server" -m "$work/model.gguf" -a "$HEXAGON_MODEL_ID" \
+  -t 4 -c 16384 --parallel 1 --host 127.0.0.1 --port 11434 --jinja --temp 0 --seed 42 \
+  > "$work/browser-model.log" 2>&1 &
+pid=$!
+for _ in {1..90}; do
+  kill -0 "$pid"
+  if curl -fs http://127.0.0.1:11434/health >/dev/null; then break; fi
+  sleep 1
+done
+curl -fsS http://127.0.0.1:11434/health
+PATH=/usr/bin:/bin "$launcher" start
+port=$(node -p "require(process.env.HEXAGON_DATA_DIR+'/local-ports.json').api")
+"$RUNNER_TEMP/browser/bin/python" testing/browser/boxlite-first-use.py \
+  --channel chrome --base "http://127.0.0.1:$port" --run-local-model "$HEXAGON_MODEL_ID" \
+  --drop-ack --evidence "$work/review"
+test -s "$work/review/review.md"
+test -z "$(ls -A "$HEXAGON_DATA_DIR/boxlite/boxes")"
+echo 'Verified browser review, retained report and empty VM inventory.'

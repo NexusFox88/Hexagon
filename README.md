@@ -84,13 +84,9 @@ The catalog distinguishes published images, build recipes and linked verificatio
 
 ## Try a local agent without a cloud sandbox account
 
-On [x86_64 Linux](docs/boxlite.md#install-on-linux) or [Apple Silicon](docs/boxlite.md#start-on-apple-silicon), BoxLite runs Pi in a Linux VM and exports a real file. In a trusted, extracted BoxLite build, run:
+[Install Hexagon on Linux x86_64](docs/boxlite.md#install-on-linux) or [build for Apple Silicon](docs/boxlite.md#build-and-verify-from-source). Run `~/.local/bin/hexagon` for a managed installation or `./hexagon` in the bundle. In **Sessions**, review a checkout function that charges shipping on a $50 order. Compare the agent's reasoning with three boundary checks. Download `review.md`, close the VM and read the saved result from Python or TypeScript.
 
-```sh
-./hexagon quickstart --sandbox boxlite
-```
-
-Bring a dedicated model key. The VM can read it after you confirm access. The model endpoint can charge for verification and inference. The launcher includes a private database and checks `hello.txt` again after deleting the VM. [Build the local bundle](docs/boxlite.md#build-and-verify-from-source) to try this from source.
+Use a local model with tool support or a dedicated HTTPS model key. Model weights are separate. A remote endpoint can receive your files and charge for requests. The VM can read the key.
 
 ## Launch your first Session
 
