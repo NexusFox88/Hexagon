@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://hexagon.autos"><strong>Official website ↗</strong></a> ·
-  <a href="https://docs.hexagon.autos/en/start/boxlite"><strong>Run locally →</strong></a> ·
+  <a href="https://docs.hexagon.autos/en/start/local"><strong>Run locally →</strong></a> ·
   <a href="https://docs.hexagon.autos/en/start/first-session">First SDK Session</a> ·
   <a href="https://docs.hexagon.autos/en">Documentation</a> ·
   <a href="https://github.com/NexusFox88/Hexagon">GitHub</a> ·
@@ -83,11 +83,11 @@ The catalog distinguishes published images, build recipes and linked verificatio
 
 **Check the evidence for your exact combination.** Image distribution, tool support, model protocols and pause/recovery vary by adapter. Some Harness templates require a build. Daytona is excluded. See [integration selection](https://docs.hexagon.autos/en/integrations/choose), [Sandbox capabilities](https://docs.hexagon.autos/en/integrations/sandboxes) and [dated cloud evidence](https://docs.hexagon.autos/en/integrations/verified-combinations).
 
-## Try a local agent without a cloud sandbox account
+## Run Hexagon locally
 
-[Install Hexagon on Linux x86_64 with KVM](https://docs.hexagon.autos/en/start/boxlite) or [build for Apple Silicon](docs/boxlite.md#build-and-verify-from-source). Run `~/.local/bin/hexagon` for a managed installation or `./hexagon` in the bundle. In **Sessions**, review a checkout function that charges shipping on a $50 order. Compare the agent's reasoning with three boundary checks. Download `review.md`, close the VM and read the saved result from Python or TypeScript.
+[Install and start Hexagon](https://docs.hexagon.autos/en/start/local) on Linux x86_64 with KVM or a Mac with Apple silicon. The launcher starts the API and prints the Console URL. You can explore the workspace without a cloud sandbox account.
 
-Use a local model with tool support or a dedicated HTTPS model key. Model weights are separate. A remote endpoint can receive your files and charge for requests. The VM can read the key.
+To run a task, select a saved connection or connect your model provider in the Console. The VM can read the key you provide. Your provider may receive your files and charge for requests.
 
 ## Launch your first Session
 

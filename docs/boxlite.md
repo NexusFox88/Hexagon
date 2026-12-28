@@ -1,6 +1,6 @@
-# Run your first agent on this computer
+# Run Hexagon locally
 
-**Developer preview for x86_64 Linux and Apple Silicon macOS.** BoxLite runs Pi in a Linux VM on your computer. You need a model that can use tools. No cloud sandbox account is required.
+[Install Hexagon and open the Console](https://docs.hexagon.autos/en/start/local) on x86_64 Linux or a Mac with Apple silicon. The Console starts without model credentials or a cloud sandbox account. Connect a model provider when you want to run an agent.
 
 ## Review code in the Console
 
@@ -8,7 +8,7 @@
 
 1. Run `~/.local/bin/hexagon` after a managed installation, or `./hexagon` in the extracted bundle. In a graphical terminal it opens the local Console. For a headless start, use `./hexagon start` or set `HEXAGON_NO_OPEN=1`. Open the printed loopback address on this computer. Keep it private.
 2. Open **Sessions → Run locally**. A new workspace opens the review directly. The sample asks whether a $50 purchase qualifies for free shipping. To use your own code, drop individual UTF-8 files or paste a named file at a time. Review the list before starting. The limit is eight files and 128 KiB combined. The basic credential filters can miss sensitive content. Never submit secrets or untrusted files.
-3. Choose a verified model or look for a tool-capable OpenAI Chat Completions server on `127.0.0.1`, ports `11434` and `1234`. Discovery reads `/v1/models` without credentials. A new connection checks inference after confirmation. Leave the server running. Some servers forward requests externally. To use an HTTPS provider instead, select its API format, base URL, model ID and a dedicated key.
+3. Choose a saved connection or select **Connect an HTTPS model**. Use the API format, base URL and model ID from your provider. Choose a model with tool support and use a dedicated, limited key. A new connection checks inference after confirmation.
 4. The guest can use the network and read the configured model key. The model can receive your files and task. The control plane persists connections, uploaded copies, runs and reports in your workspace. Review these boundaries and confirm. Adding test design starts a second task in another VM and can incur separate charges.
 5. Follow the original run through **Sessions**. Closing a tab leaves it running. Keep the computer and service on. If you lose a response, check the session first. Avoid submitting a second review. Missing or corrupt reports require inspection in the session.
 6. Read or download `review.md` and, if requested, `tests.md`. Verify the finding against the source. For the sample, the correct total at 5,000 cents is 5,000. Close each finished session to release its VM. This removes unexported guest files. Saved reports remain in the local workspace.
@@ -23,7 +23,7 @@ Stop the managed service with `~/.local/bin/hexagon stop` before maintenance. Us
 
 ## Install on Linux
 
-The [English guide](https://docs.hexagon.autos/en/start/boxlite) and [中文指南](https://docs.hexagon.autos/zh-CN/start/boxlite) include a copyable installation command pinned to the v0.1.0 installer digest.
+The [English guide](https://docs.hexagon.autos/en/start/local) and [中文指南](https://docs.hexagon.autos/zh-CN/start/local) include a copyable installation command pinned to the v0.1.0 installer digest.
 
 Use an ordinary user account on Ubuntu 22.04 x86_64 with access to `/dev/kvm`, working unprivileged user namespaces, Bubblewrap, Bash, curl, GNU tar, xz, coreutils, flock and 4 GiB of free space. Test with `bwrap --unshare-user --ro-bind / / -- /usr/bin/true`. If this fails, consult your administrator. Keep the system security policy in place.
 
@@ -37,7 +37,7 @@ bash install.sh &&
 
 For an unmanaged installation, verify the archive and extract it into a private directory. Run `./hexagon` there. The older `./hexagon quickstart --sandbox boxlite` CLI task remains available for testing a dedicated HTTPS Messages endpoint and exporting `hello.txt`.
 
-The installer downloads Node.js, PostgreSQL, npm packages and the guest image layers on first use. Keep the directory writable and private. If a download stops, run the same command from the same directory. Model weights are separate. You can run a local HTTPS server reachable as `host.boxlite.internal`. For a self-signed test server, `HEXAGON_BOXLITE_HOST_CERT` accepts a public PEM leaf with that single DNS name. Keep the private key on the host.
+The installer downloads Node.js, PostgreSQL, npm packages and the guest image layers on first use. Keep the directory writable and private. If a download stops, run the same command from the same directory.
 
 ## Start on Apple Silicon
 
@@ -51,7 +51,7 @@ Use the extracted **BoxLite** bundle. The compressed macOS build is about 250 Mi
 2. Read the endpoint, task and key notice. Validation and inference may cost money. Only confirm if you trust the code in this VM. Paste a dedicated key at the hidden prompt when asked. Declining stops before model verification or task creation.
 3. Open the printed `hello.txt`. It should contain `Hello from Hexagon` and one newline. The CLI checks the actual downloaded bytes, size and SHA-256, closes the Session, verifies removal and downloads the file again. The Console link opens the original Session. Use API Playground to generate Python or TypeScript code for another task.
 
-The agent runs inside the VM. It has outbound internet access and can read the model key in `sandbox` credential mode. The host checkout is not mounted. The control plane stores the model connection encrypted in the private workspace. Do not give this preview an unrestricted production key. Native key isolation, arbitrary images, network allowlists and attached host directories are unavailable. The Console supports a tool-capable model on loopback. CLI quickstart uses a Messages endpoint. For both paths, prompts and tool results go to the selected model.
+The agent runs inside the VM. It has outbound internet access and can read the model key in `sandbox` credential mode. The host checkout is not mounted. The control plane stores the model connection encrypted in the private workspace. Do not give this preview an unrestricted production key. Native key isolation, arbitrary images, network allowlists and attached host directories are unavailable. CLI quickstart uses a Messages endpoint. Prompts and tool results go to the selected model service.
 
 ## Stop, resume or retry
 
@@ -92,4 +92,4 @@ From the source root, `npm run verify:boxlite:native` runs a real local VM with 
 
 Linux x86_64 用户可从[发行页](https://github.com/NexusFox88/Hexagon/releases/tag/v0.1.0)下载 `install.sh` 和 `install.sh.sha256`，在空目录中按[安装说明](#install-on-linux)核验并运行。Linux 需要 KVM、Bubblewrap、用户命名空间和至少 4 GiB 空间。Apple Silicon Mac 可从源码构建，尚未提供签名公证的安装包。
 
-执行 `~/.local/bin/hexagon`，在「会话」使用运费示例或添加自己的源码，选择本机支持工具调用的模型或专用 HTTPS 端点。先检查文件和模型的数据边界。可选的测试设计会启动第二台虚拟机。刷新后可回到原任务，下载报告后分别关闭会话。结果页可复制只读示例或带 `--start`、`--resume`、`--close` 的双 SDK 示例。`~/.local/bin/hexagon stop` 只停止管理服务，数据保留。升级和回退前请备份工作区。
+执行 `~/.local/bin/hexagon`，在「会话」使用运费示例或添加自己的源码，选择已保存的连接或接入你使用的模型服务。先检查文件和模型的数据边界。可选的测试设计会启动第二台虚拟机。刷新后可回到原任务，下载报告后分别关闭会话。结果页可复制只读示例或带 `--start`、`--resume`、`--close` 的双 SDK 示例。`~/.local/bin/hexagon stop` 只停止管理服务，数据保留。升级和回退前请备份工作区。
