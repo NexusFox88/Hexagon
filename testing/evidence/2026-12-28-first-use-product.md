@@ -1,6 +1,8 @@
 # First use in the Hexagon Console
 
-2026-12-28 · Local development candidate, Apple Silicon. [Product plan](../../docs/plans/2026-12-28-first-use-product.md). No new public release.
+2026-12-28 · [Product plan](../../docs/plans/2026-12-28-first-use-product.md) · [Linux v0.1.0 acceptance](2026-12-28-linux-v0.1.0.md)
+
+The measurements below describe the earlier Apple Silicon candidate and local development checks.
 
 ## On-device review with no cloud account or model key
 
@@ -41,7 +43,7 @@ A local test endpoint provided predetermined Chat Completions tool calls. These 
 - Linux x86_64 bootstrap and sibling installer built locally. `release:check` returned 543 payload files with no findings. Its public release gates remain open. Both archive and installer checksums passed.
 - `bash testing/boxlite-installer.sh` ran on macOS with Linux platform identification and a file-lock shim. Fixture archives covered an unrelated existing command, checksum rejection, failed candidate, running-service refusal, upgrade, rollback, symlink rejection, removal with workspace retained and an interrupted download resumed from byte 20. This does not certify Linux KVM or Linux installation on this revision.
 - Apple Silicon packaging, SHA-256 verification, fresh extraction and startup passed. These local artifacts are unsigned and unnotarized. An earlier archive in this iteration started in a fresh HOME. The launcher recorded the guest ready at 10.3 s and PostgreSQL ready at 12.9 s, excluding download and extraction. The service reported its URL after these steps.
-- The Linux workflow now runs the managed installer and the existing CLI and dual SDK tests through the installed entry point. No new remote workflow run was dispatched.
+- The Linux workflow now runs the managed installer and the existing CLI and dual SDK tests through the installed entry point. The [later Linux release record](2026-12-28-linux-v0.1.0.md) covers the remote workflow and public downloads.
 
 ### Local candidates
 
@@ -62,9 +64,9 @@ python3 testing/browser/boxlite-first-use.py --channel chrome --base http://127.
 
 The script requires Python Playwright and a local browser. The launcher's port may differ. Keep optional `--evidence` output in an ignored private directory. Receipts, SDK journals, logs and local browser screenshots remain under `.local/first-use` and `.local/boxlite-dev`. No user project was submitted to the model.
 
-## Release gates still open
+## Scope of the original local check
 
-A configured-workspace timer excludes download, installation and model preparation. No five-minute success rate is claimed. Repeat on fresh Linux machines, collect the planned cold-start cohort and observe five independent first-time users. Signing and notarization remain deferred. No website, release tag, repository branch or installed system command was changed by this verification.
+The configured-workspace timer excludes download, installation and model preparation. See the [Linux release record](2026-12-28-linux-v0.1.0.md) for the separate public package checks. Independent first-time user observations and macOS signing and notarization remain open.
 
 ## Local demonstration on the development Mac
 
