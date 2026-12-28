@@ -25,7 +25,11 @@ jobs:
           uname -m
           lscpu | grep -E 'Architecture|Virtualization|Hypervisor|Model name' || true
           if test -c /dev/kvm; then
-            sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+            # Limit the device to this ephemeral runner, including after a udev refresh.
+            echo "KERNEL==\"kvm\", OWNER=\"$(id -un)\", MODE=\"0600\"" | sudo tee /etc/udev/rules.d/99-hexagon-runner.rules
+            sudo udevadm control --reload-rules
+            sudo chown "$(id -u):$(id -g)" /dev/kvm
+            sudo chmod 0600 /dev/kvm
             python3 - <<'PY'
           import os, fcntl
           kvm = os.open("/dev/kvm", os.O_RDWR)
@@ -39,7 +43,10 @@ jobs:
             exit 1
           fi
       - run: npm ci --no-audit --no-fund
-      - run: npm run build:boxlite-image
+      - run: |
+          ls -l /dev/kvm
+          node -e "require('node:fs').closeSync(require('node:fs').openSync('/dev/kvm','r+'))"
+          npm run build:boxlite-image
       - run: npm run verify:boxlite:native
       - run: npm run build:boxlite -- .local/releases/hexagon-boxlite-linux-x64
       - name: Extract the archive as a clean user
