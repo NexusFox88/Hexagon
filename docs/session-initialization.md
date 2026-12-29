@@ -19,7 +19,7 @@ print(snapshot['environment']['names'])
 ## TypeScript
 
 ```ts
-import { Hexagon, type SessionInitialization } from '@hexagon/agent-sdk';
+import { Hexagon, type SessionInitialization } from 'hexagon-agent-sdk';
 const api = await Hexagon.local();
 const snapshot: SessionInitialization = await api.sessionInitialization(sessionId);
 console.log(snapshot.definition.harness);

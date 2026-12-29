@@ -25,7 +25,7 @@ client.update_connection(connection["id"], enabled=True)
 ```
 
 ```typescript
-import { Hexagon } from '@hexagon/agent-sdk';
+import { Hexagon } from 'hexagon-agent-sdk';
 const client = await Hexagon.local();
 const credential = process.env.NOTION_TOKEN;
 if (!credential) throw new Error('Set NOTION_TOKEN');

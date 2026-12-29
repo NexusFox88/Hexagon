@@ -2,9 +2,9 @@
 
 # TypeScript SDK 参考
 
-`@hexagon/agent-sdk` 是 ESM 包，当前版本 `0.1.0`，package manifest 要求 Node.js >=20；控制平面仓库单独要求 Node.js >=22.19.0。不能从 Node 包要求推断浏览器或 edge runtime 兼容。本地发现会导入 Node filesystem、path、OS 模块，应在可信后端运行。
+`hexagon-agent-sdk` 是 ESM 包，当前版本 `0.2.0`，package manifest 要求 Node.js >=20；控制平面仓库单独要求 Node.js >=22.19.0。不能从 Node 包要求推断浏览器或 edge runtime 兼容。本地发现会导入 Node filesystem、path、OS 模块，应在可信后端运行。
 
-> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
+[安装已核验的 SDK 发布包](../../../agent-sdk.md#install-sdk-020)，也可以使用 `sdk-v0.2.0` 对应的源代码自行构建。
 
 从当前 checkout 构建，再安装到自己的 Node 应用：
 
@@ -26,8 +26,8 @@ npm --prefix sdk/typescript run build
 mkdir -p /absolute/path/to/sdk-artifacts
 npm pack ./sdk/typescript --ignore-scripts --pack-destination /absolute/path/to/sdk-artifacts
 cd /absolute/path/to/your-node-application
-npm install /absolute/path/to/sdk-artifacts/hexagon-agent-sdk-0.1.0.tgz
-node --input-type=module -e 'import { Hexagon } from "@hexagon/agent-sdk"; console.log(typeof Hexagon.local)'
+npm install /absolute/path/to/sdk-artifacts/hexagon-agent-sdk-0.2.0.tgz
+node --input-type=module -e 'import { Hexagon } from "hexagon-agent-sdk"; console.log(typeof Hexagon.local)'
 ```
 
 最后一条命令应输出 `function`。版本变化时，使用 `npm pack` 实际输出的文件名。`--ignore-scripts` 跳过包的 prepack 构建，因此前面的显式构建必须成功。打包只写入本地归档，不会发布到 npm。保留归档及其对应源码 revision，以便复现。包从 `dist` 导出 ESM 和 TypeScript 声明，没有声明 CommonJS `require` 入口。
@@ -37,7 +37,7 @@ node --input-type=module -e 'import { Hexagon } from "@hexagon/agent-sdk"; conso
 ## 初始化客户端
 
 ```typescript
-import { Hexagon, HexagonError } from '@hexagon/agent-sdk';
+import { Hexagon, HexagonError } from 'hexagon-agent-sdk';
 
 const client = await Hexagon.local();
 // 或在可信后端进程中：

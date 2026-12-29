@@ -24,7 +24,7 @@ client.update_connection(model['id'], enabled=True)
 ```
 
 ```typescript
-import { Hexagon } from '@hexagon/agent-sdk';
+import { Hexagon } from 'hexagon-agent-sdk';
 const client = await Hexagon.local();
 const key = process.env.MODEL_API_KEY;
 const base = process.env.MODEL_BASE_URL;

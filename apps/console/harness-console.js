@@ -53,7 +53,7 @@ function detail(h,isTemplate=false){
   const language=field(body,'ui.sdk_language','harness-sdk-language','python','hx-select');
   language.setOptions([{value:'python',label:'Python'},{value:'typescript',label:'TypeScript'}]);language.value='python';
   const source=code(body,''),status=node('p',undefined,'hint');status.setAttribute('role','status');
-  const update=()=>{source.firstChild.textContent=language.value==='python'?`from hexagon import Hexagon\n\nclient = Hexagon.local()\nharness = client.register_harness(\n${Object.entries(input).filter(([,value])=>value!==undefined).map(([key,value])=>`    ${key}=${JSON.stringify(value)},`).join("\n")}\n)`:`import { Hexagon } from "@hexagon/agent-sdk";\n\nconst client = await Hexagon.local();\nconst harness = await client.registerHarness(${JSON.stringify(input,null,2)});`;status.textContent='';};
+  const update=()=>{source.firstChild.textContent=language.value==='python'?`from hexagon import Hexagon\n\nclient = Hexagon.local()\nharness = client.register_harness(\n${Object.entries(input).filter(([,value])=>value!==undefined).map(([key,value])=>`    ${key}=${JSON.stringify(value)},`).join("\n")}\n)`:`import { Hexagon } from "hexagon-agent-sdk";\n\nconst client = await Hexagon.local();\nconst harness = await client.registerHarness(${JSON.stringify(input,null,2)});`;status.textContent='';};
   language.addEventListener('change',update);update();
   body.append(button('ui.copy',async()=>{try{await navigator.clipboard.writeText(source.textContent);status.textContent=t('ui.init_copied');}catch{source.focus();status.textContent=t('ui.copy_unavailable');}}),status);
  }

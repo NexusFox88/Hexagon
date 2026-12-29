@@ -42,7 +42,7 @@ client.update_connection(connection["id"], enabled=True)
 ```
 
 ```typescript
-import { Hexagon } from '@hexagon/agent-sdk';
+import { Hexagon } from 'hexagon-agent-sdk';
 const client = await Hexagon.local();
 const { MCP_TOKEN: credential, MCP_ENDPOINT: endpoint, MCP_TOOL_NAME: name } = process.env;
 if (!credential || !endpoint || !name) throw new Error('Set MCP configuration');

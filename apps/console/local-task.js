@@ -157,7 +157,7 @@ with Path(${q(report.name)}).open("xb") as output:
 print(run["output"]["text"])`;
   return `import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
-import { Hexagon } from "@hexagon/agent-sdk";
+import { Hexagon } from "hexagon-agent-sdk";
 
 const client = await Hexagon.local({ dataDirectory: ${q(dir)} });
 const run = await client.run(${q(job.run)});

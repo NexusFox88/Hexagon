@@ -94,7 +94,7 @@ def read_pinned_initialization(client, session_ids):
 ```
 
 ```typescript
-import type { AgentInput, SessionInput } from '@hexagon/agent-sdk';
+import type { AgentInput, SessionInput } from 'hexagon-agent-sdk';
 
 type RevisionIntent = {
   agent_id: string; expected_revision: number; definition: AgentInput;

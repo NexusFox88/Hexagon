@@ -1,0 +1,272 @@
+"""Run from an installed SDK venv. Faults target only processes created here."""
+
+import base64
+import contextlib
+import http.client
+import json
+import os
+import secrets
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+import uuid
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+from hexagon import Hexagon, HexagonError
+
+
+def port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+@contextlib.contextmanager
+def database(root):
+    db = root / "postgres"
+    subprocess.run(
+        [
+            "initdb",
+            "-U",
+            "postgres",
+            "-D",
+            db,
+            "-A",
+            "trust",
+            "--locale=C",
+            "-E",
+            "UTF8",
+        ],
+        stdout=subprocess.DEVNULL,
+        check=True,
+    )
+    # A private Unix socket in an owner-only temporary directory, no TCP listener.
+    pg = ["pg_ctl", "-D", db, "-w"]
+    log = root / "pg.log"
+
+    def start():
+        subprocess.run(
+            [*pg, "-l", log, "-o", f"-c listen_addresses='' -k {root}", "start"],
+            stdout=subprocess.DEVNULL,
+            check=True,
+        )
+
+    def stop(mode):
+        subprocess.run([*pg, "-m", mode, "stop"], stdout=subprocess.DEVNULL, check=True)
+
+    def restart():
+        stop("immediate")
+        start()
+
+    start()
+    try:
+        yield f"postgresql://postgres@localhost/postgres?host={root}", restart
+    finally:
+        if (db / "postmaster.pid").exists():
+            stop("fast")
+
+
+@contextlib.contextmanager
+def lose_receipt(base):
+    class Proxy(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_POST(self):
+            assert self.path.endswith("/events")
+            with contextlib.closing(
+                http.client.HTTPConnection(base.split("//")[1], timeout=8)
+            ) as conn:
+                conn.request(
+                    "POST",
+                    self.path,
+                    self.rfile.read(int(self.headers["Content-Length"])),
+                    {
+                        "Authorization": self.headers["Authorization"],
+                        "Content-Type": "application/json",
+                    },
+                )
+                response = conn.getresponse()
+                response.read()
+                self.server.receipts.append(response.status)
+            self.close_connection = True
+
+    with HTTPServer(("127.0.0.1", 0), Proxy) as proxy:
+        proxy.receipts = []
+        thread = threading.Thread(target=proxy.handle_request, daemon=True)
+        thread.start()
+        yield f"http://127.0.0.1:{proxy.server_port}"
+        thread.join(timeout=10)
+        assert len(proxy.receipts) == 1 and 200 <= proxy.receipts[0] < 300
+
+
+def exercise(base, token, root, restart, restart_db):
+    api = Hexagon(base, token, timeout=10)
+    for first in ("python", "node"):
+        key = str(uuid.uuid4())
+        job = api.track("shop", key)
+
+        def node(op, key=key, job=job):
+            args = {
+                "base": base,
+                "token": token,
+                "op": op,
+                "cache": str(root / (key + ".db")),
+                "key": key,
+                "run": job.id,
+            }
+            result = subprocess.check_output(
+                ["node", "observe.mjs"], input=json.dumps(args).encode(), timeout=25
+            )
+            return json.loads(result) if result else None
+
+        assert node("detach") == [["1", "run.started"]]
+        if first == "python":
+            job.capture(
+                lambda: [{"type": "tool_call", "arguments": "should-stay-private"}]
+            )
+        else:
+            node("start")
+        with lose_receipt(base) as proxy:
+            try:
+                Hexagon(proxy, token, timeout=10).append_external_event(
+                    job.id,
+                    {
+                        "source_id": "receipt",
+                        "type": "shop.result",
+                        "data": {"amount": 500},
+                    },
+                )
+            except http.client.RemoteDisconnected:
+                pass
+            else:
+                raise AssertionError("expected lost response")
+        restart()
+        assert api.track("shop", key).id == job.id
+        observed = job.page()["events"]
+        assert [e["type"] for e in observed].count("shop.result") == 1
+        try:
+            job.capture(lambda: sys.exit("worker invoked twice"))
+        except HexagonError as error:
+            assert error.status == 409
+        else:
+            raise AssertionError("claim not fenced")
+        restart_db()
+        # Only reads may retry. The original API process must survive this outage.
+        for attempt in range(10):
+            try:
+                assert api.tracked(job.id).page()["events"] == observed
+                break
+            except (OSError, HexagonError):
+                if attempt == 9:
+                    raise
+                time.sleep(0.5)
+        if first == "python":
+            node("finish")
+        else:
+            job.finish()
+        restart()
+        history = list(api.tracked(job.id).watch(root / (key + ".sqlite")))
+        assert "should-stay-private" not in json.dumps(history)
+        expected = [
+            [str(i + 1), kind]
+            for i, kind in enumerate(
+                [
+                    "run.started",
+                    "agent.claimed",
+                    "agent.tool_call",
+                    "shop.result",
+                    "run.completed",
+                ]
+            )
+        ]
+        assert [[e["id"], e["type"]] for e in history] == expected
+        assert node("replay") == node("replay") == expected
+        print(
+            "PASS",
+            first,
+            "lost HTTP receipt, SIGKILL, PostgreSQL crash, claim fence, dual SDK and mobile replay",
+        )
+
+
+def run(bundle, root, url, restart_db):
+    env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG") if k in os.environ}
+    base = "http://127.0.0.1:" + str(port())
+    env.update(
+        DATABASE_URL=url,
+        HEXAGON_DEPLOYMENT_MODE="hosted",
+        HEXAGON_DATA_DIR=str(root / "state"),
+        HOST="127.0.0.1",
+        PORT=base.split(":")[-1],
+        PREVIEW_HOST="127.0.0.1",
+        PREVIEW_PORT="0",
+        HEXAGON_MASTER_KEY=base64.b64encode(secrets.token_bytes(32)).decode(),
+    )
+    subprocess.run(
+        ["node", "tooling/migrate.js"],
+        cwd=bundle,
+        env=env,
+        check=True,
+        stdout=subprocess.DEVNULL,
+    )
+    init = """import {openDatabase} from './modules/storage/database.js';
+import {initializeOwner} from './modules/credentials/api-auth.js';
+const db=openDatabase(process.env.DATABASE_URL);
+process.stdout.write((await initializeOwner(db)).token);
+await db.end();"""
+    token = subprocess.check_output(
+        ["node", "--input-type=module", "-e", init], cwd=bundle, env=env
+    ).decode()
+    env["HEXAGON_BOOTSTRAP_TOKEN"] = token
+    proc = None
+
+    def stop():
+        if proc and proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=12)
+
+    def restart():
+        nonlocal proc
+        if proc and proc.poll() is not None:
+            raise AssertionError("API died before the planned restart")
+        stop()
+        with (root / "process.log").open("ab") as log:
+            proc = subprocess.Popen(
+                ["node", "apps/control-plane/main.js"],
+                cwd=bundle,
+                env=env,
+                stdout=log,
+                stderr=log,
+            )
+        for _ in range(200):
+            if proc.poll() is not None:
+                raise RuntimeError("control_plane_exited")
+            try:
+                with urllib.request.urlopen(base + "/health/live", timeout=1) as r:
+                    if r.status == 200:
+                        return
+            except OSError:
+                time.sleep(0.1)
+        raise RuntimeError("startup_timeout")
+
+    try:
+        restart()
+        exercise(base, token, root, restart, restart_db)
+    finally:
+        stop()
+
+
+if __name__ == "__main__":
+    if not __debug__:
+        raise RuntimeError("checks require assertions")
+    os.umask(0o077)
+    os.environ["NO_PROXY"] = "127.0.0.1,localhost"
+    with tempfile.TemporaryDirectory(prefix="hxsdk-", dir="/tmp") as work:
+        temp = Path(work)
+        with database(temp) as (url, restart_db):
+            run(Path(sys.argv[1]).resolve(), temp, url, restart_db)

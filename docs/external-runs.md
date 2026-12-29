@@ -50,7 +50,7 @@ with SQLiteTimeline(private_directory / "view.db") as view:
 ```
 
 ```ts
-import { openSQLiteTimeline } from '@hexagon/agent-sdk';
+import { openSQLiteTimeline } from 'hexagon-agent-sdk';
 
 const view = await openSQLiteTimeline(privateFile);
 try {

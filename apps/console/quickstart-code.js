@@ -74,7 +74,7 @@ finally:
 `;
     return `import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { Hexagon } from '@hexagon/agent-sdk';
+import { Hexagon } from 'hexagon-agent-sdk';
 
 const base = process.env.HEXAGON_API_URL ?? ${JSON.stringify(base)};
 const token = process.env.HEXAGON_API_TOKEN ??

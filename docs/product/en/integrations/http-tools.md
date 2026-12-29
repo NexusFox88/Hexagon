@@ -65,7 +65,7 @@ client.update_connection(connection["id"], enabled=True)
 
 ```typescript
 import { readFile } from 'node:fs/promises';
-import { Hexagon } from '@hexagon/agent-sdk';
+import { Hexagon } from 'hexagon-agent-sdk';
 const client = await Hexagon.local();
 const credential = process.env.REPORT_SERVICE_KEY;
 if (!credential) throw new Error('Set REPORT_SERVICE_KEY');

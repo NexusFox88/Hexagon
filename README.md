@@ -87,6 +87,8 @@ The catalog distinguishes published images, build recipes and linked verificatio
 
 Already have a job queue or agent loop? [Record a run and resume its timeline](docs/external-runs.md) without provisioning a sandbox or changing model providers. For work on a machine you control, [pair a runner](docs/connected-runner.md) and grant a named task. The [self-contained example](examples/external-runs/paired_job.py) closes the viewer, runs a validation job and restores the results. These interfaces ship in the source preview and require the matching SDK.
 
+[Install the Python or TypeScript SDK](docs/agent-sdk.md#install-sdk-020) · [Mount the DevPilot adapter](examples/devpilot/README.md)
+
 Already have an agent stream? [Connect it in three lines](docs/agent-sdk.md), reopen the job in a browser or React Native app, and request a GitHub draft for the exact reviewed commit. The [DevPilot exercise](testing/devpilot_live/README.md) runs the upstream ReAct and Claude Code handlers.
 
 Use **Infrastructure → Runners** to [review a shop change](docs/connected-runner.md#review-a-change-in-the-console), fix a failing boundary test and choose whether to keep the patch, commit, revert or push. The example uses an isolated local Git remote.
@@ -119,7 +121,7 @@ If you already have a source checkout, run from its root instead of cloning agai
 **3. Submit from your application.** This is the TypeScript API shape after [installing the local SDK](https://docs.hexagon.autos/en/start/install) and configuring connections:
 
 ```ts
-import { Hexagon } from '@hexagon/agent-sdk';
+import { Hexagon } from 'hexagon-agent-sdk';
 
 const hexagon = await Hexagon.local();
 const session = await hexagon.createSession({

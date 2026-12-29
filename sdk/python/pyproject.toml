@@ -1,13 +1,23 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "hexagon-agent-sdk"
-version = "0.1.0"
+version = "0.2.0"
+authors = [{name = "Mikhail"}]
+readme = "README.md"
+keywords = ["agent", "control-plane", "event-stream", "hexagon"]
 description = "Python client for the Hexagon Agent API"
 requires-python = ">=3.10"
-license = {file = "LICENSE"}
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+
+[project.urls]
+Homepage = "https://hexagon.autos/"
+Documentation = "https://github.com/NexusFox88/Hexagon/blob/main/docs/agent-sdk.md"
+Repository = "https://github.com/NexusFox88/Hexagon"
+Issues = "https://github.com/NexusFox88/Hexagon/issues"
 
 [tool.setuptools]
 packages = ["hexagon"]

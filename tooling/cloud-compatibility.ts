@@ -37,7 +37,7 @@ for(const row of rows){
  const input=join(directory,'config.json');await writeFile(input,JSON.stringify({data_directory:config.data_directory,sandbox,model,chat:model,credential_mode:config.credential_mode_by_provider?.[row.sandbox]??config.credential_mode??'provider_native',model_by_harness:{[name]:model},tool:config.tool,harnesses:{[name]:harness},profile:row.scenarios.includes('remote_tool')?'tools':'conversation',evidence_directory:directory,run_timeout_ms:config.run_timeout_ms??900000}),{mode:0o600});
  for(const language of languages){
   const log=await open(join(directory,language+'.log'),'w',0o600);
-  const child=spawn(language==='python'?'python3':process.execPath,language==='python'?['tooling/cloud-journey.py',name]:['--import','tsx','tooling/cloud-journey.ts',name],{env:{...process.env,HEXAGON_JOURNEY_CONFIG:input,PYTHONPATH:join(packages.root,'python'),HEXAGON_TEST_TS_MODULE:pathToFileURL(join(packages.root,'consumer/node_modules/@hexagon/agent-sdk/dist/index.js')).href},stdio:['ignore',log.fd,log.fd]});
+  const child=spawn(language==='python'?'python3':process.execPath,language==='python'?['tooling/cloud-journey.py',name]:['--import','tsx','tooling/cloud-journey.ts',name],{env:{...process.env,HEXAGON_JOURNEY_CONFIG:input,PYTHONPATH:join(packages.root,'python'),HEXAGON_TEST_TS_MODULE:pathToFileURL(join(packages.root,'consumer/node_modules/hexagon-agent-sdk/dist/index.js')).href},stdio:['ignore',log.fd,log.fd]});
   const code=await new Promise<number>((done,reject)=>{child.once('error',reject);child.once('exit',code=>done(code??1));});await log.close();
   row.attempts.push({language,exit_code:code,evidence:join(directory,`${name}-${language}.json`)});await save();
  }

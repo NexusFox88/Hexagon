@@ -91,7 +91,7 @@ print(run["output"]["text"])
 # Run again with --close to release the VM.`;
   const typescript = `import { readFile, writeFile } from "node:fs/promises";
 import { createHash, randomUUID } from "node:crypto";
-import { Hexagon } from "@hexagon/agent-sdk";
+import { Hexagon } from "hexagon-agent-sdk";
 
 const client = await Hexagon.local({ dataDirectory: ${q(dir)} });
 const journal = ${journal};

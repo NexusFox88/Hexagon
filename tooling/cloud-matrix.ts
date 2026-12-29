@@ -15,7 +15,7 @@ const rows=[];
 for(const harness of harnesses){
  if(!config.harnesses[harness]||!/^[a-z0-9-]+$/.test(harness))throw Error('unknown_harness');
  for(const language of ['python','typescript']){
-  const environment={...process.env,HEXAGON_JOURNEY_CONFIG:file,PYTHONPATH:join(packages.root,'python'),HEXAGON_TEST_TS_MODULE:pathToFileURL(join(packages.root,'consumer/node_modules/@hexagon/agent-sdk/dist/index.js')).href};
+  const environment={...process.env,HEXAGON_JOURNEY_CONFIG:file,PYTHONPATH:join(packages.root,'python'),HEXAGON_TEST_TS_MODULE:pathToFileURL(join(packages.root,'consumer/node_modules/hexagon-agent-sdk/dist/index.js')).href};
   const child=spawn(language==='python'?'python3':process.execPath,language==='python'?['tooling/cloud-journey.py',harness]:['--import','tsx','tooling/cloud-journey.ts',harness],{env:environment,stdio:'inherit'});
   const code=await new Promise<number>((done,reject)=>{child.on('error',reject);child.on('exit',code=>done(code??1));});
   rows.push({harness,language,passed:code===0});

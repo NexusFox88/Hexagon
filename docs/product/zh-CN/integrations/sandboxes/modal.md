@@ -38,7 +38,7 @@ client.update_connection(connection["id"], enabled=True)
 ```
 
 ```typescript
-import { Hexagon } from '@hexagon/agent-sdk';
+import { Hexagon } from 'hexagon-agent-sdk';
 
 const client = await Hexagon.local();
 const tokenId = process.env.MODAL_TOKEN_ID;

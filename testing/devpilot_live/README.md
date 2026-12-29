@@ -2,6 +2,8 @@
 
 This opt-in test connects [DevPilot at aecb25d](https://github.com/itsmeavanish/Neo--DevPilot-Agent/tree/aecb25dd44221dd1df0abdf38ee41ca1ca1864bb) to the Hexagon External Run API and Connected Runner. It exercises the upstream shop fixture, mobile endpoints, socket pairing, file tools and Claude Code CLI. It leaves the upstream checkout clean. The [observed results](../evidence/2026-12-29-agent-sdk.md) include the limits of the test.
 
+See [the adapter](../../examples/devpilot/README.md) to mount the routes in a separate checkout. [SDK 0.2.0 evidence](../evidence/2026-12-29-sdk-release.md) covers both handlers with a real model.
+
 ## What runs where
 
 - `engine.py` mounts the two upstream FastAPI handlers and the authenticated device WebSocket on loopback. A scoped subclass of the upstream device checks the requested paths and commands. ReAct gets the paired file tools. The Claude Code handler starts the installed CLI with Read and Edit, a private prompt file, an isolated home and no session persistence. Both engines make billable model calls.
@@ -113,7 +115,7 @@ npm pack ./sdk/typescript --pack-destination "$phone" --silent
   cat >>lib/api.ts <<'TS'
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { mobileTimeline, type MobilePage } from '@hexagon/agent-sdk/mobile';
+import { mobileTimeline, type MobilePage } from 'hexagon-agent-sdk/mobile';
 
 export function trackedRunView(run: string, userId: string, tenant: string) {
   return mobileTimeline({

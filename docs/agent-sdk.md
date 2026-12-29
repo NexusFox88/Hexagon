@@ -20,6 +20,20 @@ await job.finish();
 
 These examples assume the iterator raises on failure and returns only after confirmed success. For tools that report a failure as an event, inspect the result first. A closed socket or a model's final token is insufficient evidence. For reviewed code, hand the job to the device below and let the final delivery receipt close it.
 
+## Install SDK 0.2.0
+
+Choose the package for your backend. Install Python in a fresh virtual environment or run npm from your application's directory. The [release](https://github.com/NexusFox88/Hexagon/releases/tag/sdk-v0.2.0) includes the [SHA-256 checksums](../sdk/release/0.2.0.sha256).
+
+```sh
+python -m pip install 'https://github.com/NexusFox88/Hexagon/releases/download/sdk-v0.2.0/hexagon_agent_sdk-0.2.0-py3-none-any.whl#sha256=1c870ca9580c3e7093a092b5852eba00d665b7c43290bce69457a44aa4df5f1e'
+```
+
+```sh
+npm install https://github.com/NexusFox88/Hexagon/releases/download/sdk-v0.2.0/hexagon-agent-sdk-0.2.0.tgz
+```
+
+Import `hexagon` in Python or `hexagon-agent-sdk` in Node. Use `hexagon-agent-sdk/mobile` with React Native. The [DevPilot adapter](../examples/devpilot/README.md) shows how an existing backend can keep a task running after a phone disconnects. For External Runs, start the server from the same release tag.
+
 ## Try it with one file
 
 Use the matching source checkout and a [local control plane](local-installation.md#prerequisites-and-startup). The current preview needs Node 22.19+ for SQLite and Python 3.10+. From the checkout root, run the following.
@@ -36,7 +50,7 @@ node examples/external-runs/watch.mjs "$run" "$work"
 
 The Python job reports the line count once. Both TypeScript reads reopen the same saved view. No provider or runner setup is needed to observe a job. In a hosted application, construct the SDK on your backend using the server's application token. Keep one job-to-user binding in your database and check it on every request.
 
-## Use the SDK in another project
+## Build a package from source
 
 Build from the same source revision as your control plane. In a clean Hexagon checkout, run `npm ci` once. Choose the package for your application. Install Python in a virtual environment. For Node, install the resulting tarball in your own project.
 
@@ -47,13 +61,13 @@ python -m pip install ./sdk/python
 # Node
 npm pack ./sdk/typescript
 # From your application's directory
-npm install /path/to/hexagon-agent-sdk-0.1.0.tgz
+npm install /path/to/hexagon-agent-sdk-0.2.0.tgz
 ```
 
 A reconnecting viewer needs only the saved ID and its own private cache. The following worker reads an existing run using the installed package. Save it as `observe.mjs` in your Node project. On your trusted backend, run `node observe.mjs RUN_ID PRIVATE_CACHE_FILE` with the saved ID and an absolute path to a private SQLite file. Reopening a cached view returns the saved rows again, so replace the view or deduplicate by ID.
 
 ```js
-import { Hexagon } from '@hexagon/agent-sdk';
+import { Hexagon } from 'hexagon-agent-sdk';
 
 const [runId, cachePath] = process.argv.slice(2);
 if (!runId || !cachePath) throw new Error('Provide a run ID and a private cache file');
@@ -112,7 +126,7 @@ Draft creation is an explicit SDK action. It checks the device, pushed revision,
 Expose a read endpoint in your application. Authenticate the user, resolve their authorized run ID on the server, then return `job.page(after)`. The page contains the run ID and up to 500 event IDs and types. Your backend may add a short, approved summary. Never send the Hexagon token to the client.
 
 ```ts
-import { mobileTimeline } from '@hexagon/agent-sdk/mobile';
+import { mobileTimeline } from 'hexagon-agent-sdk/mobile';
 
 const view = mobileTimeline({
   scope: JSON.stringify([server, tenant, user.id, 'v1']),

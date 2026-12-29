@@ -1,12 +1,26 @@
 {
   "stage": "open-source",
   "project_license": "Apache-2.0",
-  "private_security_contact": null,
+  "private_security_contact": "https://github.com/NexusFox88/Hexagon/security/advisories/new",
   "third_party_review_complete": false,
   "artifact_review_complete": false,
   "clean_install_evidence": "testing/evidence/2026-11-30-release-readiness-journey.md",
   "cloud_journey_evidence": "testing/evidence/2026-11-30-release-readiness-journey.md",
   "repository_and_package_ownership_confirmed": false,
   "publication_approved": false,
-  "scope": "distribution-and-package-publication"
+  "scope": "distribution-and-package-publication",
+  "github_sdk_archives": {
+    "repository": "NexusFox88/Hexagon",
+    "tag": "sdk-v0.2.0",
+    "manifest": "sdk/release/0.2.0.sha256",
+    "scope": "GitHub SDK archives only, excluding registry and installer publication",
+    "project_license": "Apache-2.0",
+    "private_security_contact": "https://github.com/NexusFox88/Hexagon/security/advisories/new",
+    "third_party_review_complete": true,
+    "artifact_review_complete": true,
+    "publication_approved": true,
+    "repository_and_package_ownership_confirmed": true,
+    "clean_install_evidence": "testing/evidence/2026-12-29-sdk-release.md",
+    "cloud_journey_evidence": "testing/evidence/2026-12-29-sdk-release.md"
+  }
 }

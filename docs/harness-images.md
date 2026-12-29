@@ -33,7 +33,7 @@ client.close(session["id"])
 ```
 
 ```typescript
-import { Hexagon } from '@hexagon/agent-sdk';
+import { Hexagon } from 'hexagon-agent-sdk';
 const client = await Hexagon.local();
 const harness = await client.registerHarness({
   image: 'ghcr.io/anomalyco/opencode:1.2.27',

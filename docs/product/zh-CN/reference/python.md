@@ -2,9 +2,9 @@
 
 # Python SDK 参考
 
-当前软件包名为 `hexagon-agent-sdk`，版本 `0.1.0`，导入名为 `hexagon`，要求 Python 3.10+。在确认公开分发可用之前，从当前 checkout 安装：
+当前软件包名为 `hexagon-agent-sdk`，版本 `0.2.0`，导入名为 `hexagon`，要求 Python 3.10+。
 
-> 适用版本：[2026 年 11 月 20 日开发快照](../changelog.md#文档快照2026-年-11-月-20-日)。
+[安装已核验的 SDK 发布包](../../../agent-sdk.md#install-sdk-020)，也可以使用 `sdk-v0.2.0` 对应的源代码自行构建。
 
 ```sh
 python3 -m venv .venv

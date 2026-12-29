@@ -1,0 +1,62 @@
+name: Publish reviewed SDK files
+on:
+  workflow_dispatch:
+    inputs:
+      publish_python:
+        type: boolean
+        description: Upload the verified wheel and sdist to PyPI
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sdk-publication
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'NexusFox88/Hexagon' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.8.0
+      - run: npm ci --ignore-scripts
+      - run: npm --prefix sdk/typescript run build
+      - name: Verify the exact reviewed archives against source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download sdk-v0.2.0 --dir files --pattern 'hexagon*'
+          node --import tsx tooling/check-sdk-archives.ts files
+          (cd files && sha256sum --check ../sdk/release/0.2.0.sha256)
+  python:
+    needs: verify
+    if: inputs.publish_python
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download the two verified artifacts from this repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/contents/sdk/release/0.2.0.sha256?ref=$GITHUB_SHA" --jq .content | base64 --decode > manifest
+          gh release download sdk-v0.2.0 --repo "$GITHUB_REPOSITORY" --dir dist \
+            --pattern hexagon_agent_sdk-0.2.0-py3-none-any.whl --pattern hexagon_agent_sdk-0.2.0.tar.gz
+          grep '  hexagon_agent_sdk-' manifest > python-sha
+          test "$(wc -l < python-sha)" = 2
+          (cd dist && sha256sum --strict --check ../python-sha)
+      - name: Publish through the repository's PyPI Trusted Publisher
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086

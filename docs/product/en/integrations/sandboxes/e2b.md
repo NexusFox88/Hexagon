@@ -30,7 +30,7 @@ sandbox_connection_id = connection["id"]
 ```
 
 ```typescript
-import { Hexagon } from '@hexagon/agent-sdk';
+import { Hexagon } from 'hexagon-agent-sdk';
 
 const client = await Hexagon.local();
 const credential = process.env.E2B_API_KEY;

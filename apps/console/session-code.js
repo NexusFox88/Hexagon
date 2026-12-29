@@ -118,7 +118,7 @@ if (run.get("output") or {}).get("validation", {}).get("status") == "invalid":
  return `import { readFile, writeFile, rename, chmod } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { openSync, writeFileSync, closeSync, unlinkSync } from 'node:fs';
-import { Hexagon } from '@hexagon/agent-sdk';
+import { Hexagon } from 'hexagon-agent-sdk';
 
 const base = process.env.HEXAGON_API_URL ?? ${literal(base)};
 ${localDirectory?`const client = await Hexagon.local({dataDirectory:${literal(localDirectory)},baseUrl:base});`:"const token = process.env.HEXAGON_API_TOKEN;\nif (!token) throw new Error('HEXAGON_API_TOKEN_required');\nconst client = new Hexagon(base, token);"}

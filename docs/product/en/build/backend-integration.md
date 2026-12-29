@@ -47,7 +47,7 @@ client = Hexagon(os.environ['HEXAGON_API_URL'], os.environ['HEXAGON_API_TOKEN'])
 After installing the locally built TypeScript package in your application:
 
 ```typescript
-import { Hexagon } from '@hexagon/agent-sdk';
+import { Hexagon } from 'hexagon-agent-sdk';
 const apiUrl = process.env.HEXAGON_API_URL;
 const apiToken = process.env.HEXAGON_API_TOKEN;
 if (!apiUrl || !apiToken) throw new Error('Missing server-side Hexagon configuration');

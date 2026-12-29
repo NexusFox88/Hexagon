@@ -31,3 +31,28 @@ it('pins every registry lock entry including foreign-platform optional packages'
   if(pkg.resolved?.startsWith('https:'))expect(pkg.integrity,path).toMatch(/^sha(?:256|384|512)-/);
  }
 });
+
+it('does not apply SDK archive approval to the distribution or a different repository', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'hexagon-sdk-policy-'));
+  try {
+    const proof = 'testing/evidence/report.md';
+    const policy = {
+      repository: 'NexusFox88/Hexagon', tag: 'sdk-v0.2.0', manifest: 'sdk/release/0.2.0.sha256',
+      project_license: 'Apache-2.0', private_security_contact: 'https://example.com/security',
+      third_party_review_complete: true, artifact_review_complete: true, publication_approved: true,
+      repository_and_package_ownership_confirmed: true, clean_install_evidence: proof, cloud_journey_evidence: proof,
+    };
+    await mkdir(join(root, 'testing/evidence'), { recursive: true });
+    await writeFile(join(root, proof), 'example');
+    await writeFile(join(root, 'LICENSE'), 'Version 2.0, January 2004');
+    const save = () => writeFile(join(root, 'release-policy.json'), JSON.stringify({ github_sdk_archives: policy }));
+    await save();
+    expect(await publicBlockers(root, 'github_sdk_archives')).toEqual([]);
+    expect(await publicBlockers(root)).toContain('publication_approved');
+    policy.repository = 'other/project';
+    await save();
+    expect(await publicBlockers(root, 'github_sdk_archives')).toContain('sdk_scope');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

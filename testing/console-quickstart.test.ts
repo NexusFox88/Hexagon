@@ -33,7 +33,7 @@ for (const language of ['python','typescript']) {
       const address=server.address() as {port:number};
       const directory=await mkdtemp(resolve('.local/console-quickstart-test-'));
       try {
-        const sdk=resolve(directory,'node_modules/@hexagon/agent-sdk');await mkdir(sdk,{recursive:true});
+        const sdk=resolve(directory,'node_modules/hexagon-agent-sdk');await mkdir(sdk,{recursive:true});
         await writeFile(resolve(sdk,'package.json'),JSON.stringify({type:'module',exports:'./index.js'}));
         await writeFile(resolve(sdk,'index.js'),`export {Hexagon} from ${JSON.stringify(pathToFileURL(resolve('sdk/typescript/index.ts')).href)};`);
         const code=quickstartCode({language,base:`http://127.0.0.1:${address.port}`,harness:{id:'pi',version:'1.5.2'},sandbox:'sandbox-id',model:'model-id',tools:['tool-id'],http:['http-id'],prompt,messages:{agentName:'test-agent',waiting:'WAIT',timeout:'TIMEOUT',cleanup:'CLEANUP'}});

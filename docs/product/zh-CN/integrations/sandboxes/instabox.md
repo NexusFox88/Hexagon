@@ -27,7 +27,7 @@ client.update_connection(connection["id"], enabled=True)
 ```
 
 ```typescript
-import { Hexagon } from '@hexagon/agent-sdk';
+import { Hexagon } from 'hexagon-agent-sdk';
 const client = await Hexagon.local();
 const credential = process.env.INSTABOX_API_KEY;
 if (!credential) throw new Error('Set INSTABOX_API_KEY');

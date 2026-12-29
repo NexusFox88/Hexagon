@@ -33,7 +33,7 @@ client.update_connection(connection["id"], enabled=True)
 ```
 
 ```typescript
-import { Hexagon } from '@hexagon/agent-sdk';
+import { Hexagon } from 'hexagon-agent-sdk';
 const client = await Hexagon.local();
 const credential = process.env.VERCEL_TOKEN;
 const projectId = process.env.VERCEL_PROJECT_ID;

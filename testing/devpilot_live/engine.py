@@ -73,22 +73,33 @@ async def run(home, mode, workspace, prompt):
     for capability in (PairedReadFileTool, PairedWriteFileTool):
         tool_registry.register(capability)
 
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-    # Expose just the authenticated socket and the two streaming handlers.
-    app.add_api_websocket_route(
-        "/api/v1/ws/agents/{device_id}", agent_ws.agent_websocket_endpoint
-    )
     paths = {
         "react": "/api/v1/mobile/project/ai/agent-stream",
         "claude": "/api/v1/mobile/project/ai/claude-code-stream",
     }
-    for route, endpoint in (("react", agent_stream), ("claude", claude_code_stream)):
-        app.add_api_route(
-            paths[route],
-            endpoint,
-            methods=["POST"],
-            dependencies=[Depends(verify_api_key)],
+    bridge_client = None
+    if os.environ.get("HEXAGON_BRIDGE_TEST_DATA"):
+        from bridge_probe import attach
+        from jarvis.main import create_app
+
+        app = create_app()
+        bridge_client = attach(app)
+    else:
+        app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+        # Expose just the authenticated socket and the two streaming handlers.
+        app.add_api_websocket_route(
+            "/api/v1/ws/agents/{device_id}", agent_ws.agent_websocket_endpoint
         )
+        for route, endpoint in (
+            ("react", agent_stream),
+            ("claude", claude_code_stream),
+        ):
+            app.add_api_route(
+                paths[route],
+                endpoint,
+                methods=["POST"],
+                dependencies=[Depends(verify_api_key)],
+            )
 
     pending = home / "prompt"
     legacy = "/tmp/.jarvis_claude_prompt.txt"
@@ -233,7 +244,11 @@ async def run(home, mode, workspace, prompt):
             await super().execute_stream(command, timeout, request_id, str(workspace))
 
     config = uvicorn.Config(
-        app, log_config=None, access_log=False, lifespan="off", ws="websockets-sansio"
+        app,
+        log_config=None,
+        access_log=False,
+        lifespan="on" if bridge_client else "off",
+        ws="websockets-sansio",
     )
     server = uvicorn.Server(config)
     serving = asyncio.create_task(server.serve(sockets=[sock]))
@@ -267,6 +282,12 @@ async def run(home, mode, workspace, prompt):
         }
         if mode == "react":
             payload.update(model=model, max_steps=7)
+        if bridge_client:
+            from bridge_probe import check
+
+            count = await check(bridge_client, base, key, payload, mode)
+            signal("bridge_complete", events=count)
+            return
         ended = False
         async with (
             httpx.AsyncClient(trust_env=False, timeout=300 if ci else 180) as http,

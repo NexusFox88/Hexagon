@@ -35,7 +35,7 @@ client.update_connection(connection["id"], enabled=True)
 ```
 
 ```typescript
-import { Hexagon } from '@hexagon/agent-sdk';
+import { Hexagon } from 'hexagon-agent-sdk';
 const client = await Hexagon.local();
 const credential = process.env.FLY_API_TOKEN;
 const organization = process.env.FLY_ORGANIZATION;
