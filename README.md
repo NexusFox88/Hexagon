@@ -87,6 +87,8 @@ The catalog distinguishes published images, build recipes and linked verificatio
 
 Already have a job queue or agent loop? [Record a run and resume its timeline](docs/external-runs.md) without provisioning a sandbox or changing model providers. For work on a machine you control, [pair a runner](docs/connected-runner.md) and grant a named task. The [self-contained example](examples/external-runs/paired_job.py) closes the viewer, runs a validation job and restores the results. These interfaces ship in the source preview and require the matching SDK.
 
+Use **Infrastructure → Runners** to [review a shop change](docs/connected-runner.md#review-a-change-in-the-console), fix a failing boundary test and choose whether to keep the patch, commit, revert or push. The example uses an isolated local Git remote.
+
 ## Run Hexagon locally
 
 [Install and start Hexagon](https://docs.hexagon.autos/en/start/local) on Linux x86_64 with KVM or a Mac with Apple silicon. The launcher starts the API and prints the Console URL. You can explore the workspace without a cloud sandbox account.

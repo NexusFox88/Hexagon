@@ -4,7 +4,9 @@
 
 ## 当前交付状态
 
-[第一批验收](../../testing/evidence/2026-12-29-external-runs.md)覆盖 P0.1 和 P0.2。[设备端验收](../../testing/evidence/2026-12-29-connected-runner.md)覆盖 P0.3、P0.4 和 P1 中的进程停止、工作树、版本审批与接入示例。可从[开发者指南](../connected-runner.md)开始。当前按单设备单工作区授权，每个设备只有一个未结动作。自动提交、推送与撤销、手机端原生配对、自动修复循环、Console 管理和真实用户试点仍由后续阶段负责。
+[第一批验收](../../testing/evidence/2026-12-29-external-runs.md)覆盖 P0.1 和 P0.2。[设备端验收](../../testing/evidence/2026-12-29-connected-runner.md)覆盖 P0.3、P0.4 和 P1 中的进程停止、工作树、版本审批与接入示例。可从[开发者指南](../connected-runner.md)开始。当前按单设备单工作区授权，每个设备只有一个未结动作。[Console 与交付验收](../../testing/evidence/2026-12-29-runner-delivery.md)覆盖设备配对、任务派发、断开后恢复审查、修复、独立批准测试与 Git 交付。入口为 **基础设施 → 执行设备**。默认保留人工审批。每次修复均需用户发起，修复内容必须再次审查。每一轮检查最多启动两次修复，总时限五分钟。只有单独批准后才会推进本地分支或推送。首轮可通过[免运费示例](../../examples/external-runs/review_shop.py)复现。
+
+当前状态为源码预览。测试使用 DevPilot 上游业务夹具与确定性修复适配器。Android 原生交互、ReAct 与 Claude Code 两套生产执行器实测、真实用户独立使用及长期保留压力测试仍需独立验收。
 
 ## 产品目标和边界
 

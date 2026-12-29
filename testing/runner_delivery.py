@@ -177,7 +177,37 @@ def verify_delivery(module, root, owner):
     decide(run)
     commit = step(run, "commit")["receipt"]["commit"]
     assert head() == commit and head(remote) == aligned
-    assert step(run, "push")["receipt"]["commit"] == head(remote) == commit
+    # Lose connectivity after the real push, before its receipt reaches the server.
+    parent = latest(run)
+    request = {"operation": "push", "revision": parent["approval"]}
+    pushed = owner.deliver_action(run, parent["action_id"], **request)
+    with ledger(state) as db:
+        worker = Runner(db, state)
+        send = worker.contact
+
+        def disconnect(op, **fields):
+            if op == "receipt":
+                raise ConnectionResetError("lost push acknowledgment")
+            return send(op, **fields)
+
+        worker.contact = disconnect
+        try:
+            worker.tick()
+        except ConnectionResetError:
+            pass
+        else:
+            raise AssertionError("missing push fault")
+    assert head(remote) == commit and latest(run)["state"] == "running"
+    assert owner.deliver_action(run, parent["action_id"], **request)["action_id"] == pushed["action_id"]
+    # The second poll must use SQLite even with the remote temporarily unreachable.
+    hidden = root / "unavailable.git"
+    remote.rename(hidden)
+    try:
+        assert tick() == "recorded" and tick() == "idle"
+    finally:
+        hidden.rename(remote)
+    assert latest(run)["receipt"]["commit"] == head(remote) == commit
+    print("PASS lost push receipt replayed from disk with the remote offline", flush=True)
     assert owner.external_run(run)["state"] == "completed"
     assert not list(state.glob("work-*"))
     owner.revoke_runner(device)

@@ -14,11 +14,13 @@ The user journey in testing/acceptance.md is the delivery contract. A local Type
 
 ## Connected runners
 
-An optional [outbound device](connected-runner.md) executes a named local task for an external run. Pairing records an expiring device identity, a workspace label and approved task fingerprints. The host retains the actual paths, argv, local patch and SQLite intent log. Device keys have no owner or application privileges. Only an owner can pair, revoke or decide a review.
+An optional [outbound device](connected-runner.md) executes a named local task for an external run. Pairing records an expiring device identity, a workspace label and approved task fingerprints. The host defines paths and commands and retains the input patch and SQLite intent log. For delivery-enabled tasks, the owner preview also stores the patch and test argv on the control plane. Device keys have no owner or application privileges. Only an owner can pair, revoke or decide a review.
 
 A unique active-action fence covers both the run and device. The lock order is device, run, action. Offers may expire before start. After the start grant, a new poll can only reconcile the action. SQLite persists intent before launch and receipt before acknowledgment. Matching retries return the recorded outcome. Unresolved execution blocks later work until an owner verifies that it is safe to abandon the run. Lifecycle events commit in the same PostgreSQL transaction as each state change.
 
 Viewer disconnects leave the execution channel alone. A device that loses the control channel stops its local process group or Windows Job, and preserves the confirmed result for reconciliation. An unknown outcome cannot be reported as a confirmed stop. Local task execution assumes a trusted OS account and workload.
+
+The optional delivery profile binds each approved check to a device, run, action, task profile, base and patch digest. Owner-only review data stays out of the application event stream. Device snapshots retain the exact diff, tree ID and bounded test feedback. A repair produces a new review. An approved commit uses the verified tree. A later decision may keep it local, push it or create a revert commit. No command, remote or path can be added to an action by the browser. The Console starts and dispatches a task atomically and resumes through the run ID.
 
 ## Local execution
 

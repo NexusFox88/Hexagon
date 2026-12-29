@@ -1,6 +1,6 @@
 # Keep an existing worker running when a viewer leaves
 
-**Local development preview.** Use the server and both SDKs built from the same checkout with migrations `023-external-runs` and `024-connected-runners`. Published v0.1.1 predates this API.
+**Local development preview.** Use the server and both SDKs built from the same checkout with migrations `023-external-runs`, `024-connected-runners` and `025-runner-delivery`. Published v0.1.1 predates this API.
 
 An external run records work your backend already owns. A background job can export a report, run a test suite or invoke an agent. Your worker starts the work, posts small progress events and records the result. Hexagon persists the ordered timeline. Closing a viewer leaves the worker alone.
 

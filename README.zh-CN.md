@@ -31,6 +31,8 @@ flowchart LR
 
 已有任务队列或 Agent 循环时，可以直接[记录运行过程并在断线后恢复](docs/external-runs.md)，无需开通沙箱或更换模型服务。需要在自己的机器上执行时，可以[配对工作站并授权指定任务](docs/connected-runner.md)。[可运行示例](examples/external-runs/paired_job.py)演示关闭观察端后执行任务、恢复结果和撤销设备。请使用同一版本的预览源码和 SDK。
 
+在 **基础设施 → 执行设备** 中可以[审查店铺免运费规则的修改](docs/connected-runner.md#review-a-change-in-the-console)，复核边界测试、申请修复，再选择保留补丁、提交、撤销或推送。示例使用隔离的本地 Git 远端。
+
 ## 在本机运行 Hexagon
 
 在支持 KVM 的 Linux x86_64 或 Apple 芯片的 Mac 上[安装并启动 Hexagon](https://docs.hexagon.autos/zh-CN/start/local)。API 启动后，终端会打印控制台地址。浏览工作区无需注册云沙箱账号。
