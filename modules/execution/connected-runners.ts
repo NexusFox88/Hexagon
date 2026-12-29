@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { z } from 'zod';
@@ -13,7 +14,9 @@ const label = z
 const ref = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._:/@-]{0,191}$/);
 const uuid = z.string().uuid();
 const digest = z.string().regex(/^[0-9a-f]{64}$/);
-const task = z.object({ id: label, profile: digest, mode: z.enum(['fixed', 'git']) }).strict();
+const task = z
+  .object({ id: label, profile: digest, mode: z.enum(['fixed', 'git']), delivery: z.boolean().optional() })
+  .strict();
 const catalog = z
   .array(task)
   .min(1)
@@ -32,6 +35,23 @@ const held = target.extend({ lease_id: uuid });
 const proposal = z
   .object({ base: z.string().regex(/^[a-f0-9]{40,64}$/), patch: digest, revision: digest })
   .strict();
+const preview = z
+  .object({
+    branch: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,95}$/),
+    remote: label.nullable(),
+    can_repair: z.boolean(),
+    command: z.array(z.string().max(1024)).min(1).max(32),
+    diff: z.string().max(32768),
+  })
+  .strict();
+const oid = z.string().regex(/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/);
+const counts = z
+  .object({
+    total: z.number().int().min(0),
+    failed: z.number().int().min(0),
+    skipped: z.number().int().min(0),
+  })
+  .strict();
 const result = z
   .object({
     state: z.enum(['succeeded', 'failed', 'cancelled']),
@@ -39,7 +59,21 @@ const result = z
     duration_ms: z.number().int().min(0).max(86400000),
     output_sha256: digest,
     stopped: z.boolean(),
-    reason: z.enum(['exit', 'cancel', 'timeout', 'disconnected', 'policy']),
+    tests: counts.optional(),
+    commit: oid.optional(),
+    patch: digest.optional(),
+    reason: z.enum([
+      'exit',
+      'cancel',
+      'timeout',
+      'disconnected',
+      'policy',
+      'test_failed',
+      'no_tests',
+      'workspace_changed',
+      'remote_changed',
+      'repair_failed',
+    ]),
   })
   .strict()
   .refine(
@@ -54,9 +88,18 @@ const deviceFields = `id,workspace_ref,platform,tasks,last_seen,expires_at,revok
   CASE WHEN revoked_at IS NOT NULL THEN 'revoked' WHEN expires_at<=now() THEN 'expired'
        WHEN last_seen>now()-interval '15 seconds' THEN 'online' ELSE 'offline' END AS status`;
 const fields =
-  'run_id,action_id,runner_id,task,profile,mode,state,proposal,approval,receipt,created_at,updated_at';
-const internal = fields + ',lease_id,lease_until>clock_timestamp() AS fresh';
+  'run_id,action_id,runner_id,task,profile,mode,state,proposal,approval,receipt,created_at,updated_at,delivery,operation,parent_action,attempt,deadline';
+const internal =
+  fields +
+  ',review,lease_id,lease_until>clock_timestamp() AS fresh, extract(epoch from deadline)::float8 AS deadline_epoch';
 type Action = z.infer<typeof target> & {
+  operation: 'check' | 'repair' | 'commit' | 'push' | 'undo';
+  delivery: boolean;
+  parent_action: string | null;
+  attempt: number;
+  deadline: Date | null;
+  receipt: z.infer<typeof result> | null;
+  review: z.infer<typeof preview> | null;
   task: string;
   runner_id: string;
   state: string;
@@ -107,9 +150,39 @@ async function transition(
     runner_id: a.runner_id,
     action_id: a.action_id,
     task: a.task,
+    operation: a.operation,
     ...detail,
   });
   return updated.rows[0];
+}
+
+async function enqueue(db: Db, tenant: string, a: Action, op: Action['operation'], principal: string) {
+  const check = op === 'check';
+  const child = (
+    await db.query<Action>(
+      `INSERT INTO runner_actions
+    (tenant_id,run_id,action_id,runner_id,task,profile,mode,state,operation,parent_action,delivery,attempt,approval,proposal,review,deadline)
+    VALUES ($1,$2,$3,$4,$5,$6,'git','queued',$7,$8,true,$9,$10,$11,$12,$13)
+    ON CONFLICT DO NOTHING RETURNING ${internal}`,
+      [
+        tenant,
+        a.run_id,
+        randomUUID(),
+        a.runner_id,
+        a.task,
+        a.profile,
+        op,
+        a.action_id,
+        a.attempt + (op === 'repair' ? 1 : 0),
+        check ? null : a.approval,
+        check ? null : a.proposal,
+        check ? null : a.review,
+        ['repair', 'check'].includes(op) ? a.deadline : null,
+      ],
+    )
+  ).rows[0];
+  if (!child) fail('runner_or_run_busy');
+  return transition(db, tenant, child, 'queued', { operation: op, parent_action: a.action_id, principal });
 }
 
 export class ConnectedRunners {
@@ -221,11 +294,28 @@ export class ConnectedRunners {
       if (['expired', 'revoked'].includes(device.status)) fail('runner_unavailable');
       const profile = catalog.parse(device.tasks).find((t) => t.id === m.task);
       if (!profile) fail('task_not_granted', 403);
+      if (profile.delivery && profile.mode !== 'git') fail('invalid_delivery');
+      const existing = (
+        await db.query('SELECT delivery FROM runner_actions WHERE tenant_id=$1 AND run_id=$2 LIMIT 1', [
+          tenant,
+          runId,
+        ])
+      ).rows[0];
+      if (existing && (profile.delivery || existing.delivery)) fail('delivery_requires_decision');
       const row = (
         await db.query<Action>(
-          `INSERT INTO runner_actions(tenant_id,run_id,action_id,runner_id,task,profile,mode,state)
-        VALUES($1,$2,$3,$4,$5,$6,$7,'queued') ON CONFLICT DO NOTHING RETURNING ${internal}`,
-          [tenant, runId, m.action_id, m.runner_id, m.task, profile.profile, profile.mode],
+          `INSERT INTO runner_actions(tenant_id,run_id,action_id,runner_id,task,profile,mode,state,delivery)
+        VALUES($1,$2,$3,$4,$5,$6,$7,'queued',$8) ON CONFLICT DO NOTHING RETURNING ${internal}`,
+          [
+            tenant,
+            runId,
+            m.action_id,
+            m.runner_id,
+            m.task,
+            profile.profile,
+            profile.mode,
+            !!profile.delivery,
+          ],
         )
       ).rows[0];
       if (!row) fail('runner_or_run_busy');
@@ -233,13 +323,105 @@ export class ConnectedRunners {
     });
   }
 
-  async history(tenant: string, id: string) {
+  async activity(tenant: string, input: unknown) {
+    const { offset } = z
+      .object({ offset: z.coerce.number().int().min(0).max(1000000).default(0) })
+      .strict()
+      .parse(input);
+    const { rows } = await this.pool.query(
+      `SELECT r.id,r.workspace_ref,r.executor,r.external_id,r.state AS run_state,
+      a.runner_id,a.action_id,a.state,a.task,a.operation,a.updated_at,a.delivery,a.attempt
+      FROM external_runs r JOIN LATERAL (
+        SELECT * FROM runner_actions WHERE tenant_id=r.tenant_id AND run_id=r.id ORDER BY created_at DESC LIMIT 1
+      ) a ON true WHERE r.tenant_id=$1 ORDER BY
+        (r.state IN ('running','cancelling')) DESC, a.updated_at DESC, r.id LIMIT 26 OFFSET $2`,
+      [tenant, offset],
+    );
+    return { runs: rows.slice(0, 25), next_offset: rows.length > 25 ? offset + 25 : null };
+  }
+
+  async history(tenant: string, id: string, owner = false) {
     await read(this.pool, tenant, uuid.parse(id));
     const { rows } = await this.pool.query(
-      `SELECT ${fields} FROM runner_actions WHERE tenant_id=$1 AND run_id=$2 ORDER BY created_at`,
+      `SELECT ${fields}${owner ? ',review' : ''} FROM runner_actions WHERE tenant_id=$1 AND run_id=$2 ORDER BY created_at`,
       [tenant, id],
     );
     return { actions: rows };
+  }
+
+  async deliver(tenant: string, key: unknown, input: unknown, principal: string) {
+    const link = target.parse(key);
+    const { operation, revision } = z
+      .object({ operation: z.enum(['repair', 'commit', 'push', 'undo', 'keep']), revision: digest })
+      .strict()
+      .parse(input);
+    return transaction(this.pool, async (db) => {
+      const lookup = (
+        await db.query(
+          'SELECT runner_id FROM runner_actions WHERE tenant_id=$1 AND run_id=$2 AND action_id=$3',
+          [tenant, link.run_id, link.action_id],
+        )
+      ).rows[0];
+      if (!lookup) fail('runner_action_not_found', 404);
+      const device = (
+        await db.query(
+          `SELECT ${deviceFields} FROM connected_runners WHERE tenant_id=$1 AND id=$2 FOR UPDATE`,
+          [tenant, lookup.runner_id],
+        )
+      ).rows[0];
+      const run = await read(db, tenant, link.run_id, true);
+      const a = await action(db, tenant, link);
+      if (!a.delivery || a.approval !== revision) fail('stale_approval');
+      const prior = (
+        await db.query(
+          `SELECT ${fields} FROM runner_actions WHERE tenant_id=$1 AND run_id=$2 AND parent_action=$3`,
+          [tenant, a.run_id, a.action_id],
+        )
+      ).rows[0];
+      if (prior) {
+        if (prior.operation !== operation) fail('delivery_already_decided');
+        return prior;
+      }
+      if (run.state !== 'running') fail('run_not_running');
+      if (operation === 'keep' && a.operation === 'check' && ['succeeded', 'failed'].includes(a.state)) {
+        const state = a.state === 'succeeded' ? 'completed' : 'failed';
+        await record(db, tenant, a.run_id, state, 'run.' + state, null, {
+          action_id: a.action_id,
+          decision: 'keep',
+          principal,
+        });
+        return { state, operation };
+      }
+      if (['expired', 'revoked'].includes(device.status)) fail('runner_unavailable');
+      if (operation === 'keep') fail('invalid_delivery');
+      if (operation === 'repair') {
+        if (
+          a.operation !== 'check' ||
+          a.state !== 'failed' ||
+          a.receipt?.reason !== 'test_failed' ||
+          !a.review?.can_repair ||
+          a.attempt >= 2 ||
+          (a.deadline && Date.now() >= a.deadline.getTime())
+        )
+          fail('repair_unavailable');
+      } else if (operation === 'commit') {
+        if (
+          a.operation !== 'check' ||
+          a.state !== 'succeeded' ||
+          !a.receipt?.tests?.total ||
+          a.receipt.tests.failed ||
+          a.receipt.tests.skipped
+        )
+          fail('tests_required');
+      } else if (
+        a.operation !== 'commit' ||
+        a.state !== 'succeeded' ||
+        !a.receipt?.commit ||
+        (operation === 'push' && !a.review?.remote)
+      )
+        fail('commit_required');
+      return enqueue(db, tenant, a, operation, principal);
+    });
   }
 
   async decide(tenant: string, key: unknown, input: unknown, principal: string) {
@@ -275,11 +457,14 @@ export class ConnectedRunners {
         'UPDATE runner_actions SET approval=$4 WHERE tenant_id=$1 AND run_id=$2 AND action_id=$3',
         [tenant, a.run_id, a.action_id, approved ? decision.revision : null],
       );
-      return transition(db, tenant, a, approved ? 'queued' : 'rejected', {
+      const updated = await transition(db, tenant, a, approved ? 'queued' : 'rejected', {
         decision: decision.decision,
         revision: decision.revision,
         principal,
       });
+      if (!approved && a.delivery)
+        await record(db, tenant, a.run_id, 'cancelled', 'run.cancelled', null, { reason: 'review_rejected' });
+      return updated;
     });
   }
 
@@ -288,7 +473,7 @@ export class ConnectedRunners {
     const m = z
       .discriminatedUnion('op', [
         z.object({ op: z.literal('poll') }).strict(),
-        held.extend({ op: z.literal('begin'), proposal: proposal.nullable() }),
+        held.extend({ op: z.literal('begin'), proposal: proposal.nullable(), review: preview.optional() }),
         held.extend({ op: z.literal('heartbeat') }),
         held.extend({ op: z.literal('decline') }),
         held.extend({ op: z.literal('uncertain') }),
@@ -325,6 +510,11 @@ export class ConnectedRunners {
         if (a.state === 'running') return { op: 'reconcile', action: a };
         if (run.state !== 'running' || (a.state !== 'queued' && !(a.state === 'leased' && !a.fresh)))
           return { op: 'idle' };
+        if (a.deadline && Date.now() >= a.deadline.getTime()) {
+          await transition(db, tenant, a, 'rejected', { reason: 'budget_exhausted' });
+          await record(db, tenant, a.run_id, 'failed', 'run.failed', null, { reason: 'budget_exhausted' });
+          return { op: 'idle' };
+        }
         const offer = await db.query(
           `UPDATE runner_actions SET state='leased',lease_id=$4,
           lease_until=clock_timestamp()+interval '30 seconds',updated_at=clock_timestamp()
@@ -337,26 +527,42 @@ export class ConnectedRunners {
       if (m.op === 'decline') {
         if (a.state !== 'leased' || !a.fresh) fail('stale_lease');
         await transition(db, tenant, a, 'rejected', { reason: 'local_policy' });
+        if (a.delivery)
+          await record(db, tenant, a.run_id, 'failed', 'run.failed', null, { reason: 'local_policy' });
         return { op: 'rejected' };
       }
       if (m.op === 'begin') {
         if (run.state !== 'running' || a.state !== 'leased' || !a.fresh) fail('stale_lease');
-        if (a.mode === 'git') {
+        if (a.delivery && a.operation !== 'check') {
+          if (m.proposal || m.review) fail('unexpected_revision');
+        } else if (a.mode === 'git') {
           if (!m.proposal) fail('revision_required');
+          if (a.delivery !== !!m.review) fail('review_required');
+          if (m.review) {
+            checkPayload(m.review);
+            if (tokenDigest(m.review.diff) !== m.proposal.patch) fail('patch_digest_mismatch');
+          }
           if (
             a.approval !== m.proposal.revision ||
             a.proposal?.base !== m.proposal.base ||
-            a.proposal?.patch !== m.proposal.patch
+            a.proposal?.patch !== m.proposal.patch ||
+            (a.delivery && !isDeepStrictEqual(a.review, m.review))
           ) {
             await db.query(
-              `UPDATE runner_actions SET proposal=$4,approval=NULL,lease_id=NULL
+              `UPDATE runner_actions SET proposal=$4,review=$5,approval=NULL,lease_id=NULL
               WHERE tenant_id=$1 AND run_id=$2 AND action_id=$3`,
-              [...params, m.proposal],
+              [...params, m.proposal, m.review ?? null],
             );
             await transition(db, tenant, a, 'review', { proposal: m.proposal });
             return { op: 'review' };
           }
         } else if (m.proposal) fail('unexpected_revision');
+        if (a.delivery && a.operation === 'check' && !a.deadline) {
+          await db.query(
+            "UPDATE runner_actions SET deadline=clock_timestamp()+interval '5 minutes' WHERE tenant_id=$1 AND run_id=$2 AND action_id=$3",
+            params,
+          );
+        }
         await transition(db, tenant, a, 'running', { revision: a.approval });
         return { op: 'execute' };
       }
@@ -380,12 +586,41 @@ export class ConnectedRunners {
         return { op: 'blocked' };
       }
       const receipt = m.receipt;
+      if (a.delivery && receipt.state === 'succeeded') {
+        if (
+          a.operation === 'check' &&
+          (!receipt.tests?.total || receipt.tests.failed || receipt.tests.skipped)
+        )
+          fail('tests_required');
+        if (a.operation === 'repair' && !receipt.patch) fail('repair_missing_patch');
+        if (['commit', 'push', 'undo'].includes(a.operation) && !receipt.commit) fail('commit_required');
+      }
       if (receipt.state === 'cancelled' && run.state !== 'cancelling') fail('cancel_not_requested');
       await db.query(
         `UPDATE runner_actions SET receipt=$4 WHERE tenant_id=$1 AND run_id=$2 AND action_id=$3`,
         [...params, receipt],
       );
       await transition(db, tenant, a, receipt.state, { receipt });
+      if (a.delivery && run.state === 'running') {
+        if (a.operation === 'repair' && receipt.state === 'succeeded') {
+          await enqueue(db, tenant, a, 'check', 'runner');
+        } else if (['push', 'undo'].includes(a.operation) && receipt.state === 'succeeded') {
+          await record(db, tenant, a.run_id, 'completed', 'run.completed', null, {
+            operation: a.operation,
+            commit: receipt.commit,
+          });
+        } else if (
+          (a.operation === 'check' &&
+            receipt.state === 'failed' &&
+            (a.attempt >= 2 || receipt.reason !== 'test_failed' || !a.review?.can_repair)) ||
+          (a.operation !== 'check' && receipt.state === 'failed')
+        ) {
+          await record(db, tenant, a.run_id, 'failed', 'run.failed', null, {
+            operation: a.operation,
+            reason: receipt.reason,
+          });
+        }
+      }
       if (run.state === 'cancelling') {
         const state = receipt.state === 'succeeded' ? 'completed' : receipt.state;
         await record(db, tenant, a.run_id, state, 'run.' + state, null, {

@@ -21,6 +21,7 @@ export function runnerRoutes(api: FastifyInstance, pool: pg.Pool) {
     reply.header('cache-control', 'no-store');
     return service.invite(req.tenant, req.body);
   });
+  api.get('/runners/activity', async (req) => service.activity(req.tenant, req.query));
   api.get('/runners', async (req) => service.list(req.tenant));
   api.post<{ Params: { id: string } }>('/runners/:id/revoke', async (req) =>
     service.revoke(req.tenant, req.params.id),
@@ -29,7 +30,19 @@ export function runnerRoutes(api: FastifyInstance, pool: pg.Pool) {
     service.dispatch(req.tenant, req.params.id, req.body),
   );
   api.get<{ Params: { id: string } }>('/external-runs/:id/actions', async (req) =>
-    service.history(req.tenant, req.params.id),
+    service.history(
+      req.tenant,
+      req.params.id,
+      (req as typeof req & { executionPrincipal: { role: string } }).executionPrincipal.role === 'owner',
+    ),
+  );
+  api.post('/external-runs/:run_id/actions/:action_id/delivery', async (req) =>
+    service.deliver(
+      req.tenant,
+      req.params,
+      req.body,
+      (req as typeof req & { executionPrincipal: { key_id: string } }).executionPrincipal.key_id,
+    ),
   );
   api.post('/external-runs/:run_id/actions/:action_id/decision', async (req) =>
     service.decide(

@@ -272,7 +272,9 @@ with r.ledger(sys.argv[1]) as db:
             worker.wait(10)
     assert client.revoke_runner(runner_id)["status"] == "revoked"
     expect_error(tick, "runner_unauthorized")
-    print("PASS revoked device refused, platform", sys.platform)
+    print("PASS revoked device refused, platform", sys.platform, flush=True)
+    from runner_delivery import verify_delivery
+    verify_delivery(module, root / "delivery", client)
 
 
 if __name__ == "__main__":

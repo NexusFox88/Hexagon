@@ -96,7 +96,7 @@ class ProcessGroup:
         pass
 
 
-def execute(argv, cwd, timeout, heartbeat):
+def execute(argv, cwd, timeout, heartbeat, capture=None):
     # Do not inherit SDK, provider, deployment or CI identity variables.
     env = {key: os.environ[key] for key in ("PATH", "SYSTEMROOT", "WINDIR", "TMP", "TEMP",
            "TMPDIR", "LANG", "LC_ALL", "PATHEXT") if key in os.environ}
@@ -147,6 +147,9 @@ def execute(argv, cwd, timeout, heartbeat):
                 if group:
                     group.close()
         output.seek(0)
+        if capture is not None:
+            capture(output.read(16384))
+            output.seek(0)
         digest = hashlib.sha256()
         for chunk in iter(lambda: output.read(65536), b""):
             digest.update(chunk)

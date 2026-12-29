@@ -238,7 +238,7 @@ export class ExternalRuns {
       if (final) {
         const last = (
           await db.query(
-            `SELECT state FROM runner_actions WHERE tenant_id=$1 AND run_id=$2
+            `SELECT state,delivery FROM runner_actions WHERE tenant_id=$1 AND run_id=$2
            ORDER BY created_at DESC,action_id DESC LIMIT 1`,
             [tenant, id],
           )
@@ -246,7 +246,7 @@ export class ExternalRuns {
         if (
           last &&
           (['queued', 'leased', 'review', 'running', 'uncertain'].includes(last.state) ||
-            (final === 'completed' && last.state !== 'succeeded') ||
+            (final === 'completed' && (last.delivery || last.state !== 'succeeded')) ||
             final === 'cancelled')
         )
           throw new ExecutionError('runner_receipt_required', 409);

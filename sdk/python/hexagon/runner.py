@@ -14,6 +14,7 @@ import time
 from urllib.parse import urlsplit
 
 from . import Hexagon, HexagonError
+from ._runner_delivery import Delivery
 from ._runner_process import execute
 from ._runner_workspace import checkout, cleanup, digest, prepare, profile
 
@@ -55,6 +56,8 @@ def ledger(directory):
                 PRAGMA synchronous=FULL;
                 CREATE TABLE IF NOT EXISTS identity (
                   singleton INTEGER PRIMARY KEY CHECK(singleton=1), device TEXT, url TEXT, token TEXT, config TEXT);
+                CREATE TABLE IF NOT EXISTS snapshots (
+                  run_id TEXT, action_id TEXT, contents TEXT NOT NULL, PRIMARY KEY(run_id,action_id));
                 CREATE TABLE IF NOT EXISTS intents (
                   run_id TEXT, action_id TEXT, lease TEXT, task TEXT, profile TEXT, revision TEXT,
                   started_at INTEGER NOT NULL, PRIMARY KEY(run_id,action_id));
@@ -120,11 +123,19 @@ class Runner:
             return self.contact("receipt", receipt=json.loads(row[1]), **held)["op"]
         if offer["op"] != "offer" or row:
             raise ValueError("local_action_conflict")
+        delivery = None
+        review = {}
         try:
-            proposal, patch = prepare(self.config, a)
+            if a.get("delivery"):
+                delivery = Delivery(self, a)
+                proposal, preview = delivery.verify()
+                if preview:
+                    review["review"] = preview
+            else:
+                proposal, patch = prepare(self.config, a)
         except (ValueError, OSError, KeyError, subprocess.SubprocessError):
             return self.contact("decline", **held)["op"]
-        reply = self.contact("begin", proposal=proposal, **held)
+        reply = self.contact("begin", proposal=proposal, **review, **held)
         if reply["op"] != "execute":
             return reply["op"]
         if proposal and a["approval"] != proposal["revision"]:
@@ -146,23 +157,28 @@ class Runner:
             except (OSError, HexagonError, HTTPException):
                 return "disconnected"
 
-        try:
-            if checkout_dir:
-                checkout(root, checkout_dir, proposal, patch)
-            if prepare(self.config, a)[0] != proposal:
-                raise ValueError("revision_changed_before_start")
-            permission = heartbeat()
-        except (ValueError, OSError, subprocess.SubprocessError):
-            permission = "policy"
-        if permission == "continue":
-            # Execution exceptions leave an open intent. Only confirmed process
-            # termination may produce a receipt.
-            result = execute(spec["argv"], checkout_dir or root, spec.get("timeout_s", 120), heartbeat)
+        if delivery:
+            result = delivery.run(checkout_dir, proposal, heartbeat)
         else:
-            result = {"state": "cancelled" if permission == "cancel" else "failed",
-                      "reason": permission, "exit_code": None, "stopped": True,
-                      "duration_ms": 0, "output_sha256": hashlib.sha256(b"").hexdigest()}
+            try:
+                if checkout_dir:
+                    checkout(root, checkout_dir, proposal, patch)
+                if prepare(self.config, a)[0] != proposal:
+                    raise ValueError("revision_changed_before_start")
+                permission = heartbeat()
+            except (ValueError, OSError, subprocess.SubprocessError):
+                permission = "policy"
+            if permission == "continue":
+                # Execution exceptions leave an open intent. Only confirmed process
+                # termination may produce a receipt.
+                result = execute(spec["argv"], checkout_dir or root, spec.get("timeout_s", 120), heartbeat)
+            else:
+                result = {"state": "cancelled" if permission == "cancel" else "failed",
+                          "reason": permission, "exit_code": None, "stopped": True,
+                          "duration_ms": 0, "output_sha256": hashlib.sha256(b"").hexdigest()}
         with self.db:
+            if delivery:
+                delivery.snapshot()
             self.db.execute("UPDATE actions SET receipt=? WHERE run_id=? AND action_id=?",
                             (json.dumps(result), *key))
         self.cleanup()

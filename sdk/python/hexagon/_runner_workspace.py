@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import stat
 import subprocess
@@ -35,7 +36,7 @@ def profile(config):
     info = root.stat()
     tasks = []
     for key, spec in config["tasks"].items():
-        if set(spec) - {"argv", "timeout_s", "patch_file"}:
+        if set(spec) - {"argv", "timeout_s", "patch_file", "delivery"}:
             raise ValueError("unknown_task_option")
         argv = spec["argv"]
         if not isinstance(argv, list) or not argv or not all(isinstance(s, str) and "\0" not in s for s in argv):
@@ -53,7 +54,31 @@ def profile(config):
                 raise ValueError("keep_patch_outside_workspace")
         binding = [config["workspace_ref"], str(root), info.st_dev, info.st_ino,
                    key, spec, exe.stat().st_ino, exe.stat().st_mtime_ns]
-        tasks.append({"id": key, "profile": digest(binding), "mode": mode})
+        if "delivery" in spec:
+            opts = spec["delivery"]
+            if mode != "git" or set(opts) - {"branch", "remote", "repair_argv"}:
+                raise ValueError("invalid_delivery")
+            if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._/-]{0,95}", opts.get("branch", "")):
+                raise ValueError("invalid_branch")
+            git(root, "check-ref-format", "--branch", opts["branch"])
+            if not any("{report}" in arg for arg in argv):
+                raise ValueError("junit_report_required")
+            if "remote" in opts:
+                if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}", opts["remote"]):
+                    raise ValueError("invalid_remote")
+                targets = git(root, "remote", "get-url", "--push", "--all", opts["remote"])
+                if not targets or b"\n" in targets or git(root, "remote", "get-url", opts["remote"]) != targets:
+                    raise ValueError("single_remote_required")
+                binding.append(hashlib.sha256(targets).hexdigest())
+            if "repair_argv" in opts:
+                repair = opts["repair_argv"]
+                if not isinstance(repair, list) or not repair or not all(isinstance(v, str) for v in repair):
+                    raise ValueError("invalid_repair")
+                binary = checked(repair[0])
+                if os.name == "nt" and binary.suffix.lower() != ".exe":
+                    raise ValueError("native_executable_required")
+                binding.append([binary.stat().st_ino, binary.stat().st_mtime_ns])
+        tasks.append({"id": key, "profile": digest(binding), "mode": mode, "delivery": "delivery" in spec})
     return tasks
 
 
@@ -69,7 +94,7 @@ def git(root, *args, stdin=None):
     return result.stdout.strip()
 
 
-def prepare(config, action):
+def prepare(config, action, saved_patch=None):
     selected = next((t for t in profile(config) if t["id"] == action["task"]), None)
     if not selected or selected["profile"] != action["profile"] or selected["mode"] != action["mode"]:
         raise ValueError("local_task_grant_changed")
@@ -80,8 +105,11 @@ def prepare(config, action):
     if Path(os.fsdecode(git(root, "rev-parse", "--show-toplevel"))).resolve() != root:
         raise ValueError("repository_root_required")
     base = git(root, "rev-parse", "--verify", "HEAD^{commit}").decode("ascii")
-    with checked(spec["patch_file"]).open("rb") as source:
-        patch = source.read(4 * 1024 * 1024 + 1)
+    if saved_patch is None:
+        with checked(spec["patch_file"]).open("rb") as source:
+            patch = source.read(4 * 1024 * 1024 + 1)
+    else:
+        patch = saved_patch
     if len(patch) > 4 * 1024 * 1024:
         raise ValueError("patch_too_large")
     patch_id = hashlib.sha256(patch).hexdigest()
@@ -91,7 +119,7 @@ def prepare(config, action):
 
 
 def checkout(root, path, proposal, patch):
-    # The enclosing private runner directory owns the destination. Never merge into the original.
+    # Test commands only run in an owned detached checkout.
     if path.exists() or path.is_symlink():
         raise ValueError("checkout_already_exists")
     git(root, "worktree", "add", "--detach", str(path), proposal["base"])

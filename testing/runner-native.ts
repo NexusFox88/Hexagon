@@ -49,7 +49,23 @@ try {
   child.stdin.end(JSON.stringify({ base, token, invite }));
   assert.equal((await closed)[0], 0);
   const devices = (await client.listRunners()).runners;
-  assert.equal(devices.length, 1);
+  assert.equal(devices.length, 2);
+  assert(devices.every((device) => device.status === 'revoked'));
+  const shop = devices.find((device) => device.workspace_ref === 'shop')!;
+  const deliveries = await client.listExternalRuns({ workspace_ref: 'delivery-shop' });
+  assert.equal(deliveries.runs.length, 7);
+  for (const r of deliveries.runs) {
+    const { actions } = await client.runnerActions(r.id);
+    assert(actions.every((a) => a.delivery));
+    const end = actions.at(-1)!;
+    if (end.operation === 'push') {
+      assert(end.receipt?.commit);
+      const commit = actions.at(-2)!;
+      const replay = await client.deliverAction(r.id, commit.action_id, 'push', commit.approval!);
+      assert('action_id' in replay && replay.action_id === end.action_id);
+    }
+  }
+  console.log('PASS TypeScript delivery receipts and replay across seven Git scenarios');
   assert.equal(devices[0]?.status, 'revoked');
   const runs = await client.listExternalRuns({ workspace_ref: 'shop' });
   assert.deepEqual(runs.runs.map((r) => r.state).sort(), [
@@ -63,7 +79,7 @@ try {
   ]);
   for (const run of runs.runs) {
     const a = (await client.runnerActions(run.id)).actions[0]!;
-    assert.equal(a.runner_id, devices[0]!.id);
+    assert.equal(a.runner_id, shop.id);
     assert.equal(
       (await client.dispatchAction(run.id, { action_id: a.action_id, task: a.task, runner_id: a.runner_id }))
         .state,

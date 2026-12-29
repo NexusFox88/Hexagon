@@ -74,18 +74,22 @@ export interface SessionInitialization {
 }
 export interface RunnerDevice {
   id: string; workspace_ref: string; platform: 'linux' | 'windows' | 'darwin';
-  tasks: Array<{ id: string; profile: string; mode: 'fixed' | 'git' }>;
+  tasks: Array<{ id: string; profile: string; mode: 'fixed' | 'git'; delivery?: boolean }>;
   status: 'online' | 'offline' | 'expired' | 'revoked';
   last_seen: string; expires_at: string; revoked_at: string | null;
 }
 export interface ActionInput { runner_id: string; action_id: string; task: string }
+export type DeliveryOperation = 'repair' | 'keep' | 'commit' | 'push' | 'undo';
 export interface RunnerAction extends ActionInput {
+  delivery: boolean; operation: 'check' | Exclude<DeliveryOperation, 'keep'>;
+  parent_action: string | null; attempt: number; deadline: string | null;
+  review?: { diff: string; branch: string; remote: string | null; command: string[]; can_repair: boolean } | null;
   run_id: string; profile: string; mode: 'fixed' | 'git';
   state: 'queued' | 'leased' | 'review' | 'running' | 'uncertain' | 'succeeded' | 'failed' | 'cancelled' | 'rejected' | 'abandoned';
   proposal: { base: string; patch: string; revision: string } | null;
   approval: string | null;
   receipt: { state: 'succeeded' | 'failed' | 'cancelled'; stopped: boolean; exit_code: number | null;
-    reason: string; duration_ms: number; output_sha256: string } | null;
+    reason: string; duration_ms: number; output_sha256: string; commit?: string; patch?: string; tests?: { total: number; failed: number; skipped: number } } | null;
   created_at: string; updated_at: string;
 }
 export type ActionDecision = { decision: 'approve' | 'reject'; revision: string } |
@@ -196,6 +200,10 @@ export class Hexagon {
   }
   runnerActions(id: string) {
     return this.request<{ actions: RunnerAction[] }>('GET', `/external-runs/${encodeURIComponent(id)}/actions`);
+  }
+  deliverAction(id: string, action: string, operation: DeliveryOperation, revision: string) {
+    return this.request<RunnerAction | {state: 'completed' | 'failed'; operation: 'keep'}>('POST',
+      `/external-runs/${encodeURIComponent(id)}/actions/${encodeURIComponent(action)}/delivery`, {operation, revision});
   }
   decideAction(id: string, action: string, input: ActionDecision) {
     return this.request<RunnerAction>('POST', `/external-runs/${encodeURIComponent(id)}/actions/${encodeURIComponent(action)}/decision`, input);

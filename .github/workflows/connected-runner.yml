@@ -9,6 +9,7 @@ on:
       - 'modules/execution/**'
       - 'modules/storage/**'
       - 'testing/runner-*'
+      - 'testing/runner_delivery.py'
       - 'sdk/**'
 permissions:
   contents: read

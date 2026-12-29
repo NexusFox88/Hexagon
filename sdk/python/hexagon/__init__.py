@@ -308,6 +308,10 @@ class Hexagon:
     def runner_actions(self, run_id):
         return self.request("GET", f"/external-runs/{quote(run_id, safe='')}/actions")
 
+    def deliver_action(self, run_id, action_id, *, operation, revision):
+        path = f"/external-runs/{quote(run_id, safe='')}/actions/{quote(action_id, safe='')}/delivery"
+        return self.request("POST", path, {"operation": operation, "revision": revision})
+
     def decide_action(self, run_id, action_id, decision):
         path = f"/external-runs/{quote(run_id, safe='')}/actions/{quote(action_id, safe='')}/decision"
         return self.request("POST", path, decision)
