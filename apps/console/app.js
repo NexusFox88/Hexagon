@@ -14,6 +14,7 @@ let supportsBoxlite=false;
 import {setLocalWorkspace,localWorkspace} from './local-workspace.js';
 import {renderSessionHome,renderSessionExample,renderSessionDetail,renderSettings} from './session-console.js';
 import {renderRun} from './run-detail.js';
+import {renderRunners} from './runners.js';
 import {renderTokens} from './tokens.js';
 import {renderOverview,renderExecutionList,renderSetup} from './operations.js';
 import {renderAgents,renderHarnesses,seedAgentConnection} from './agents.js';
@@ -39,6 +40,12 @@ const errors = () => ({
     boxlite_harness_unsupported:t('ui.boxlite_harness_unsupported'),
  tool_runtime_node_required:t('ui.tool_runtime_node_required'), tool_native_credentials_unsupported:t('ui.tool_native_credentials_unsupported'),tool_sandbox_approval_unsupported:t('ui.tool_sandbox_approval_unsupported'),tool_authorization_expired:t('ui.tool_authorization_expired'), native_credential_isolation_unsupported:t('ui.native_credential_isolation_unsupported'),protected_http_retired_use_tools:t('ui.protected_http_retired_use_tools'),legacy_credentials_require_new_session:t('ui.legacy_credentials_require_new_session'), sandbox_quota_exceeded: t("ui.sandbox_quota_exceeded"), sandbox_openssh_unavailable: t("ui.sandbox_openssh_unavailable"), secret_in_use: t("ui.this_secret_is_still_referenced_remove_its_connection_references_before"), secret_disabled: t("ui.this_secret_is_disabled_enable_it_in_secrets_then_verify"), credential_proxy_not_configured: t("ui.legacy_credentials_require_new_session"), session_connection_changed: t("ui.the_connection_or_secret_has_changed_create_a_new_session"), sandbox_creation_unconfirmed: t("ui.creation_is_unconfirmed_the_original_resource_will_be_reconciled_without"), sandbox_deletion_unconfirmed: t("ui.resource_deletion_is_unconfirmed_retry_cleanup_to_reconcile_the_provider"), unauthorized: t("ui.the_api_token_is_invalid_or_revoked_connect_again"), connection_in_use: t("ui.this_connection_is_in_use_close_its_sessions_before_deleting"), validation_required: t("ui.verify_the_current_configuration_and_credentials_before_enabling_this_connection"), invalid_request: t("ui.check_the_input_fields_and_configuration_format"), session_busy: t("ui.this_session_has_active_runs_cancel_them_and_wait_for"), connection_changed_during_validation: t("ui.the_configuration_changed_during_verification_verify_it_again"), active_run: t("ui.finish_the_active_run_first") });
 const errorKeys = {
+    stale_approval:'ui.runner_error_changed',runner_or_run_busy:'ui.runner_error_busy',
+    tests_required:'ui.runner_error_tests',runner_unavailable:'ui.runner_error_revoked',
+    delivery_already_decided:'ui.runner_error_changed',repair_unavailable:'ui.runner_error_expired',
+    workspace_not_granted:'ui.runner_error_workspace',task_not_granted:'ui.runner_error_workspace',
+    runner_receipt_required:'ui.runner_error_receipt',run_not_running:'ui.runner_error_changed',
+    runner_action_not_found:'ui.runner_error_changed',runner_not_found:'ui.runner_error_revoked',
  native_credential_isolation_unsupported:'ui.native_credential_isolation_unsupported',
  tool_native_credentials_unsupported:'ui.tool_native_credentials_unsupported',
  tool_sandbox_approval_unsupported:'ui.tool_sandbox_approval_unsupported',
@@ -307,6 +314,7 @@ async function refresh() {
                 renderConnections();
         }
         else if(requested==='settings'){renderSettings($('content'));}
+        else if (requested==='runners'){await renderRunners($('content'),api,refresh,noticeError);}
         else if (requested==='tokens'){const data=await api('GET','/tokens');if(view===requested&&location.hash===requestedHash)renderTokens($('content'),data,api,refresh,noticeError);}
         else if (requested==='overview') {const data=await api('GET','/overview');if(view===requested&&location.hash===requestedHash)renderOverview($('content'),data,health);}
         else if (requested==='setup') {const [configured,agents,completed]=await Promise.all([api('GET','/connections'),api('GET','/agents'),api('GET','/runs?state=completed&limit=1')]);if(view===requested&&location.hash===requestedHash)renderSetup($('content'),health,configured.connections,agents.agents,completed.runs);}
@@ -981,6 +989,7 @@ const kindTitles = () => ({ sandbox: 'Sandbox', tool: t('ui.kind_tool'), http: t
 const pages = () => ({
     runtime:{title:t('ui.simple_runtime'),subtitle:t('ui.simple_runtime_help'),eyebrow:'',tab:'',scope:''},
     settings:{title:t('ui.simple_settings'),subtitle:'',eyebrow:'',tab:'',scope:''},
+    runners:{title:t(location.hash.includes('?run=')?'ui.runner_detail':'ui.runner_title'),eyebrow:t('ui.simple_runtime'),subtitle:t(location.hash.includes('?run=')?'ui.runner_detail_help':'ui.runner_help'),scope:'',tab:''},
     tokens:{title:t('ui.tokens'),eyebrow:t('ui.workspace_security'),subtitle:t('ui.tokens_help'),tab:t('ui.tokens'),scope:t('ui.workspace_security')},
     overview:{title:t('ui.overview'),eyebrow:t('ui.nav_operations'),subtitle:t('ui.overview_help'),tab:t('ui.overview'),scope:t('ui.nav_operations')},
     sessions:{title:t('ui.sessions'),eyebrow:'',subtitle:t('ui.simple_sessions_help'),tab:t('ui.sessions'),scope:t('ui.nav_operations')},
@@ -1025,19 +1034,19 @@ function navigate(next) {
     const params=new URLSearchParams(query);
     const parent=pageParent(view,params);
     setPageBack(parent);
-    $('breadcrumb-current').textContent = ['sandboxes','models','harnesses','secrets','http'].includes(view)?t('ui.simple_runtime'):'';
+    $('breadcrumb-current').textContent = ['sandboxes','models','harnesses','secrets','http','runners'].includes(view)?t('ui.simple_runtime'):'';
     document.title = `Hexagon · ${page.title}`;
     $('eyebrow').textContent = page.eyebrow;
     $('subtitle').textContent = page.subtitle;$('subtitle').hidden=view==='sessions'&&new URLSearchParams(query).has('id');
-    document.querySelector('[data-view=runtime]')?.classList.toggle('active',['sandboxes','models','harnesses','secrets','http'].includes(view));
+    document.querySelector('[data-view=runtime]')?.classList.toggle('active',['sandboxes','models','harnesses','secrets','http','runners'].includes(view));
     $('journey-path').hidden=true;$('journey-path').replaceChildren();document.querySelector('.section-tabs').hidden=true;
-    if(['sandboxes','models','harnesses','secrets','http'].includes(view)){$('eyebrow').textContent=t('ui.simple_runtime');}
+    if(['sandboxes','models','harnesses','secrets','http','runners'].includes(view)){$('eyebrow').textContent=t('ui.simple_runtime');}
     $('navigation-toggle').setAttribute('aria-expanded','false');$('main-navigation').classList.remove('mobile-open');
     $('section-label').textContent = page.tab;
     $('scope-label').textContent = page.scope;
     $('local-entry')?.remove();
-    $('create').hidden = (view==='sessions'&&new URLSearchParams(query).has('id'))||['fleet', 'quickstart','network','operations','agents','overview','runs','pending','setup','tokens','runtime','settings'].includes(view);
-    document.querySelector('.workspace-toolbar').hidden = ['quickstart','network','operations','agents','harnesses','overview','sessions','runs','pending','setup','tokens','runtime','settings'].includes(view);
+    $('create').hidden = (view==='sessions'&&new URLSearchParams(query).has('id'))||['fleet', 'quickstart','network','operations','agents','overview','runs','pending','setup','tokens','runners','runtime','settings'].includes(view);
+    document.querySelector('.workspace-toolbar').hidden = ['quickstart','network','operations','agents','harnesses','overview','sessions','runs','pending','setup','tokens','runners','runtime','settings'].includes(view);
     if(['tools','secrets'].includes(view)&&new URLSearchParams(query).has('id')){document.querySelector('.workspace-toolbar').hidden=true;$('create').hidden=true;}
     $('create').textContent = view==='sessions'?t('ui.simple_api'):'+ ' + page.create;
     const filters=listFilters.get(next);
@@ -1054,7 +1063,7 @@ function matchesSearch(text) { return String(text).toLowerCase().includes($('sea
 function redraw() {
     if (!token)
         return;
-    if (['network','operations','agents','harnesses','overview','sessions','runs','pending','setup','tokens','runtime','settings'].includes(view)) { refresh(); return; }
+    if (['network','operations','agents','harnesses','overview','sessions','runs','pending','setup','tokens','runners','runtime','settings'].includes(view)) { refresh(); return; }
     if (view === 'quickstart')
         refresh();
     else if (view === 'fleet')
@@ -1076,7 +1085,7 @@ document.querySelector('.skip-link').onclick = event => {
 };
 window.addEventListener('hashchange', () => navigate(location.hash.slice(1)));
 document.addEventListener('keydown', event => {
-    if (event.key === '/' && !['quickstart','network','operations','agents','harnesses','overview','sessions','runs','pending','setup','tokens','runtime','settings'].includes(view) && !modalOpen() && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName) && !$('workspace').hidden) {
+    if (event.key === '/' && !['quickstart','network','operations','agents','harnesses','overview','sessions','runs','pending','setup','tokens','runners','runtime','settings'].includes(view) && !modalOpen() && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName) && !$('workspace').hidden) {
         event.preventDefault();
         $('search').focus();
     }

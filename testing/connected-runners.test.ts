@@ -15,6 +15,7 @@ const spec = {
   tasks: [
     { id: 'verify', profile: '1'.repeat(64), mode: 'fixed' },
     { id: 'review', profile: '2'.repeat(64), mode: 'git' },
+    { id: 'delivery', profile: 'd'.repeat(64), mode: 'git', delivery: true },
   ],
 };
 const proposal = { base: '0'.repeat(40), patch: '3'.repeat(64), revision: '4'.repeat(64) };
@@ -74,6 +75,84 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('connected runner delivery fence
     };
     return { contact, hold, dispatch, run, input, id, token };
   }
+
+  it('starts from the console atomically and restricts device activity to its owner', async () => {
+    const a = await setup();
+    const input = { runner_id: a.id, external_id: randomUUID(), workspace_ref: 'build', task: 'verify' };
+    const begin = (body = input) => admin.request('POST', '/runners/start', body);
+    await expect(backend.request('POST', '/runners/start', input)).rejects.toMatchObject(blocked);
+    const [one, two] = await Promise.all([begin(), begin()]);
+    expect(one.id).toEqual(two.id);
+    const busy = { ...input, external_id: randomUUID() };
+    await expect(begin(busy)).rejects.toMatchObject({ code: 'runner_or_run_busy' });
+    expect(
+      (await admin.listExternalRuns({ executor: 'console', external_id: busy.external_id })).runs,
+    ).toHaveLength(0);
+    await expect(backend.request('GET', '/runners/activity')).rejects.toMatchObject(blocked);
+    const { runs } = await admin.request('GET', '/runners/activity?offset=0');
+    expect(runs[0]).toMatchObject({ run_id: one.id, task: 'verify', state: 'queued' });
+    expect((await other.request('GET', '/runners/activity')).runs).toHaveLength(0);
+    await admin.cancelExternalRun(one.id);
+  });
+
+  it('keeps patch bytes owner-only, rejects command drift and seals a local commit once', async () => {
+    const a = await setup('delivery');
+    await a.dispatch();
+    const held = await a.hold();
+    const review = {
+      diff: '+ owner preview bytes',
+      command: ['pytest', '--junitxml', '{report}'],
+      remote: null,
+      branch: 'main',
+      can_repair: false,
+    };
+    const patch = tokenDigest(review.diff);
+    const revision = tokenDigest(JSON.stringify([a.id, a.run, 'a', 'd'.repeat(64), proposal.base, patch]));
+    const input = { ...held, proposal: { ...proposal, patch, revision }, review };
+    await expect(
+      a.contact('begin', { ...input, review: { ...review, diff: '+ changed' } }),
+    ).rejects.toMatchObject({ code: 'patch_digest_mismatch' });
+    expect((await a.contact('begin', input)).op).toBe('review');
+    expect((await admin.runnerActions(a.run)).actions[0]?.review).toEqual(review);
+    expect((await backend.runnerActions(a.run)).actions[0]).not.toHaveProperty('review');
+    expect(JSON.stringify(await backend.externalEvents(a.run))).not.toContain(review.diff);
+    await expect(other.runnerActions(a.run)).rejects.toMatchObject({ status: 404 });
+    await expect(backend.deliverAction(a.run, 'a', 'commit', revision)).rejects.toMatchObject(blocked);
+    await admin.decideAction(a.run, 'a', { decision: 'approve', revision });
+    const lease = await a.hold();
+    await expect(
+      a.contact('begin', { ...input, ...lease, review: { ...review, command: ['other'] } }),
+    ).rejects.toMatchObject({ code: 'stale_approval' });
+    expect((await a.contact('begin', { ...input, ...lease })).op).toBe('execute');
+    await expect(a.contact('receipt', { ...lease, receipt })).rejects.toMatchObject({
+      code: 'tests_required',
+    });
+    await a.contact('receipt', {
+      ...lease,
+      receipt: { ...receipt, tests: { total: 3, failed: 0, skipped: 0 } },
+    });
+    await expect(admin.deliverAction(a.run, 'a', 'commit', '0'.repeat(64))).rejects.toMatchObject({
+      code: 'stale_approval',
+    });
+    await admin.deliverAction(a.run, 'a', 'commit', revision);
+    await expect(admin.deliverAction(a.run, 'a', 'keep', revision)).rejects.toMatchObject({
+      code: 'delivery_already_decided',
+    });
+    const { action } = await a.contact('poll');
+    const child = { run_id: a.run, action_id: action.action_id, lease_id: action.lease_id };
+    await a.contact('begin', { ...child, proposal: null });
+    await a.contact('receipt', { ...child, receipt: { ...receipt, commit: 'a'.repeat(40) } });
+    await expect(admin.deliverAction(a.run, action.action_id, 'push', revision)).rejects.toMatchObject({
+      status: 409,
+    });
+    for (let n = 0; n < 2; n++)
+      expect(await admin.deliverAction(a.run, action.action_id, 'keep', revision)).toMatchObject({
+        state: 'completed',
+      });
+    expect(
+      (await backend.externalEvents(a.run)).events.filter((e) => e.type === 'run.completed'),
+    ).toHaveLength(1);
+  });
 
   it('consumes an invitation exactly once and checks role, expiry and workspace', async () => {
     await expect(backend.inviteRunner('build')).rejects.toMatchObject(blocked);

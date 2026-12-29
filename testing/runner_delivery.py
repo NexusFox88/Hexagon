@@ -41,7 +41,7 @@ def prepare_shop(module, root):
         if name == "skip":
             argv = [python, "-c", "import sys;open(sys.argv[1],'w').write('<testsuite><testcase><skipped/></testcase></testsuite>')", "{report}"]
         tasks[name] = {"argv": argv, "patch_file": str(patch),
-                       "delivery": {"branch": "main", "remote": "origin",
+                       "delivery": {"branch": "main", "remote": "origin", "allow_binary": name == "verify",
                                     "repair_argv": [python, str(repair), name]}}
     return fixture, remote, patch, fixed, broken, {"root": str(repo), "workspace_ref": "delivery-shop", "tasks": tasks}
 
@@ -82,7 +82,9 @@ def verify_delivery(module, root, owner):
         def submit():
             return owner.deliver_action(run, a["action_id"], operation=operation, revision=a["approval"])
         scheduled = submit()
-        if operation != "keep":
+        if operation == "keep":
+            assert submit() == scheduled
+        else:
             assert submit()["action_id"] == scheduled["action_id"]
             assert tick() == "recorded"
         return latest(run)
@@ -102,6 +104,26 @@ def verify_delivery(module, root, owner):
     step(run, "keep")
     assert head() == head(remote) == first
     print("PASS reject, skip gate, patch-only, no branch or remote changes", flush=True)
+
+    asset = repo / "fixture.bin"
+    asset.write_bytes(b"\x00\x01\x02")
+    module.git(repo, "add", "fixture.bin")
+    binary = module.git(repo, "diff", "--binary", "--cached", "HEAD")
+    assert "GIT binary patch" in binary
+    module.git(repo, "restore", "--staged", "fixture.bin")
+    asset.unlink()
+    from hexagon._runner_delivery import text_patch
+    try:
+        text_patch(binary.encode())
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("binary transfer enabled without consent")
+    run = begin("verify", fixed + "\n" + binary + "\n\n")
+    assert decide(run)["receipt"]["tests"]["total"] == 3
+    step(run, "keep")
+    assert head() == first and not asset.exists()
+    print("PASS binary review requires opt-in, applies only in a detached checkout", flush=True)
 
     run = begin("verify", fixed)
     decide(run)

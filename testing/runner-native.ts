@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { once } from 'node:events';
 import assert from 'node:assert/strict';
@@ -29,6 +31,13 @@ try {
     tokenDigest(token),
     tenant,
   ]);
+  if (process.env.HEXAGON_RUNNER_BROWSER) {
+    // The packaged Console serves this same module from its immutable release directory.
+    const vendor = createRequire(import.meta.url).resolve('marked');
+    app.get('/console/vendor/marked.js', async (_request, reply) =>
+      reply.type('text/javascript').send(await readFile(vendor)),
+    );
+  }
   const base = await app.listen({ host: '127.0.0.1', port: 0 });
   const client = new Hexagon(base, token);
   const { code: invite } = await client.inviteRunner('shop');
@@ -53,7 +62,7 @@ try {
   assert(devices.every((device) => device.status === 'revoked'));
   const shop = devices.find((device) => device.workspace_ref === 'shop')!;
   const deliveries = await client.listExternalRuns({ workspace_ref: 'delivery-shop' });
-  assert.equal(deliveries.runs.length, 7);
+  assert.equal(deliveries.runs.length, 8);
   for (const r of deliveries.runs) {
     const { actions } = await client.runnerActions(r.id);
     assert(actions.every((a) => a.delivery));
@@ -65,7 +74,7 @@ try {
       assert('action_id' in replay && replay.action_id === end.action_id);
     }
   }
-  console.log('PASS TypeScript delivery receipts and replay across seven Git scenarios');
+  console.log('PASS TypeScript delivery receipts and replay across eight Git scenarios');
   assert.equal(devices[0]?.status, 'revoked');
   const runs = await client.listExternalRuns({ workspace_ref: 'shop' });
   assert.deepEqual(runs.runs.map((r) => r.state).sort(), [
@@ -87,6 +96,11 @@ try {
     );
   }
   console.log('PASS TypeScript cross-check of all seven Python runs');
+  if (process.env.HEXAGON_RUNNER_BROWSER) {
+    const browserModule = './runner-console.mjs';
+    const { exercise } = await import(browserModule);
+    await exercise({ base, token, python, client });
+  }
 } finally {
   await app.close();
   await db.end();

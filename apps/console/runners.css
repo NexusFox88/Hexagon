@@ -1,0 +1,265 @@
+.runner-screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  padding: 8px 0 32px;
+  overflow-wrap: anywhere;
+}
+.runner-section,
+.runner-empty,
+.runner-modal .dialog-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-content: start;
+}
+.runner-section h2,
+.runner-empty h3,
+.runner-screen p,
+.runner-modal p,
+.runner-empty ol,
+.runner-diff {
+  margin: 0;
+}
+.runner-screen h2,
+.runner-empty h3 {
+  font-family: var(--console-font-family-display);
+  font-size: var(--console-type-section-size);
+  line-height: var(--console-type-section-line-height);
+  font-weight: var(--console-type-section-weight);
+  letter-spacing: var(--console-type-section-tracking);
+}
+.runner-empty {
+  padding: 32px;
+  border: 1px solid var(--line);
+  gap: 8px;
+}
+.runner-empty ol {
+  padding: 12px 0 0 20px;
+  display: grid;
+  gap: 8px;
+}
+.runner-heading,
+.runner-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.runner-heading {
+  justify-content: space-between;
+  gap: 12px;
+}
+.runner-actions .button-link,
+.runner-screen button {
+  white-space: normal;
+  height: auto;
+  min-height: 32px;
+}
+.runner-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 32px;
+  border-block: 1px solid var(--line);
+  padding: 16px 0;
+}
+.runner-info,
+.runner-name,
+.runner-table details[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+}
+.runner-screen code,
+.runner-diff,
+.runner-command,
+.runner-counts,
+.runner-table summary,
+.runner-name strong {
+  font-family: var(--console-font-family-mono);
+  font-weight: 400;
+  font-size: var(--console-type-code-size);
+  line-height: var(--console-type-code-line-height);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.runner-command,
+.runner-diff {
+  display: block;
+  padding: 12px 16px;
+  background: var(--tone-canvas);
+  border: 1px solid var(--line);
+}
+.runner-diff {
+  padding: 12px 0;
+  max-height: 55dvh;
+  overflow: auto;
+  tab-size: 4;
+}
+.runner-diff span {
+  display: block;
+  padding: 0 16px;
+  min-height: var(--console-type-code-line-height);
+}
+.runner-diff .added {
+  background: var(--tone-green-bg);
+  color: var(--tone-green);
+}
+.runner-diff .removed {
+  background: var(--tone-red-bg);
+  color: var(--tone-red);
+}
+.runner-diff .range {
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue);
+}
+.runner-table table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+.runner-table td,
+.runner-table th,
+.runner-table .hint {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.runner-table summary {
+  cursor: pointer;
+}
+.runner-table .runner-name .badge {
+  width: fit-content;
+}
+.runner-modal .dialog-body label {
+  margin: 0 0 -8px;
+}
+.runner-modal .dialog-body {
+  overflow-wrap: anywhere;
+}
+.runner-check[role='checkbox'] {
+  display: flex;
+  gap: 8px;
+  text-align: left;
+  align-items: center;
+  justify-content: start;
+  height: auto;
+  min-height: 36px;
+}
+.runner-check:before {
+  content: '';
+  display: block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--tone-border-strong);
+}
+.runner-check[aria-checked='true']:before {
+  outline: 2px solid var(--surface);
+  outline-offset: -3px;
+  background: var(--ink);
+  border-color: var(--ink);
+}
+@media (max-width: 1000px) {
+  .runner-table table,
+  .runner-table tbody,
+  .runner-table tr,
+  .runner-table td {
+    display: block;
+    min-width: 0;
+    width: auto;
+    height: auto;
+  }
+  .runner-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .runner-table tr {
+    padding: 12px;
+    display: grid;
+    gap: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .runner-table tr:last-child {
+    border: 0;
+  }
+  .runner-table tr td {
+    display: grid;
+    grid-template-columns: minmax(70px, 25%) minmax(0, 1fr);
+    align-items: start;
+    justify-items: start;
+    gap: 8px;
+    text-align: left;
+    padding: 0;
+    border: 0;
+  }
+  .runner-table td:before {
+    content: attr(data-label);
+    font: var(--console-type-meta-size) / var(--console-type-meta-line-height) var(--console-font-family-body);
+    color: var(--muted);
+  }
+}
+@media (max-width: 660px) {
+  .runner-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .runner-empty {
+    padding: 16px;
+  }
+  .runner-diff span {
+    padding-inline: 8px;
+  }
+  .runner-heading {
+    align-items: flex-start;
+  }
+  .runner-screen {
+    gap: 24px;
+  }
+}
+.runner-identifiers summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-family: var(--console-font-family-mono);
+  font-size: var(--console-type-code-size);
+}
+.runner-identifiers[open] .runner-grid {
+  margin-top: 12px;
+}
+#workspace #content .runner-table table {
+  min-width: 0;
+}
+#workspace #content .runner-table td {
+  white-space: normal;
+  height: auto;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+#workspace #content .runner-table .runner-name span.hint {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+@media (max-width: 1000px) {
+  #workspace #content .runner-table {
+    max-height: none;
+  }
+  #workspace #content .runner-table table {
+    display: block;
+  }
+  #workspace #content .runner-table tr td {
+    min-width: 0;
+    border: 0;
+    overflow: visible;
+    padding: 4px;
+    white-space: normal;
+    max-width: 100%;
+    height: auto;
+  }
+}

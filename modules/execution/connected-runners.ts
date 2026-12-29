@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { transaction } from '../storage/database.js';
 import { tokenDigest } from '../credentials/api-auth.js';
 import { ExecutionError } from './errors.js';
-import { checkPayload, read, record } from './external-runs.js';
+import { checkPayload, createExternal, read, record } from './external-runs.js';
 
 const label = z
   .string()
@@ -258,69 +258,77 @@ export class ConnectedRunners {
       if (pending) {
         await read(db, tenant, pending.run_id, true);
         const a = await action(db, tenant, pending);
-        if (['queued', 'review', 'leased'].includes(a.state))
+        if (['queued', 'review', 'leased'].includes(a.state)) {
           await transition(db, tenant, a, 'rejected', { reason: 'revoked' });
+          if (a.delivery)
+            await record(db, tenant, a.run_id, 'failed', 'run.failed', null, { reason: 'revoked' });
+        }
         if (a.state === 'running') await transition(db, tenant, a, 'uncertain', { reason: 'revoked' });
       }
       return device;
     });
   }
 
+  async start(tenant: string, input: unknown) {
+    const { runner_id, workspace_ref, external_id, task } = z
+      .object({ runner_id: uuid, workspace_ref: ref, external_id: uuid, task: label })
+      .strict()
+      .parse(input);
+    return transaction(this.pool, async (db) => {
+      const { run } = await createExternal(db, tenant, { executor: 'console', external_id, workspace_ref });
+      await this.dispatchInTransaction(db, tenant, run.id, { runner_id, task, action_id: 'start' });
+      return run;
+    });
+  }
+
   async dispatch(tenant: string, runId: string, input: unknown) {
+    return transaction(this.pool, (db) => this.dispatchInTransaction(db, tenant, runId, input));
+  }
+
+  private async dispatchInTransaction(db: Db, tenant: string, runId: string, input: unknown) {
     const m = z.object({ runner_id: uuid, action_id: label, task: label }).strict().parse(input);
     checkPayload([m.task, m.action_id]);
-    return transaction(this.pool, async (db) => {
-      const device = (
-        await db.query(
-          `SELECT ${deviceFields} FROM connected_runners
+    const device = (
+      await db.query(
+        `SELECT ${deviceFields} FROM connected_runners
         WHERE tenant_id=$1 AND id=$2 FOR UPDATE`,
-          [tenant, m.runner_id],
-        )
-      ).rows[0];
-      if (!device) fail('runner_not_found', 404);
-      const run = await read(db, tenant, uuid.parse(runId), true);
-      const prior = (
-        await db.query(
-          `SELECT ${fields} FROM runner_actions WHERE tenant_id=$1 AND run_id=$2 AND action_id=$3`,
-          [tenant, runId, m.action_id],
-        )
-      ).rows[0];
-      if (prior) {
-        if (prior.runner_id !== m.runner_id || prior.task !== m.task) fail('action_id_conflict');
-        return prior;
-      }
-      if (run.state !== 'running') fail('run_not_running');
-      if (device.workspace_ref !== run.workspace_ref) fail('workspace_not_granted', 403);
-      if (['expired', 'revoked'].includes(device.status)) fail('runner_unavailable');
-      const profile = catalog.parse(device.tasks).find((t) => t.id === m.task);
-      if (!profile) fail('task_not_granted', 403);
-      if (profile.delivery && profile.mode !== 'git') fail('invalid_delivery');
-      const existing = (
-        await db.query('SELECT delivery FROM runner_actions WHERE tenant_id=$1 AND run_id=$2 LIMIT 1', [
-          tenant,
-          runId,
-        ])
-      ).rows[0];
-      if (existing && (profile.delivery || existing.delivery)) fail('delivery_requires_decision');
-      const row = (
-        await db.query<Action>(
-          `INSERT INTO runner_actions(tenant_id,run_id,action_id,runner_id,task,profile,mode,state,delivery)
+        [tenant, m.runner_id],
+      )
+    ).rows[0];
+    if (!device) fail('runner_not_found', 404);
+    const run = await read(db, tenant, uuid.parse(runId), true);
+    const prior = (
+      await db.query(
+        `SELECT ${fields} FROM runner_actions WHERE tenant_id=$1 AND run_id=$2 AND action_id=$3`,
+        [tenant, runId, m.action_id],
+      )
+    ).rows[0];
+    if (prior) {
+      if (prior.runner_id !== m.runner_id || prior.task !== m.task) fail('action_id_conflict');
+      return prior;
+    }
+    if (run.state !== 'running') fail('run_not_running');
+    if (device.workspace_ref !== run.workspace_ref) fail('workspace_not_granted', 403);
+    if (['expired', 'revoked'].includes(device.status)) fail('runner_unavailable');
+    const profile = catalog.parse(device.tasks).find((t) => t.id === m.task);
+    if (!profile) fail('task_not_granted', 403);
+    if (profile.delivery && profile.mode !== 'git') fail('invalid_delivery');
+    const existing = (
+      await db.query('SELECT delivery FROM runner_actions WHERE tenant_id=$1 AND run_id=$2 LIMIT 1', [
+        tenant,
+        runId,
+      ])
+    ).rows[0];
+    if (existing && (profile.delivery || existing.delivery)) fail('delivery_requires_decision');
+    const row = (
+      await db.query<Action>(
+        `INSERT INTO runner_actions(tenant_id,run_id,action_id,runner_id,task,profile,mode,state,delivery)
         VALUES($1,$2,$3,$4,$5,$6,$7,'queued',$8) ON CONFLICT DO NOTHING RETURNING ${internal}`,
-          [
-            tenant,
-            runId,
-            m.action_id,
-            m.runner_id,
-            m.task,
-            profile.profile,
-            profile.mode,
-            !!profile.delivery,
-          ],
-        )
-      ).rows[0];
-      if (!row) fail('runner_or_run_busy');
-      return transition(db, tenant, row, 'queued');
-    });
+        [tenant, runId, m.action_id, m.runner_id, m.task, profile.profile, profile.mode, !!profile.delivery],
+      )
+    ).rows[0];
+    if (!row) fail('runner_or_run_busy');
+    return transition(db, tenant, row, 'queued');
   }
 
   async activity(tenant: string, input: unknown) {
@@ -329,7 +337,7 @@ export class ConnectedRunners {
       .strict()
       .parse(input);
     const { rows } = await this.pool.query(
-      `SELECT r.id,r.workspace_ref,r.executor,r.external_id,r.state AS run_state,
+      `SELECT r.id AS run_id,r.workspace_ref,r.executor,r.external_id,r.state AS run_state,
       a.runner_id,a.action_id,a.state,a.task,a.operation,a.updated_at,a.delivery,a.attempt
       FROM external_runs r JOIN LATERAL (
         SELECT * FROM runner_actions WHERE tenant_id=r.tenant_id AND run_id=r.id ORDER BY created_at DESC LIMIT 1
@@ -382,8 +390,21 @@ export class ConnectedRunners {
         if (prior.operation !== operation) fail('delivery_already_decided');
         return prior;
       }
-      if (run.state !== 'running') fail('run_not_running');
-      if (operation === 'keep' && a.operation === 'check' && ['succeeded', 'failed'].includes(a.state)) {
+      if (run.state !== 'running') {
+        if (operation === 'keep' && ['completed', 'failed'].includes(run.state)) {
+          const priorKeep = await db.query(
+            "SELECT 1 FROM external_run_events WHERE tenant_id=$1 AND run_id=$2 AND sequence=$3 AND data->>'decision'='keep' AND data->>'action_id'=$4",
+            [tenant, a.run_id, run.last_id, a.action_id],
+          );
+          if (priorKeep.rowCount) return { state: run.state, operation };
+        }
+        fail('run_not_running');
+      }
+      if (
+        operation === 'keep' &&
+        ((a.operation === 'check' && ['succeeded', 'failed'].includes(a.state)) ||
+          (a.operation === 'commit' && a.state === 'succeeded' && a.receipt?.commit))
+      ) {
         const state = a.state === 'succeeded' ? 'completed' : 'failed';
         await record(db, tenant, a.run_id, state, 'run.' + state, null, {
           action_id: a.action_id,
@@ -453,6 +474,7 @@ export class ConnectedRunners {
       if (a.state !== 'review' || run.state !== 'running' || a.proposal?.revision !== decision.revision)
         fail('stale_approval');
       const approved = decision.decision === 'approve';
+      if (approved && a.deadline && Date.now() >= a.deadline.getTime()) fail('repair_unavailable');
       await db.query(
         'UPDATE runner_actions SET approval=$4 WHERE tenant_id=$1 AND run_id=$2 AND action_id=$3',
         [tenant, a.run_id, a.action_id, approved ? decision.revision : null],
@@ -540,7 +562,21 @@ export class ConnectedRunners {
           if (a.delivery !== !!m.review) fail('review_required');
           if (m.review) {
             checkPayload(m.review);
-            if (tokenDigest(m.review.diff) !== m.proposal.patch) fail('patch_digest_mismatch');
+            if (Buffer.byteLength(m.review.diff) > 32768 || tokenDigest(m.review.diff) !== m.proposal.patch)
+              fail('patch_digest_mismatch');
+            const expected = tokenDigest(
+              JSON.stringify([
+                a.runner_id,
+                a.run_id,
+                a.action_id,
+                a.profile,
+                m.proposal.base,
+                m.proposal.patch,
+              ]),
+            );
+            if (expected !== m.proposal.revision) fail('stale_approval');
+            if (a.proposal?.revision === m.proposal.revision && !isDeepStrictEqual(a.review, m.review))
+              fail('stale_approval');
           }
           if (
             a.approval !== m.proposal.revision ||

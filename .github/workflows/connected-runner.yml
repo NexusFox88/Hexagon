@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/connected-runner.yml'
       - 'apps/control-plane/**'
+      - 'apps/console/**'
+      - 'examples/external-runs/**'
       - 'modules/execution/**'
       - 'modules/storage/**'
       - 'testing/runner-*'
@@ -36,6 +38,8 @@ jobs:
       - run: npm ci
       - run: npm --prefix sdk/typescript run build
       - run: python -m pip install --no-deps --target "${{ runner.temp }}/runner-sdk" ./sdk/python
+      - run: npm install --prefix "${{ runner.temp }}/runner-browser" --no-save --no-audit --no-fund --ignore-scripts playwright-core@1.56.1
       - run: python testing/runner-ci.py
         env:
+          HEXAGON_RUNNER_BROWSER: ${{ runner.temp }}/runner-browser/node_modules/playwright-core
           HEXAGON_TEST_PYTHON_PATH: ${{ runner.temp }}/runner-sdk

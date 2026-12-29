@@ -5,6 +5,7 @@ export function pageParent(view, params) {
  if(view==='secrets'&&params.has('id'))return ['#secrets','ui.credentials_secrets'];
  if(view==='tools'&&params.has('id'))return ['#tools','ui.tool_usage_back'];
  if(view==='fleet'&&params.has('session'))return ['#fleet','ui.back_fleet'];
+ if(view==='runners'&&params.has('run'))return ['#runners','ui.runner_back'];
  if(view==='runs'&&params.has('id'))return ['#runs','ui.back_runs'];
  if(view==='agents'&&(params.has('id')||params.has('new')))return ['#agents','ui.back_agents'];
  if(view==='quickstart'){

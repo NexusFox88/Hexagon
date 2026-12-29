@@ -108,36 +108,38 @@ export async function record(
   return { run, event };
 }
 
+export async function createExternal(db: pg.PoolClient, tenant: string, input: unknown) {
+  const { executor, external_id, workspace_ref = null } = start.parse(input);
+  checkPayload([executor, external_id, workspace_ref]);
+  const id = randomUUID();
+  const inserted = await db.query(
+    `INSERT INTO external_runs(tenant_id,id,executor,external_id,workspace_ref,state)
+         VALUES ($1,$2,$3,$4,$5,'running') ON CONFLICT(tenant_id,executor,external_id) DO NOTHING`,
+    [tenant, id, executor, external_id, workspace_ref],
+  );
+  if (inserted.rowCount) {
+    const { run } = await record(db, tenant, id, 'running', 'run.started', null, {
+      executor,
+      external_id,
+      workspace_ref,
+    });
+    return { created: true, run };
+  }
+  const run = (
+    await db.query<Row>(
+      `SELECT ${projection} FROM external_runs WHERE tenant_id=$1 AND executor=$2 AND external_id=$3`,
+      [tenant, executor, external_id],
+    )
+  ).rows[0]!;
+  if (run.workspace_ref !== workspace_ref) throw new ExecutionError('external_id_conflict', 409);
+  return { created: false, run };
+}
+
 export class ExternalRuns {
   constructor(private pool: pg.Pool) {}
 
   async create(tenant: string, input: unknown) {
-    const { executor, external_id, workspace_ref = null } = start.parse(input);
-    checkPayload([executor, external_id, workspace_ref]);
-    return transaction(this.pool, async (db) => {
-      const id = randomUUID();
-      const inserted = await db.query(
-        `INSERT INTO external_runs(tenant_id,id,executor,external_id,workspace_ref,state)
-         VALUES ($1,$2,$3,$4,$5,'running') ON CONFLICT(tenant_id,executor,external_id) DO NOTHING`,
-        [tenant, id, executor, external_id, workspace_ref],
-      );
-      if (inserted.rowCount) {
-        const { run } = await record(db, tenant, id, 'running', 'run.started', null, {
-          executor,
-          external_id,
-          workspace_ref,
-        });
-        return { created: true, run };
-      }
-      const run = (
-        await db.query<Row>(
-          `SELECT ${projection} FROM external_runs WHERE tenant_id=$1 AND executor=$2 AND external_id=$3`,
-          [tenant, executor, external_id],
-        )
-      ).rows[0]!;
-      if (run.workspace_ref !== workspace_ref) throw new ExecutionError('external_id_conflict', 409);
-      return { created: false, run };
-    });
+    return transaction(this.pool, (db) => createExternal(db, tenant, input));
   }
 
   get(tenant: string, id: string) {

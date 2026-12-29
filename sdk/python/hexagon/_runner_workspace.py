@@ -56,10 +56,12 @@ def profile(config):
                    key, spec, exe.stat().st_ino, exe.stat().st_mtime_ns]
         if "delivery" in spec:
             opts = spec["delivery"]
-            if mode != "git" or set(opts) - {"branch", "remote", "repair_argv"}:
+            if mode != "git" or set(opts) - {"branch", "remote", "repair_argv", "allow_binary"}:
                 raise ValueError("invalid_delivery")
             if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._/-]{0,95}", opts.get("branch", "")):
                 raise ValueError("invalid_branch")
+            if type(opts.get("allow_binary", False)) is not bool:
+                raise ValueError("invalid_binary_policy")
             git(root, "check-ref-format", "--branch", opts["branch"])
             if not any("{report}" in arg for arg in argv):
                 raise ValueError("junit_report_required")

@@ -19,9 +19,9 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def text_patch(patch):
+def text_patch(patch, allow_binary=False):
     text = patch.decode("utf-8")
-    if (len(patch) > 32768 or SECRET.search(text) or "GIT binary patch" in text or
+    if (len(patch) > 32768 or SECRET.search(text) or ("GIT binary patch" in text and not allow_binary) or
             re.search(r"[\x00-\x08\x0b-\x0c\x0e-\x1f\u202a-\u202e\u2066-\u2069]", text)):
         raise ValueError("unsafe_review")
     return text
@@ -37,16 +37,29 @@ def verified_tests(report):
     if not report.is_file() or report.is_symlink() or report.stat().st_size > 4 * 1024 * 1024:
         return counts
     source = report.read_bytes()
-    if b"<!DOCTYPE" in source.upper():
+    if b"<!DOCTYPE" in source.upper() or b"\x00" in source:
         return counts
     try:
         xml = ET.fromstring(source)
-    except ET.ParseError:
+    except (ET.ParseError, LookupError, ValueError):
+        return counts
+    if xml.tag not in ("testsuites", "testsuite"):
         return counts
     for case in xml.iter("testcase"):
         counts["total"] += 1
         counts["failed"] += int(case.find("failure") is not None or case.find("error") is not None)
         counts["skipped"] += int(case.find("skipped") is not None or case.get("status") in ("skipped", "notrun"))
+    # Reject truncated or contradictory aggregate reports even when the command exited zero.
+    for suite in xml.iter():
+        if suite.tag not in ("testsuite", "testsuites"):
+            continue
+        cases = list(suite.iter("testcase"))
+        if any(attr in suite.attrib and suite.attrib[attr] != str(expected) for attr, expected in (
+            ("tests", len(cases)), ("failures", sum(c.find("failure") is not None for c in cases)),
+            ("errors", sum(c.find("error") is not None for c in cases)),
+            ("skipped", sum(c.find("skipped") is not None for c in cases)),
+        )):
+            return {"total": 0, "failed": 0, "skipped": 0}
     return counts
 
 
@@ -106,7 +119,7 @@ class Delivery:
             expected = self.commit if self.kind in ("push", "undo") else self.saved["base"]
             if proposal["base"] != expected:
                 raise ValueError("base_changed")
-        text = text_patch(patch)
+        text = text_patch(patch, self.options.get("allow_binary", False))
         if SECRET.search(json.dumps(self.spec["argv"])):
             raise ValueError("unsafe_command")
         self.patch = patch
@@ -117,7 +130,7 @@ class Delivery:
         return None, None
 
     def snapshot(self):
-        data = {"base": self.base, "diff": text_patch(self.patch), "tree": self.tree,
+        data = {"base": self.base, "diff": text_patch(self.patch, self.options.get("allow_binary", False)), "tree": self.tree,
                 "profile": self.a["profile"], "kind": self.kind, "commit": self.commit,
                 "revision": self.a["approval"], "feedback": self.observation}
         self.db.execute("INSERT INTO snapshots VALUES(?,?,?)",
@@ -142,6 +155,12 @@ class Delivery:
         with tempfile.TemporaryDirectory(dir=self.service.directory) as scratch:
             report = Path(scratch) / "results.xml"
             argv = [arg.replace("{report}", str(report)) for arg in self.spec["argv"]]
+            signal = heartbeat()
+            if signal != "continue":
+                return outcome(signal)
+            timeout = min(timeout, self.deadline - time.time())
+            if timeout <= 0:
+                return outcome("timeout")
             result = execute(argv, directory, timeout, heartbeat, self.capture)
             counts = verified_tests(report)
             result["tests"] = counts
@@ -162,7 +181,7 @@ class Delivery:
         with tempfile.TemporaryDirectory(dir=self.service.directory) as scratch:
             inputs = Path(scratch) / "feedback.json"
             output = Path(scratch) / "proposal.patch"
-            inputs.write_text(json.dumps({"base": self.base, "diff": text_patch(self.patch),
+            inputs.write_text(json.dumps({"base": self.base, "diff": text_patch(self.patch, self.options.get("allow_binary", False)),
                               "output": self.saved["feedback"], "tests": self.previous["tests"],
                               "attempt": self.a["attempt"]}), encoding="utf-8")
             result = execute([*self.options["repair_argv"], str(inputs), str(output)], scratch, timeout, heartbeat)
@@ -170,7 +189,7 @@ class Delivery:
                 if not output.is_file() or output.is_symlink() or output.stat().st_size > 32768:
                     return outcome("repair_failed")
                 patch = output.read_bytes()
-                text_patch(patch)
+                text_patch(patch, self.options.get("allow_binary", False))
                 if not patch or self.patch == patch:
                     return outcome("repair_failed")
                 self.patch = patch
@@ -186,7 +205,7 @@ class Delivery:
             return outcome("workspace_changed")
         if self.kind != "commit" and self.remote:
             tip = git(root, "ls-remote", "--refs", self.remote, "refs/heads/" + self.branch).split()
-            if tip and tip[0].decode() != self.base:
+            if (not tip and self.kind == "push") or (tip and tip[0].decode() != self.base):
                 return outcome("remote_changed")
         signal = heartbeat()
         if signal != "continue":
@@ -219,7 +238,7 @@ class Delivery:
         if not HASH.fullmatch(oid) or git(root, "rev-parse", "HEAD").decode() != parent:
             return outcome("workspace_changed")
         try:
-            git(root, "merge", "--ff-only", "--no-edit", oid)
+            git(root, "merge", "--ff-only", "--no-overwrite-ignore", "--no-edit", oid)
             if git(root, "rev-parse", "HEAD").decode() != oid:
                 raise RuntimeError("merge_not_confirmed")
         except (ValueError, OSError, subprocess.SubprocessError) as error:
