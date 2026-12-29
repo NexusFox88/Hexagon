@@ -37,6 +37,10 @@ jobs:
           gh release download sdk-v0.2.0 --dir files --pattern 'hexagon*'
           node --import tsx tooling/check-sdk-archives.ts files
           (cd files && sha256sum --check ../sdk/release/0.2.0.sha256)
+      - name: Check a clean install from the public release
+        run: |
+          python3 -m unittest discover -s testing/sdk_release
+          python3 testing/sdk_release/consumer.py github
   python:
     needs: verify
     if: inputs.publish_python

@@ -25,3 +25,33 @@ Each installed SDK started its own E2B session with Pi 1.5.2 and MiniMax-M3. Eac
 Mounted the [optional adapter](../../examples/devpilot/README.md) in a private checkout of itsmeavanish/Neo--DevPilot-Agent at `aecb25dd44221dd1df0abdf38ee41ca1ca1864bb`. The upstream application ran with its lifespan enabled. ReAct and Claude Code both used a real model, edited the target file and passed all three fixture tests independently. The patched app returned 13 and 7 timeline events respectively in one run. Counts vary by model execution.
 
 The authenticated reader reopened the same timeline. Missing credentials, a foreign executor and a changed request under an existing key were rejected. TypeScript passed and both Android and iOS Metro exports included the mobile SDK and route. This covers an isolated integration, including upstream handlers. Physical devices, upstream deployment and customer production traffic were outside this run.
+
+## Public download and combined outage
+
+[GitHub SDKs 0.2.0](https://github.com/NexusFox88/Hexagon/releases/tag/sdk-v0.2.0) points to `cd55670`. The [main verification](https://github.com/NexusFox88/Hexagon/actions/runs/52474475384), [native Windows and Linux checks](https://github.com/NexusFox88/Hexagon/actions/runs/52474475335) and [archive verification](https://github.com/NexusFox88/Hexagon/actions/runs/52475013334) passed. The archive job ran with Python upload disabled.
+
+An anonymous download of all three archives matched every hash. The source build and the wheel installed the same Python modules. The two README programs ran from independent installs. Each language read the other program's completed job. Both languages passed the lost-response and crash drill again with these public downloads.
+
+In a second real E2B trial, each client started a fresh session with an uploaded file, submitted work and disconnected its reader. During the first run we killed the isolated production API process and immediately stopped its dedicated PostgreSQL cluster. After restarting both, the same idempotency key returned the original run. The time to recover the API and identify the original job differs from the time to take over its execution.
+
+| Submitting SDK | Process kill to confirmed original ID | First running event to next worker claim | Replay rows across both turns |
+| --- | ---: | ---: | ---: |
+| Python | 1.334 s | 60.794 s | 57 and 22 |
+| TypeScript | 1.998 s | 60.469 s | 67 and 21 |
+
+The second interval starts at the persisted running event shortly before the kill. The [worker lease](../../modules/execution/worker.ts) lasts 60 seconds. These are individual observations. Both clients recovered identical event IDs and types from the saved cursor with no duplicates. Both follow-ups returned the correct file value. Both additional sandbox deletions completed. Across both rounds there were four completed creates and four completed deletes.
+
+The patched DevPilot frontend's own API helpers submitted both jobs to the actual backend over loopback. The Node test supplied in-memory mobile storage and platform bindings. The two live handlers produced 11 and 7 events in this trial. Each passed the three unchanged fixture tests. A fresh DevPilot process with the same installation identity returned the original run and timeline on resubmission. Both rejected a changed payload with 409. A clean application of the local patch to the pinned source passed npm ci, TypeScript and both mobile exports. This verified replay after a completed job. A worker killed during an unconfirmed tool operation still requires reconciliation.
+
+## Reproduce the consumer check
+
+From a checkout containing [consumer.py](../sdk_release/consumer.py), run the following with Python 3.10+, Node 22.19+ and npm. Supply a production build with its dependencies installed and PostgreSQL tools on PATH for the optional fault drill on macOS or Linux.
+
+```sh
+python3 -m unittest discover -s testing/sdk_release
+python3 testing/sdk_release/consumer.py github
+python3 testing/sdk_release/consumer.py github --bundle /absolute/path/to/server
+python3 testing/sdk_release/consumer.py registries
+```
+
+Six offline verification tests passed. The GitHub check passed including the fault drill. The registry check returned HTTP 404 for both version endpoints at this checkpoint and exited nonzero. It fetches only from the specified source and verifies the release manifest before installing either client. Public availability on each registry still needs its own confirmation.
