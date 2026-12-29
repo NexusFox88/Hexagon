@@ -6,6 +6,8 @@ An external run records work your backend already owns. A background job can exp
 
 Use a managed Session and Run when Hexagon should dispatch work to a Sandbox. External records never enter that queue. They require no model, cloud account, Sandbox or device registration.
 
+For new integrations, start with the [three-line worker adapter](agent-sdk.md) and the browser and React Native timeline. The methods below expose the underlying protocol.
+
 ## Try it with a file
 
 Use a private test workspace with the matching local control plane running. The commands below run at the root of a built local distribution. For a source checkout, build the TypeScript SDK first with `npm --prefix sdk/typescript run build`. The Python client requires Python 3.10+. The SQLite observer uses Node's built-in SQLite module, tested on Node 24.8.0. On Node 20 supply your own timeline store.

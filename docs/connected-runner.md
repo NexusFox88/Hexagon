@@ -4,6 +4,8 @@ Use a Connected Runner when the files or tools you need already live on a workst
 
 **Source preview.** Use a matching control plane and SDK from this checkout. The v0.1.1 installer and existing registry packages predate this capability. No model, sandbox account, inbound listener on the workstation or cloud API key is required. A task executes with the local OS user's permissions. Use a dedicated low-privilege account and trusted code. For untrusted jobs, select a sandbox instead.
 
+The [workspace SDK](agent-sdk.md#from-a-proposed-edit-to-a-github-draft) accepts tracked file changes or an existing patch, configures a local review task and can open a GitHub draft on explicit request after a verified push.
+
 ## Review a change in the Console
 
 Start a matching [local control plane](local-installation.md) from source. Use an owner session. With Git, Python and pytest available, prepare the [shipping example](../examples/external-runs/review_shop.py) from the repository root. Choose a new directory outside any checkout.
