@@ -1,0 +1,51 @@
+"""Disposable PostgreSQL and pinned business fixture for native hosted runners."""
+import hashlib
+import os
+from pathlib import Path
+import secrets
+import socket
+import subprocess
+import sys
+import tempfile
+from urllib.request import urlopen
+
+SOURCE = ("https://raw.githubusercontent.com/itsmeavanish/Neo--DevPilot-Agent/"
+          "aecb25dd44221dd1df0abdf38ee41ca1ca1864bb/tests/fixture_repo.py")
+
+
+def run(root):
+    with urlopen(SOURCE, timeout=30) as response:
+        fixture = response.read()
+    if hashlib.sha256(fixture).hexdigest() != "4429fce17bf681c6e47ab6bbe49c5d61b6f699ee6d5fe01ece2a812a27355ea3":
+        raise ValueError("upstream fixture changed")
+    (root / "fixture_repo.py").write_bytes(fixture)
+    if os.name == "nt":
+        candidates = sorted(Path(os.environ["ProgramFiles"]).glob("PostgreSQL/*/bin/pg_ctl.exe"))
+        pg = candidates[-1].parent
+    else:
+        pg = Path(subprocess.check_output(["pg_config", "--bindir"], text=True).strip())
+    db = root / "postgres"
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    password = secrets.token_hex(24)
+    secret = root / "init-password"
+    secret.write_text(password + "\n")
+    subprocess.run([pg / "initdb", "-D", db, "-U", "postgres", "-E", "UTF8", "--locale=C",
+                    "-A", "scram-sha-256", "--pwfile", secret], check=True, stdout=subprocess.DEVNULL)
+    secret.unlink()
+    ctl = [pg / "pg_ctl", "-D", db]
+    subprocess.run([*ctl, "-o", f"-h 127.0.0.1 -p {port}", "-l", root / "server.log", "-w", "start"], check=True)
+    try:
+        env = dict(os.environ, TEST_DATABASE_URL=f"postgresql://postgres:{password}@127.0.0.1:{port}/postgres",
+                   HEXAGON_PYTHON=sys.executable, HEXAGON_DEVPILOT_FIXTURE=str(root))
+        subprocess.run(["node", "--import", "tsx", "testing/runner-native.ts"], check=True, env=env, timeout=180)
+    finally:
+        subprocess.run([*ctl, "-m", "fast", "-w", "stop"], check=True)
+
+
+if __name__ == "__main__":
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        raise SystemExit("Use testing/runner-native.ts with an isolated local database.")
+    with tempfile.TemporaryDirectory() as tmp:
+        run(Path(tmp))

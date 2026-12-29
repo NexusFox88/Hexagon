@@ -16,14 +16,14 @@ const listing = start.partial().extend({
   limit: z.coerce.number().int().min(1).max(100).default(25),
   offset: z.coerce.number().int().min(0).default(0),
 });
-const reserved = /^(?:stream|run)(?:\.|$)/i;
+const reserved = /^(?:stream|run|runner)(?:\.|$)/i;
 const sensitive = /(?:authorization|cookie|password|passwd|(?:api|private)key|secret|token|credentials?)$/i;
 const invalidText = /[\u0000\uD800-\uDFFF]/u;
 const secretText = /(?:\bBearer\s+\S+|-----BEGIN [A-Z ]*PRIVATE KEY-----|\bhx_(?:app_)?[A-Za-z0-9_-]{20,})/i;
 
 // Producers must send sanitized projections. Reject common accidental credential
 // fields before storage, including nested data. Never include values in errors.
-function checkPayload(value: unknown, depth = 0) {
+export function checkPayload(value: unknown, depth = 0) {
   if (depth > 16) throw new ExecutionError('event_data_too_deep', 400);
   if (typeof value === 'string') {
     if (invalidText.test(value) || secretText.test(value)) throw new ExecutionError('unsafe_event_data', 400);
@@ -68,7 +68,7 @@ type Row = {
 type Event = { id: string; type: string; data: unknown; source_id: string | null; created_at: Date };
 const terminal = (state: State) => state !== 'running' && state !== 'cancelling';
 
-async function read(db: pg.Pool | pg.PoolClient, tenant: string, id: string, lock = false) {
+export async function read(db: pg.Pool | pg.PoolClient, tenant: string, id: string, lock = false) {
   const row = (
     await db.query<Row>(
       `SELECT ${projection} FROM external_runs WHERE tenant_id=$1 AND id=$2${lock ? ' FOR UPDATE' : ''}`,
@@ -81,7 +81,7 @@ async function read(db: pg.Pool | pg.PoolClient, tenant: string, id: string, loc
 
 // The caller holds the parent row lock until BOTH the state and event commit.
 // Sequences are per run, gapless across rollbacks, and independent of source IDs.
-async function record(
+export async function record(
   db: pg.PoolClient,
   tenant: string,
   id: string,
@@ -170,7 +170,31 @@ export class ExternalRuns {
     return transaction(this.pool, async (db) => {
       const run = await read(db, tenant, id, true);
       if (run.state !== 'running') return run;
-      return (await record(db, tenant, id, 'cancelling', 'run.cancelling', null, {})).run;
+      const cancelling = await record(db, tenant, id, 'cancelling', 'run.cancelling', null, {});
+      // No execution was authorized yet. Invalidate any outstanding pre-start lease.
+      const pending = await db.query(
+        `UPDATE runner_actions SET state='cancelled', updated_at=clock_timestamp()
+         WHERE tenant_id=$1 AND run_id=$2 AND state IN ('queued','leased','review') RETURNING action_id`,
+        [tenant, id],
+      );
+      if (!pending.rowCount) {
+        const latest = (
+          await db.query(
+            'SELECT state FROM runner_actions WHERE tenant_id=$1 AND run_id=$2 ORDER BY created_at DESC LIMIT 1',
+            [tenant, id],
+          )
+        ).rows[0];
+        if (!latest || ['running', 'uncertain'].includes(latest.state)) return cancelling.run;
+        return (
+          await record(db, tenant, id, 'cancelled', 'run.cancelled', null, { reason: 'no_running_action' })
+        ).run;
+      }
+      return (
+        await record(db, tenant, id, 'cancelled', 'run.cancelled', null, {
+          action_id: pending.rows[0].action_id,
+          reason: 'cancelled_before_start',
+        })
+      ).run;
     });
   }
 
@@ -210,6 +234,22 @@ export class ExternalRuns {
       if (terminal(run.state)) throw new ExecutionError('external_run_finished', 409);
       if (m.expected_after !== undefined && m.expected_after !== run.last_id)
         throw new ExecutionError('event_order_conflict', 409);
+      if (final) {
+        const last = (
+          await db.query(
+            `SELECT state FROM runner_actions WHERE tenant_id=$1 AND run_id=$2
+           ORDER BY created_at DESC,action_id DESC LIMIT 1`,
+            [tenant, id],
+          )
+        ).rows[0];
+        if (
+          last &&
+          (['queued', 'leased', 'review', 'running', 'uncertain'].includes(last.state) ||
+            (final === 'completed' && last.state !== 'succeeded') ||
+            final === 'cancelled')
+        )
+          throw new ExecutionError('runner_receipt_required', 409);
+      }
       if (
         final === 'cancelled' &&
         (run.state !== 'cancelling' || !reference.safeParse(m.data.stop_receipt).success)

@@ -36,7 +36,7 @@ class Hexagon:
         fields.update(headers or {})
         request = Request(self.base_url + "/v1" + path, data=None if body is None else json.dumps(body).encode(), headers=fields, method=method)
         try:
-            if self._local or path.startswith("/external-runs"):
+            if self._local or path.startswith(("/external-runs", "/runner")):
                 from urllib.request import build_opener, HTTPRedirectHandler
                 class NoRedirect(HTTPRedirectHandler):
                     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -290,6 +290,27 @@ class Hexagon:
     def download_artifact(self, artifact_id):
         with self._open("GET", f"/artifacts/{quote(artifact_id, safe='')}/content") as response:
             return response.read()
+
+    def invite_runner(self, workspace_ref):
+        return self.request("POST", "/runners/invitations", {"workspace_ref": workspace_ref})
+
+    def list_runners(self):
+        return self.request("GET", "/runners")
+
+    def revoke_runner(self, runner_id):
+        return self.request("POST", f"/runners/{quote(runner_id, safe='')}/revoke")
+
+    def dispatch_action(self, run_id, *, runner_id, action_id, task):
+        return self.request("POST", f"/external-runs/{quote(run_id, safe='')}/actions", {
+            "runner_id": runner_id, "action_id": action_id, "task": task,
+        })
+
+    def runner_actions(self, run_id):
+        return self.request("GET", f"/external-runs/{quote(run_id, safe='')}/actions")
+
+    def decide_action(self, run_id, action_id, decision):
+        path = f"/external-runs/{quote(run_id, safe='')}/actions/{quote(action_id, safe='')}/decision"
+        return self.request("POST", path, decision)
 
     def create_external_run(self, definition):
         return self.request("POST", "/external-runs", definition)

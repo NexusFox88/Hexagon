@@ -72,6 +72,24 @@ export interface SessionInitialization {
     resources:Record<string,unknown>;network:Record<string,unknown>;[key:string]:unknown};
   environment:{names:string[];values_redacted:true};
 }
+export interface RunnerDevice {
+  id: string; workspace_ref: string; platform: 'linux' | 'windows' | 'darwin';
+  tasks: Array<{ id: string; profile: string; mode: 'fixed' | 'git' }>;
+  status: 'online' | 'offline' | 'expired' | 'revoked';
+  last_seen: string; expires_at: string; revoked_at: string | null;
+}
+export interface ActionInput { runner_id: string; action_id: string; task: string }
+export interface RunnerAction extends ActionInput {
+  run_id: string; profile: string; mode: 'fixed' | 'git';
+  state: 'queued' | 'leased' | 'review' | 'running' | 'uncertain' | 'succeeded' | 'failed' | 'cancelled' | 'rejected' | 'abandoned';
+  proposal: { base: string; patch: string; revision: string } | null;
+  approval: string | null;
+  receipt: { state: 'succeeded' | 'failed' | 'cancelled'; stopped: boolean; exit_code: number | null;
+    reason: string; duration_ms: number; output_sha256: string } | null;
+  created_at: string; updated_at: string;
+}
+export type ActionDecision = { decision: 'approve' | 'reject'; revision: string } |
+  { decision: 'abandon'; verified_stopped: true; evidence: string };
 export class HexagonError extends Error {
   constructor(public status: number, public code: string) { super(`Hexagon request failed: ${code} (${status})`); }
 }
@@ -166,6 +184,22 @@ export class Hexagon {
     return new Uint8Array(await response.arrayBuffer());
   }
   /** Reconnect with the last yielded id; reconnecting never submits another Run. */
+  inviteRunner(workspace_ref: string) {
+    return this.request<{ code: string; expires_at: string }>('POST', '/runners/invitations', { workspace_ref });
+  }
+  listRunners() { return this.request<{ runners: RunnerDevice[] }>('GET', '/runners'); }
+  revokeRunner(id: string) {
+    return this.request<RunnerDevice>('POST', `/runners/${encodeURIComponent(id)}/revoke`);
+  }
+  dispatchAction(id: string, input: ActionInput) {
+    return this.request<RunnerAction>('POST', `/external-runs/${encodeURIComponent(id)}/actions`, input);
+  }
+  runnerActions(id: string) {
+    return this.request<{ actions: RunnerAction[] }>('GET', `/external-runs/${encodeURIComponent(id)}/actions`);
+  }
+  decideAction(id: string, action: string, input: ActionDecision) {
+    return this.request<RunnerAction>('POST', `/external-runs/${encodeURIComponent(id)}/actions/${encodeURIComponent(action)}/decision`, input);
+  }
   createExternalRun(input: ExternalRunInput) {
     return this.request<ExternalRun>('POST', '/external-runs', input);
   }

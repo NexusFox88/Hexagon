@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { Artifacts } from '../../modules/artifacts/artifacts.js';
 import Fastify from 'fastify';
 import { runStream } from './run-stream.js';
+import { deviceRoutes, runnerRoutes } from './connected-runners.js';
 import { externalRunRoutes } from './external-runs.js';
 import type pg from 'pg';
 import { z, ZodError } from 'zod';
@@ -48,6 +49,7 @@ export function createServer(pool: pg.Pool, services?: { harnessImages?:HarnessI
   app.get('/', async (_request, reply) => reply.redirect('/console/'));
   if(services) app.get('/oauth/callback',async(request,reply)=>{reply.header('cache-control','no-store');reply.header('referrer-policy','no-referrer');return reply.redirect(await services.connections.oauth().callback(new URL(request.url,'http://localhost').searchParams));});
   if(services?.localAccess)app.post('/local/connect',async(request,reply)=>{reply.header('cache-control','no-store');const grant=services.localAccess!.bootstrap(request);return grant?grant:reply.code(403).send({error:{code:'local_bootstrap_forbidden'}});});
+  deviceRoutes(app,pool);
   app.get('/health/live', async () => ({ status: 'alive' }));
   app.register(async api => {
     api.addHook('onRequest', async (request, reply) => {
@@ -65,6 +67,7 @@ export function createServer(pool: pg.Pool, services?: { harnessImages?:HarnessI
       });
     }
     externalRunRoutes(api, pool);
+    runnerRoutes(api,pool);
     const tokens=new ApplicationTokens(pool);
     api.get('/tokens',async req=>tokens.list(req.tenant));
     api.post('/tokens',async(req,reply)=>reply.header('cache-control','no-store').code(201).send(await tokens.create(req.tenant,req.body)));
