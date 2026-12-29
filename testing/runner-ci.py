@@ -52,7 +52,8 @@ def run(root):
         raise
     try:
         env = dict(os.environ, TEST_DATABASE_URL=f"postgresql://postgres:{password}@127.0.0.1:{port}/postgres",
-                   HEXAGON_PYTHON=sys.executable, HEXAGON_DEVPILOT_FIXTURE=str(root))
+                   HEXAGON_PYTHON=sys.executable, HEXAGON_DEVPILOT_FIXTURE=str(root),
+                   HEXAGON_TEST_TS_MODULE=Path("sdk/typescript/dist/index.js").resolve().as_uri())
         subprocess.run(["node", "--import", "tsx", "testing/runner-native.ts"], check=True, env=env, timeout=180)
     finally:
         subprocess.run([*ctl, "-m", "fast", "-w", "stop"], check=True)

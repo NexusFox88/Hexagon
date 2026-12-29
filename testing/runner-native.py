@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 import uuid
+import xml.etree.ElementTree as ElementTree
 
 from devpilot_fixture import fixture_module
 from hexagon import Hexagon, HexagonError, SQLiteTimeline
@@ -76,8 +77,9 @@ def exercise(root, auth):
               "p=subprocess.Popen([sys.executable,'-c','import time;time.sleep(90)'])\n"
               "pathlib.Path(sys.argv[1]).write_text(str(os.getpid())+' '+str(p.pid))\n"
               "time.sleep(90)")
+    report = root / "junit.xml"
     tasks = {
-        "verify": {"argv": [python, "-m", "pytest", "-q"], "patch_file": str(patch)},
+        "verify": {"argv": [python, "-m", "pytest", "-q", "--junitxml", str(report)], "patch_file": str(patch)},
         "count": {"argv": [python, "-c", "import sys;open(sys.argv[1],'ab').write(b'1')", str(count)]},
         "tree": {"argv": [python, "-c", script, str(marker)]},
     }
@@ -130,13 +132,15 @@ def exercise(root, auth):
     assert tick() == "recorded"
     receipt = current(run)["receipt"]
     assert receipt["state"] == "succeeded" and receipt["exit_code"] == 0, receipt
+    suite = ElementTree.parse(report).getroot().find("testsuite")
+    assert [suite.get(k) for k in ("tests", "failures", "skipped", "errors")] == ["3", "0", "0", "0"]
     assert fixture.file_to_change.read_bytes() == dirty and not list(state.glob("work-*"))
     client.finish_external_run(run, {"source_id": "end", "state": "completed", "data": {}})
     with SQLiteTimeline(root / "observer.db") as store:
         rows = list(client.follow_external_run(run, store))
     assert [e["id"] for e in rows] == [str(i + 1) for i in range(len(rows))]
     assert [e["type"] for e in rows].count("runner.succeeded") == 1
-    print("PASS DevPilot INR 500, dirty tree preserved, changed patch invalidated, pytest exit 0,",
+    print("PASS DevPilot INR 500, dirty tree preserved, changed patch invalidated, pytest 3/3,",
           len(rows), "events recovered", flush=True)
 
     lost = new_run()
@@ -179,6 +183,75 @@ def exercise(root, auth):
                                            "evidence": "fixture-before-launch"})
     assert client.external_run(crash)["state"] == "failed"
     print("PASS lost begin response fenced, no automatic retry", flush=True)
+
+    # A native process exits after a real effect but before recording the result.
+    killed = new_run()
+    dispatch(killed, "worker-exit", "count")
+    crash_worker = """
+import os, sys
+import hexagon.runner as r
+execute = r.execute
+def interrupt(*args):
+    assert execute(*args)["state"] == "succeeded"
+    os._exit(77)
+r.execute = interrupt
+with r.ledger(sys.argv[1]) as db:
+    r.Runner(db, sys.argv[1]).tick()
+"""
+    assert subprocess.run([python, "-c", crash_worker, str(state)], timeout=15).returncode == 77
+    assert count.read_bytes() == b"11" and tick() == "blocked"
+    entries = subprocess.check_output([*command, "inspect"], text=True).splitlines()
+    assert any(json.loads(row)["run_id"] == killed and json.loads(row)["receipt"] is None for row in entries)
+    assert current(killed)["state"] == "uncertain" and count.read_bytes() == b"11"
+    client.decide_action(killed, "worker-exit", {"decision": "abandon", "verified_stopped": True,
+                                                "evidence": "verified-marker-and-exit"})
+    print("PASS process exit after effect before receipt, unresolved intent preserved", flush=True)
+
+    # Swap the authorized directory for a link to a second checkout.
+    denied = new_run()
+    dispatch(denied, "escape", "count")
+    saved = root / "authorized"
+    outside = root / "outside"
+    outside.mkdir()
+    fixture.path.rename(saved)
+    try:
+        if os.name == "nt":
+            subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", str(fixture.path), str(outside)],
+                           stdout=subprocess.DEVNULL, check=True)
+        else:
+            fixture.path.symlink_to(outside, target_is_directory=True)
+        assert tick() == "rejected" and count.read_bytes() == b"11"
+    finally:
+        if os.name == "nt" and fixture.path.exists():
+            fixture.path.rmdir()
+        elif fixture.path.is_symlink():
+            fixture.path.unlink()
+        saved.rename(fixture.path)
+    client.finish_external_run(denied, {"state": "failed", "source_id": "end", "data": {}})
+    print("PASS junction or symlink replacement refused", flush=True)
+
+    disconnected = new_run()
+    dispatch(disconnected, "outage", "tree")
+    with ledger(state) as db:
+        worker = Runner(db, state)
+        send_ping = worker.contact
+
+        def lose_network(op, **fields):
+            if marker.is_file() and op in ("heartbeat", "receipt"):
+                raise ConnectionResetError("injected outage")
+            return send_ping(op, **fields)
+
+        worker.contact = lose_network
+        try:
+            worker.tick()
+        except ConnectionResetError:
+            pass
+    assert tick() == "recorded"
+    assert current(disconnected)["receipt"]["reason"] == "disconnected"
+    assert not any(map(alive, map(int, marker.read_text().split())))
+    marker.unlink()
+    client.finish_external_run(disconnected, {"state": "failed", "source_id": "end", "data": {}})
+    print("PASS network loss stopped work locally, receipt recovered on reconnection", flush=True)
 
     cancelled = new_run()
     dispatch(cancelled, "long", "tree")

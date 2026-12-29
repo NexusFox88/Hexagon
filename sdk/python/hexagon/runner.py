@@ -1,5 +1,8 @@
 """Paired outbound runner. Run with python -m hexagon.runner --help."""
 import argparse
+import hashlib
+from http.client import HTTPException
+import subprocess
 from contextlib import contextmanager
 from getpass import getpass
 import json
@@ -52,6 +55,9 @@ def ledger(directory):
                 PRAGMA synchronous=FULL;
                 CREATE TABLE IF NOT EXISTS identity (
                   singleton INTEGER PRIMARY KEY CHECK(singleton=1), device TEXT, url TEXT, token TEXT, config TEXT);
+                CREATE TABLE IF NOT EXISTS intents (
+                  run_id TEXT, action_id TEXT, lease TEXT, task TEXT, profile TEXT, revision TEXT,
+                  started_at INTEGER NOT NULL, PRIMARY KEY(run_id,action_id));
                 CREATE TABLE IF NOT EXISTS actions (
                   run_id TEXT, action_id TEXT, binding TEXT NOT NULL, receipt TEXT, checkout TEXT,
                   PRIMARY KEY(run_id,action_id));
@@ -116,7 +122,7 @@ class Runner:
             raise ValueError("local_action_conflict")
         try:
             proposal, patch = prepare(self.config, a)
-        except (ValueError, OSError, KeyError, StopIteration):
+        except (ValueError, OSError, KeyError, subprocess.SubprocessError):
             return self.contact("decline", **held)["op"]
         reply = self.contact("begin", proposal=proposal, **held)
         if reply["op"] != "execute":
@@ -130,23 +136,32 @@ class Runner:
         # The durable intent precedes every process start. A crash after this
         # point must never be interpreted as permission for a second attempt.
         with self.db:
+            self.db.execute("INSERT INTO intents VALUES(?,?,?,?,?,?,?)",
+                            (*key, a["lease_id"], a["task"], a["profile"], a["approval"], int(time.time())))
             self.db.execute("INSERT INTO actions VALUES(?,?,?,NULL,?)",
                             (*key, binding, str(checkout_dir) if checkout_dir else None))
+        def heartbeat():
+            try:
+                return self.contact("heartbeat", **held)["op"]
+            except (OSError, HexagonError, HTTPException):
+                return "disconnected"
+
         try:
             if checkout_dir:
                 checkout(root, checkout_dir, proposal, patch)
             if prepare(self.config, a)[0] != proposal:
                 raise ValueError("revision_changed_before_start")
-            def heartbeat():
-                return self.contact("heartbeat", **held)["op"]
-            if heartbeat() == "cancel":
-                result = {"state": "cancelled", "reason": "cancel", "stopped": True,
-                          "exit_code": None, "duration_ms": 0, "output_sha256": digest([])}
-            else:
-                result = execute(spec["argv"], checkout_dir or root, spec.get("timeout_s", 120), heartbeat)
-        except ValueError:
-            result = {"state": "failed", "reason": "policy", "exit_code": None,
-                      "stopped": True, "duration_ms": 0, "output_sha256": digest([])}
+            permission = heartbeat()
+        except (ValueError, OSError, subprocess.SubprocessError):
+            permission = "policy"
+        if permission == "continue":
+            # Execution exceptions leave an open intent. Only confirmed process
+            # termination may produce a receipt.
+            result = execute(spec["argv"], checkout_dir or root, spec.get("timeout_s", 120), heartbeat)
+        else:
+            result = {"state": "cancelled" if permission == "cancel" else "failed",
+                      "reason": permission, "exit_code": None, "stopped": True,
+                      "duration_ms": 0, "output_sha256": hashlib.sha256(b"").hexdigest()}
         with self.db:
             self.db.execute("UPDATE actions SET receipt=? WHERE run_id=? AND action_id=?",
                             (json.dumps(result), *key))
@@ -173,6 +188,7 @@ def main():
     pairing.add_argument("--server", required=True)
     pairing.add_argument("--config", required=True, type=Path)
     pairing.add_argument("--allow-workspace", required=True)
+    commands.add_parser("inspect")
     commands.add_parser("once")
     commands.add_parser("serve")
     args = parser.parse_args()
@@ -183,6 +199,14 @@ def main():
         return
     with ledger(args.state) as db:
         service = Runner(db, args.state)
+        if args.command == "inspect":
+            for run, action, task, revision, started, result in db.execute(
+                "SELECT run_id,action_id,task,revision,started_at,receipt FROM intents "
+                "JOIN actions USING(run_id,action_id) ORDER BY started_at"
+            ):
+                print(json.dumps({"run_id": run, "action_id": action, "task": task, "revision": revision,
+                                  "started_at": started, "receipt": json.loads(result) if result else None}))
+            return
         delay = 1
         while True:
             try:
@@ -192,7 +216,7 @@ def main():
                     print(status)
                     return
                 delay = 1
-            except (OSError, HexagonError) as error:
+            except (OSError, HTTPException, HexagonError) as error:
                 if args.command == "once" or (isinstance(error, HexagonError)
                    and error.status < 500 and error.status not in (409, 429)):
                     raise
@@ -203,5 +227,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (HexagonError, OSError, ValueError, RuntimeError, sqlite3.Error) as error:
+    except (HexagonError, OSError, ValueError, RuntimeError, HTTPException, sqlite3.Error, subprocess.SubprocessError) as error:
         sys.exit("Runner stopped: " + (error.code if isinstance(error, HexagonError) else type(error).__name__))

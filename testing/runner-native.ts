@@ -7,7 +7,9 @@ import { tokenDigest } from '../modules/credentials/api-auth.js';
 import { openDatabase } from '../modules/storage/database.js';
 import { migrate } from '../modules/storage/migrate.js';
 import { createServer } from '../apps/control-plane/server.js';
-import { Hexagon } from '../sdk/typescript/index.js';
+const { Hexagon } = (await import(
+  process.env.HEXAGON_TEST_TS_MODULE || '../sdk/typescript/index.js'
+)) as typeof import('../sdk/typescript/index.js');
 
 if (!process.env.TEST_DATABASE_URL || !process.env.HEXAGON_DEVPILOT_FIXTURE)
   throw Error('Use a private test database and the pinned upstream fixture directory');
@@ -50,7 +52,15 @@ try {
   assert.equal(devices.length, 1);
   assert.equal(devices[0]?.status, 'revoked');
   const runs = await client.listExternalRuns({ workspace_ref: 'shop' });
-  assert.deepEqual(runs.runs.map((r) => r.state).sort(), ['cancelled', 'completed', 'completed', 'failed']);
+  assert.deepEqual(runs.runs.map((r) => r.state).sort(), [
+    'cancelled',
+    'completed',
+    'completed',
+    'failed',
+    'failed',
+    'failed',
+    'failed',
+  ]);
   for (const run of runs.runs) {
     const a = (await client.runnerActions(run.id)).actions[0]!;
     assert.equal(a.runner_id, devices[0]!.id);
@@ -60,7 +70,7 @@ try {
       a.state,
     );
   }
-  console.log('PASS TypeScript cross-check of all four Python runs');
+  console.log('PASS TypeScript cross-check of all seven Python runs');
 } finally {
   await app.close();
   await db.end();

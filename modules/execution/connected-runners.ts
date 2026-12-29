@@ -39,7 +39,7 @@ const result = z
     duration_ms: z.number().int().min(0).max(86400000),
     output_sha256: digest,
     stopped: z.boolean(),
-    reason: z.enum(['exit', 'cancel', 'timeout', 'setup', 'policy']),
+    reason: z.enum(['exit', 'cancel', 'timeout', 'disconnected', 'policy']),
   })
   .strict()
   .refine(

@@ -19,7 +19,8 @@ const listing = start.partial().extend({
 const reserved = /^(?:stream|run|runner)(?:\.|$)/i;
 const sensitive = /(?:authorization|cookie|password|passwd|(?:api|private)key|secret|token|credentials?)$/i;
 const invalidText = /[\u0000\uD800-\uDFFF]/u;
-const secretText = /(?:\bBearer\s+\S+|-----BEGIN [A-Z ]*PRIVATE KEY-----|\bhx_(?:app_)?[A-Za-z0-9_-]{20,})/i;
+const secretText =
+  /(?:\bBearer\s+\S+|-----BEGIN [A-Z ]*PRIVATE KEY-----|\bhx[ri]?_(?:app_)?[A-Za-z0-9_-]{20,})/i;
 
 // Producers must send sanitized projections. Reject common accidental credential
 // fields before storage, including nested data. Never include values in errors.

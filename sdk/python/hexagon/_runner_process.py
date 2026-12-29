@@ -123,8 +123,9 @@ def execute(argv, cwd, timeout, heartbeat):
                 if time.monotonic() - started >= timeout:
                     reason = "timeout"
                     break
-                if heartbeat() == "cancel":
-                    reason = "cancel"
+                permission = heartbeat()
+                if permission != "continue":
+                    reason = permission
                     break
                 try:
                     proc.wait(timeout=0.25)
