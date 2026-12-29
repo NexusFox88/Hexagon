@@ -338,31 +338,48 @@ async def run(home, mode, workspace, prompt):
         sock.close()
 
 
-def execute(mode, workspace, prompt):
-    # Leave the temporary home before cleanup. Windows holds the current directory open.
-    workspace = Path(workspace).resolve()
-    with tempfile.TemporaryDirectory(prefix="hxd-") as home, contextlib.chdir(home):
-        os.environ["HOME"] = home
-        os.environ["USERPROFILE"] = home
-        try:
-            with contextlib.redirect_stdout(sys.stderr):
-                asyncio.run(run(Path(home), mode, workspace, prompt))
-        except Exception as exc:  # noqa: BLE001 - never pass raw provider errors to the parent
-            import traceback
+def execute(mode, workspace):
+    # The upstream chat history may retain SQLite handles until process exit.
+    # The parent owns the home and removes it only after that exit.
+    workspace = Path(workspace).resolve(strict=True)
+    with tempfile.TemporaryDirectory(prefix="hxd-") as home:
+        return subprocess.run(
+            [
+                sys.executable,
+                str(Path(__file__).resolve()),
+                "--worker",
+                mode,
+                str(workspace),
+            ],
+            cwd=home,
+            env=dict(os.environ, HOME=home, USERPROFILE=home),
+            check=False,
+        ).returncode
 
-            signal(
-                "failure",
-                error=type(exc).__name__,
-                at=[
-                    f.name + ":" + str(f.lineno)
-                    for f in traceback.extract_tb(exc.__traceback__)[-4:]
-                ],
-            )
-            raise SystemExit(1)
+
+def worker(mode, workspace, prompt):
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            asyncio.run(run(Path.cwd(), mode, workspace, prompt))
+    except Exception as exc:  # noqa: BLE001 - never pass raw provider errors to the parent
+        import traceback
+
+        signal(
+            "failure",
+            error=type(exc).__name__,
+            at=[
+                f.name + ":" + str(f.lineno)
+                for f in traceback.extract_tb(exc.__traceback__)[-4:]
+            ],
+        )
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
     os.umask(0o077)
     logging.disable(logging.CRITICAL)
     warnings.filterwarnings("ignore")
-    execute(sys.argv[1], sys.argv[2], sys.stdin.read())
+    if len(sys.argv) == 4 and sys.argv[1] == "--worker":
+        worker(sys.argv[2], Path(sys.argv[3]), sys.stdin.read())
+    else:
+        raise SystemExit(execute(sys.argv[1], sys.argv[2]))
