@@ -1,3 +1,6 @@
+import { AgentRun } from './agent.js';
+export { tickRunner, repairWith, type RepairFeedback, type Change, type DraftOptions, type DraftReceipt } from './workspace.js';
+export { AgentRun, type CaptureOptions, type Projection } from './agent.js';
 import { follow, StreamInterrupted, type ExternalRunInput, type ExternalRun,
   type ExternalEventInput, type ExternalFinishInput, type ExternalEvent,
   type ExternalTimeline, type FollowOptions } from './external.js';
@@ -207,6 +210,12 @@ export class Hexagon {
   }
   decideAction(id: string, action: string, input: ActionDecision) {
     return this.request<RunnerAction>('POST', `/external-runs/${encodeURIComponent(id)}/actions/${encodeURIComponent(action)}/decision`, input);
+  }
+  async tracked(id: string) {
+    return new AgentRun(this, await this.externalRun(id), this.base);
+  }
+  async track(executor: string, jobId: string, options: {workspace?: string} = {}) {
+    return new AgentRun(this, await this.createExternalRun({executor, external_id: jobId, workspace_ref: options.workspace}), this.base);
   }
   createExternalRun(input: ExternalRunInput) {
     return this.request<ExternalRun>('POST', '/external-runs', input);

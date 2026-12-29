@@ -43,6 +43,47 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('external execution', () => {
     await pool?.end();
   });
 
+  it('runs one lazy source across racing producers and only projects safe structure', async () => {
+    const job = randomUUID();
+    const [a, b] = await Promise.all([client.track('export', job), client.track('export', job)]);
+    expect(b!.id).toBe(a!.id);
+    expect((await client.tracked(a!.id)).id).toBe(a!.id);
+    let calls = 0;
+    const stream = () => {
+      calls++;
+      return [
+        { type: 'tool_call', arguments: 'private' },
+        { type: 'token', content: 'private' },
+        { type: 'private' },
+      ];
+    };
+    const outcomes = await Promise.allSettled([a!.capture(stream), b!.capture(stream)]);
+    expect(calls).toBe(1);
+    expect(outcomes.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+    await a!.capture(() => [{ rows: 7 }], {
+      phase: 'report',
+      mapper: (event) => ({ type: 'report.rows', data: { count: event.rows } }),
+    });
+    await b!.finish();
+    await expect(a!.capture(stream)).rejects.toThrow('agent_not_running');
+    expect(calls).toBe(1);
+    const events = (await client.externalEvents(a!.id)).events;
+    expect(events.map((e) => e.type)).toEqual([
+      'run.started',
+      'agent.claimed',
+      'agent.tool_call',
+      'agent.claimed',
+      'report.rows',
+      'run.completed',
+    ]);
+    expect(JSON.stringify(events)).not.toContain('private');
+    expect((await a!.page('4')).events).toEqual([
+      { id: '5', type: 'report.rows' },
+      { id: '6', type: 'run.completed' },
+    ]);
+    await expect(other.externalRun(a!.id)).rejects.toMatchObject({ status: 404 });
+  });
+
   it('deduplicates concurrent starts without creating managed work or crossing tenants', async () => {
     const spec = batch();
     const runs = await Promise.all(Array.from({ length: 8 }, () => client.createExternalRun(spec)));

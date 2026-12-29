@@ -58,6 +58,13 @@ def wait_until(fn, timeout=12):
 def exercise(root, auth):
     module = fixture_module({"fixture": os.environ["HEXAGON_DEVPILOT_FIXTURE"]})
     client = Hexagon(auth["base"], auth["token"], timeout=10)
+    job = client.track("customer-export", str(uuid.uuid4()))
+    job.capture(lambda: [{"type":"token", "text":"private"},{"type":"tool_call","arguments":"private"}])
+    expect_error(lambda: job.capture(lambda: (_ for _ in ()).throw(AssertionError("called twice"))), "event_source_conflict")
+    job.finish()
+    assert [r["type"] for r in client.tracked(job.id).page()["events"]] == ["run.started","agent.claimed","agent.tool_call","run.completed"]
+    assert "private" not in str(list(job.watch(root/"export.db")))
+    print("PASS installed Python producer claim, default projection and durable follow", flush=True)
     fixture = module.make_fixture(root / "shop")
     baseline = module.run_tests(fixture)
     assert baseline.returncode == 1 and "1 failed, 2 passed" in baseline.stdout

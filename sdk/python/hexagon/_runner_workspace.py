@@ -84,7 +84,7 @@ def profile(config):
     return tasks
 
 
-def git(root, *args, stdin=None):
+def git(root, *args, stdin=None, raw=False):
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env.update(GIT_TERMINAL_PROMPT="0", GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
     result = subprocess.run(["git", "-c", "core.hooksPath=" + os.devnull,
@@ -93,7 +93,7 @@ def git(root, *args, stdin=None):
                             stderr=subprocess.DEVNULL, timeout=30)
     if result.returncode:
         raise ValueError("workspace_git_operation_failed")
-    return result.stdout.strip()
+    return result.stdout if raw else result.stdout.strip()
 
 
 def prepare(config, action, saved_patch=None):

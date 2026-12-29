@@ -96,6 +96,8 @@ try {
     );
   }
   console.log('PASS TypeScript cross-check of all seven Python runs');
+  const { agentJourney } = await import('./runner-agent.js');
+  await agentJourney(client, python);
   if (process.env.HEXAGON_RUNNER_BROWSER) {
     const browserModule = './runner-console.mjs';
     const { exercise } = await import(browserModule);

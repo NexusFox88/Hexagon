@@ -316,6 +316,19 @@ class Hexagon:
         path = f"/external-runs/{quote(run_id, safe='')}/actions/{quote(action_id, safe='')}/decision"
         return self.request("POST", path, decision)
 
+    def tracked(self, run_id):
+        """Reauthorize a saved run ID without claiming execution."""
+        from .agent import AgentRun
+        return AgentRun(self, self.external_run(run_id))
+
+    def track(self, executor, job_id, *, workspace=None):
+        """Open or resume an application-owned job without starting any worker."""
+        from .agent import AgentRun
+        spec = {"executor": executor, "external_id": job_id}
+        if workspace is not None:
+            spec["workspace_ref"] = workspace
+        return AgentRun(self, self.create_external_run(spec))
+
     def create_external_run(self, definition):
         return self.request("POST", "/external-runs", definition)
 
