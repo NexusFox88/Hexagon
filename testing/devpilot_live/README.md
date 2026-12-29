@@ -96,3 +96,38 @@ node testing/devpilot_live/frontend.mjs "$upstream" "$work"
 ```
 
 Copy the revised approval ID into `pushed_revision`. To request a draft PR against the private QA baseline, run `run_devpilot_exercise draft "$mode" "$pushed_revision"`. A repeat request checks GitHub for the existing PR. The two modes produce alternative fixes. Leave the baseline unchanged when comparing them. Hosted test scheduling is independent of the push.
+
+## Check mobile packaging against the upstream app
+
+Run this optional check in the same shell after preparing the checkout. It creates a fresh copy of the pinned frontend. Allow room for its dependencies. The SDK entry point uses the app's existing REST transport and AsyncStorage. The proposed route below must be supplied by the application backend. Authenticate the current user, verify their access to the run on every request, then return the result of the [scoped page call](../../docs/agent-sdk.md#resume-on-a-phone-or-in-a-browser). The live browser test uses its own authenticated bridge.
+
+```sh
+phone="$(mktemp -d)"
+git -C "$upstream" archive HEAD Frontend | tar -x -C "$phone"
+npm pack ./sdk/typescript --pack-destination "$phone" --silent
+(
+  set -e
+  cd "$phone/Frontend"
+  npm ci --legacy-peer-deps --ignore-scripts
+  npm install --no-save --ignore-scripts --legacy-peer-deps "$phone"/hexagon-agent-sdk-*.tgz
+  cat >>lib/api.ts <<'TS'
+
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { mobileTimeline, type MobilePage } from '@hexagon/agent-sdk/mobile';
+
+export function trackedRunView(run: string, userId: string, tenant: string) {
+  return mobileTimeline({
+    scope: JSON.stringify([configManager.backendUrl, tenant, userId, 'v1']), run,
+    storage: AsyncStorage,
+    load: after => apiGet<MobilePage>('/project/runs/' + encodeURIComponent(run) + '/events?after=' + after)
+  });
+}
+TS
+  npx --no-install expo export --platform android --platform ios --output-dir "$phone/export"
+  for platform in android ios; do
+    grep -aq 'hexagon:view:1:' "$phone/export/_expo/static/js/$platform/"*.hbc
+  done
+)
+```
+
+This checks that Metro can bundle the actual SDK import for both platforms. Use a physical device to verify operating system suspension, storage persistence and the app's authenticated foreground flow before shipping a mobile client.

@@ -36,6 +36,32 @@ node examples/external-runs/watch.mjs "$run" "$work"
 
 The Python job reports the line count once. Both TypeScript reads reopen the same saved view. No provider or runner setup is needed to observe a job. In a hosted application, construct the SDK on your backend using the server's application token. Keep one job-to-user binding in your database and check it on every request.
 
+## Use the SDK in another project
+
+Build from the same source revision as your control plane. In a clean Hexagon checkout, run `npm ci` once. Choose the package for your application. Install Python in a virtual environment. For Node, install the resulting tarball in your own project.
+
+```sh
+# Python
+python -m pip install ./sdk/python
+
+# Node
+npm pack ./sdk/typescript
+# From your application's directory
+npm install /path/to/hexagon-agent-sdk-0.1.0.tgz
+```
+
+A reconnecting viewer needs only the saved ID and its own private cache. The following worker reads an existing run using the installed package. Save it as `observe.mjs` in your Node project. On your trusted backend, run `node observe.mjs RUN_ID PRIVATE_CACHE_FILE` with the saved ID and an absolute path to a private SQLite file. Reopening a cached view returns the saved rows again, so replace the view or deduplicate by ID.
+
+```js
+import { Hexagon } from '@hexagon/agent-sdk';
+
+const [runId, cachePath] = process.argv.slice(2);
+if (!runId || !cachePath) throw new Error('Provide a run ID and a private cache file');
+const client = await Hexagon.local();
+const job = await client.tracked(runId);
+for await (const event of job.watch(cachePath)) console.log(event.id, event.type);
+```
+
 ## What's durable
 
 - `track(executor, jobId)` opens the existing job for the tenant and executor or creates it. `tracked(runId)` reauthorizes a saved ID. Neither starts a model.
