@@ -1,5 +1,6 @@
 """Synchronous Hexagon API client with durable event cursor support."""
 from .contracts import SessionPreflight
+from .external import SQLiteTimeline, follow as _follow
 import base64
 import json
 from urllib.error import HTTPError
@@ -35,7 +36,7 @@ class Hexagon:
         fields.update(headers or {})
         request = Request(self.base_url + "/v1" + path, data=None if body is None else json.dumps(body).encode(), headers=fields, method=method)
         try:
-            if self._local:
+            if self._local or path.startswith("/external-runs"):
                 from urllib.request import build_opener, HTTPRedirectHandler
                 class NoRedirect(HTTPRedirectHandler):
                     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -290,9 +291,40 @@ class Hexagon:
         with self._open("GET", f"/artifacts/{quote(artifact_id, safe='')}/content") as response:
             return response.read()
 
+    def create_external_run(self, definition):
+        return self.request("POST", "/external-runs", definition)
+
+    def list_external_runs(self, **filters):
+        return self.request("GET", "/external-runs?" + urlencode(filters))
+
+    def external_run(self, run_id):
+        return self.request("GET", f"/external-runs/{quote(run_id, safe='')}")
+
+    def append_external_event(self, run_id, event):
+        return self.request("POST", f"/external-runs/{quote(run_id, safe='')}/events", event)
+
+    def external_events(self, run_id, after="0"):
+        return self.request("GET", f"/external-runs/{quote(run_id, safe='')}/events?after={quote(str(after), safe='')}")
+
+    def cancel_external_run(self, run_id):
+        return self.request("POST", f"/external-runs/{quote(run_id, safe='')}/cancel")
+
+    def finish_external_run(self, run_id, result):
+        return self.request("POST", f"/external-runs/{quote(run_id, safe='')}/finish", result)
+
+    def follow_external_run(self, run_id, store, *, max_retries=5):
+        """Yield the committed view, then durably append and yield each new event."""
+        return _follow(run_id, store, self.external_run, self.stream_external_run, HexagonError, max_retries)
+
+    def stream_external_run(self, run_id, after="0"):
+        return self._stream("external-runs", run_id, after)
+
     def stream(self, run_id, after="0"):
         """Yield events; on disconnect reopen with the last yielded event id."""
-        with self._open("GET", f"/runs/{quote(run_id, safe='')}/stream?after={quote(str(after), safe='')}", headers={"Accept": "text/event-stream"}) as response:
+        return self._stream("runs", run_id, after)
+
+    def _stream(self, resource, run_id, after):
+        with self._open("GET", f"/{resource}/{quote(run_id, safe='')}/stream?after={quote(str(after), safe='')}", headers={"Accept": "text/event-stream"}) as response:
             event, data = {}, []
             for raw in response:
                 line = raw.decode("utf-8").rstrip("\r\n")

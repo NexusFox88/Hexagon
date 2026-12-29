@@ -16,8 +16,8 @@ import staticFiles from '@fastify/static';
 import { fileURLToPath } from 'node:url';
 import { Artifacts } from '../../modules/artifacts/artifacts.js';
 import Fastify from 'fastify';
-import { Readable } from 'node:stream';
-import { setTimeout as sleep } from 'node:timers/promises';
+import { runStream } from './run-stream.js';
+import { externalRunRoutes } from './external-runs.js';
 import type pg from 'pg';
 import { z, ZodError } from 'zod';
 import { authenticateIdentity } from '../../modules/credentials/api-auth.js';
@@ -64,6 +64,7 @@ export function createServer(pool: pg.Pool, services?: { harnessImages?:HarnessI
         return {models:await discoverLocalModels()};
       });
     }
+    externalRunRoutes(api, pool);
     const tokens=new ApplicationTokens(pool);
     api.get('/tokens',async req=>tokens.list(req.tenant));
     api.post('/tokens',async(req,reply)=>reply.header('cache-control','no-store').code(201).send(await tokens.create(req.tenant,req.body)));
@@ -192,39 +193,7 @@ export function createServer(pool: pg.Pool, services?: { harnessImages?:HarnessI
       const { after } = z.object({ after: z.string().regex(/^\d+$/).default('0') }).parse(request.query);
       return { events: await runs.events(request.tenant, id, after) };
     });
-    api.get('/runs/:id/stream', async (request, reply) => {
-      const { id } = z.object({ id: z.string().uuid() }).parse(request.params);
-      const query = z.object({ after: z.string().regex(/^\d+$/).optional() }).parse(request.query);
-      let cursor = z.string().regex(/^\d+$/).parse(query.after ?? request.headers['last-event-id'] ?? '0');
-      await runs.get(request.tenant, id);
-      const abort = new AbortController();
-      reply.raw.once('close', () => abort.abort());
-      const stream = Readable.from((async function* () {
-        try {
-          let heartbeat = Date.now();
-          while (!abort.signal.aborted) {
-            const rows = await runs.events(request.tenant, id, cursor);
-            for (const row of rows) {
-              cursor = row.id;
-              yield `id: ${row.id}\nevent: ${row.type}\ndata: ${JSON.stringify(row.data)}\n\n`;
-            }
-            if (rows.length) continue;
-            const run = await runs.get(request.tenant, id);
-            if (['completed', 'failed', 'cancelled'].includes(run.state)) {
-              // Re-read after observing terminal state, so the final committed
-              // event cannot be missed between an empty page and the state read.
-              const final = await runs.events(request.tenant, id, cursor);
-              if (final.length) continue;
-              yield `event: stream.end\ndata: ${JSON.stringify({ state: run.state })}\n\n`;
-              return;
-            }
-            if (Date.now() - heartbeat >= 15000) { yield ': keepalive\n\n'; heartbeat = Date.now(); }
-            await sleep(500, undefined, { signal: abort.signal });
-          }
-        } catch (error) { if (!abort.signal.aborted) throw error; }
-      })());
-      return reply.header('content-type', 'text/event-stream').header('cache-control', 'no-cache').header('x-accel-buffering', 'no').send(stream);
-    });
+    api.get('/runs/:id/stream', async (request, reply) => runStream(runs,request,reply));
     api.get('/runs/:id/tool-calls', async request => {
       const { id } = z.object({ id: z.string().uuid() }).parse(request.params);
       return { calls: await new ToolReconciliation(pool).list(request.tenant, id) };

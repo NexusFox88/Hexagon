@@ -1,0 +1,258 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { tokenDigest } from '../modules/credentials/api-auth.js';
+import { openDatabase } from '../modules/storage/database.js';
+import { createServer } from '../apps/control-plane/server.js';
+import type { TimelineEvent } from '../sdk/typescript/index.js';
+const { Hexagon } = (await import(
+  process.env.HEXAGON_TEST_TS_MODULE || '../sdk/typescript/index.js'
+)) as typeof import('../sdk/typescript/index.js');
+type Client = InstanceType<typeof Hexagon>;
+
+const batch = () => ({ executor: 'report-export', external_id: randomUUID(), workspace_ref: 'quarterly' });
+const chunk = { source_id: 'chunk-1', type: 'batch.exported', data: { rows: 10 } };
+const done = { source_id: 'result', state: 'completed' as const, data: { rows: 10 } };
+async function collect<T>(it: AsyncIterable<T>) {
+  const out: T[] = [];
+  for await (const item of it) out.push(item);
+  return out;
+}
+
+describe.skipIf(!process.env.TEST_DATABASE_URL)('external execution', () => {
+  const tenant = randomUUID(),
+    token = randomUUID();
+  let pool: ReturnType<typeof openDatabase>, app: ReturnType<typeof createServer>;
+  let client: Client, other: Client, base: string;
+  beforeAll(async () => {
+    pool = openDatabase(process.env.TEST_DATABASE_URL!);
+    app = createServer(pool);
+    base = await app.listen({ host: '127.0.0.1', port: 0 });
+    async function application(t: string, key: string) {
+      await pool.query('INSERT INTO tenants(id,name) VALUES ($1,$1)', [t]);
+      await pool.query(
+        "INSERT INTO api_keys(digest,tenant_id,label,role) VALUES ($1,$2,'test','application')",
+        [tokenDigest(key), t],
+      );
+      return new Hexagon(base, key);
+    }
+    client = await application(tenant, token);
+    other = await application(randomUUID(), randomUUID());
+  });
+  afterAll(async () => {
+    await app?.close();
+    await pool?.end();
+  });
+
+  it('deduplicates concurrent starts without creating managed work or crossing tenants', async () => {
+    const spec = batch();
+    const runs = await Promise.all(Array.from({ length: 8 }, () => client.createExternalRun(spec)));
+    const { id } = runs[0]!;
+    expect(new Set(runs.map((r) => r.id)).size).toBe(1);
+    expect((await client.listExternalRuns(spec)).runs).toEqual([runs[0]]);
+    expect((await client.externalEvents(id)).events).toMatchObject([{ id: '1', type: 'run.started' }]);
+    expect((await pool.query('SELECT 1 FROM runs WHERE tenant_id=$1', [tenant])).rowCount).toBe(0);
+    await expect(client.createExternalRun({ ...spec, workspace_ref: 'another' })).rejects.toMatchObject({
+      code: 'external_id_conflict',
+    });
+    await expect(new Hexagon(base, 'invalid').externalRun(id)).rejects.toMatchObject({ status: 401 });
+    expect((await other.listExternalRuns(spec)).runs).toHaveLength(0);
+    expect((await other.createExternalRun(spec)).id).not.toBe(id);
+    for (const op of [
+      () => other.externalRun(id),
+      () => other.appendExternalEvent(id, chunk),
+      () => other.externalEvents(id),
+      () => other.streamExternalRun(id).next(),
+      () => other.cancelExternalRun(id),
+      () => other.finishExternalRun(id, done),
+    ]) {
+      await expect(op()).rejects.toMatchObject({ status: 404 });
+    }
+    expect((await client.externalRun(id)).last_id).toBe('1');
+  });
+
+  it('serializes writers, retries a lost acknowledgment and seals exactly one terminal row', async () => {
+    const { id } = await client.createExternalRun(batch());
+    const first = { ...chunk, expected_after: '1' };
+    const a = await Promise.all(Array.from({ length: 5 }, () => client.appendExternalEvent(id, first)));
+    expect(a.every((e) => e.id === '2')).toBe(true);
+    await expect(client.appendExternalEvent(id, { ...first, data: { rows: 11 } })).rejects.toMatchObject({
+      code: 'event_source_conflict',
+    });
+    const writers = await Promise.allSettled(
+      ['a', 'b'].map((source_id) =>
+        client.appendExternalEvent(id, { ...chunk, source_id, expected_after: '2' }),
+      ),
+    );
+    expect(writers.filter((w) => w.status === 'fulfilled')).toHaveLength(1);
+    expect(writers).toContainEqual(
+      expect.objectContaining({
+        status: 'rejected',
+        reason: expect.objectContaining({ code: 'event_order_conflict' }),
+      }),
+    );
+    const results = await Promise.allSettled([
+      client.finishExternalRun(id, done),
+      client.finishExternalRun(id, { ...done, source_id: 'failed', state: 'failed' }),
+    ]);
+    expect(results.filter((w) => w.status === 'fulfilled')).toHaveLength(1);
+    const end = await client.externalRun(id);
+    expect(end.last_id).toBe('4');
+    expect(await client.appendExternalEvent(id, first)).toEqual(a[0]);
+    await expect(client.appendExternalEvent(id, { ...chunk, source_id: 'late' })).rejects.toMatchObject({
+      code: 'external_run_finished',
+    });
+    expect(await client.cancelExternalRun(id)).toEqual(end);
+  });
+
+  it('keeps cancellation pending until a producer receipt arrives', async () => {
+    const { id } = await client.createExternalRun(batch());
+    const stop = { source_id: 'stop', state: 'cancelled' as const, data: { stop_receipt: 'exit-1' } };
+    await expect(client.finishExternalRun(id, stop)).rejects.toMatchObject({
+      code: 'stop_confirmation_required',
+    });
+    await client.cancelExternalRun(id);
+    expect(await client.cancelExternalRun(id)).toMatchObject({ state: 'cancelling', last_id: '2' });
+    await expect(client.finishExternalRun(id, { ...stop, data: {} })).rejects.toMatchObject({ status: 409 });
+    const receipt = await client.finishExternalRun(id, stop);
+    expect(await client.finishExternalRun(id, stop)).toEqual(receipt);
+    expect((await collect(client.streamExternalRun(id))).map((e) => e.type)).toEqual([
+      'run.started',
+      'run.cancelling',
+      'run.cancelled',
+      'stream.end',
+    ]);
+  });
+
+  it('rejects fabricated lifecycle events, sensitive payloads and unusable cursors', async () => {
+    const { id } = await client.createExternalRun(batch());
+    for (const input of [
+      { type: 'run.completed' },
+      { type: 'stream.end' },
+      { type: 'a\nb' },
+      { expected_after: '?' },
+      { data: { nested: [{ api_key: 'redacted' }] } },
+    ]) {
+      await expect(client.appendExternalEvent(id, { ...chunk, ...input })).rejects.toMatchObject({
+        status: 400,
+      });
+    }
+    await expect(
+      client.appendExternalEvent(id, { ...chunk, data: { blob: 'x'.repeat(65536) } }),
+    ).rejects.toMatchObject({ status: 413 });
+    await expect(client.externalEvents(id, 'oops')).rejects.toMatchObject({ status: 400 });
+    await expect(client.externalEvents(id, '2')).rejects.toMatchObject({ status: 409 });
+    await expect(client.streamExternalRun(id, '9223372036854775808').next()).rejects.toMatchObject({
+      status: 400,
+    });
+    await expect(client.streamExternalRun(id, '2').next()).rejects.toMatchObject({ code: 'cursor_ahead' });
+    expect((await client.externalRun(id)).last_id).toBe('1');
+    await client.finishExternalRun(id, done);
+    const url = base + '/v1/external-runs/' + id + '/stream';
+    const headers = { authorization: 'Bearer ' + token, 'last-event-id': '1' };
+    expect(await (await fetch(url, { headers })).text()).toMatch(/^id: 2\n/);
+    expect(await (await fetch(url + '?after=0', { headers })).text()).toMatch(/^id: 1\n/);
+  });
+
+  it('pages the full history before ending the stream', async () => {
+    const { id } = await client.createExternalRun(batch());
+    await pool.query(
+      `INSERT INTO external_run_events (tenant_id,run_id,sequence,type,data)
+      SELECT $1,$2,n,'chunk.read','{}' FROM generate_series(2,501) n`,
+      [tenant, id],
+    );
+    await pool.query('UPDATE external_runs SET last_sequence=501 WHERE tenant_id=$1 AND id=$2', [tenant, id]);
+    await client.finishExternalRun(id, done);
+    expect((await client.externalEvents(id)).events.length).toBe(500);
+    expect((await client.externalEvents(id, '500')).events.map((e) => e.id)).toEqual(['501', '502']);
+    const rows = await collect(client.streamExternalRun(id));
+    expect(rows).toHaveLength(503);
+    expect(rows.at(-2)).toMatchObject({ id: '502', type: 'run.completed' });
+    expect(rows.at(-1)).toEqual({ type: 'stream.end', data: { state: 'completed' } });
+  });
+
+  it('checks authorization again before exposing committed history', async () => {
+    const key = randomUUID();
+    await pool.query(
+      "INSERT INTO api_keys(digest,tenant_id,label,role) VALUES ($1,$2,'temporary','application')",
+      [tokenDigest(key), tenant],
+    );
+    const temporary = new Hexagon(base, key);
+    const { id } = await temporary.createExternalRun(batch());
+    await temporary.finishExternalRun(id, done);
+    const rows: TimelineEvent[] = [];
+    const store = {
+      read: () => rows,
+      append: (_: string, row: TimelineEvent) => {
+        rows.push(row);
+      },
+    };
+    await collect(temporary.followExternalRun(id, store));
+    expect(rows).toHaveLength(2);
+    await pool.query('UPDATE api_keys SET revoked_at=now() WHERE digest=$1 AND tenant_id=$2', [
+      tokenDigest(key),
+      tenant,
+    ]);
+    await expect(temporary.followExternalRun(id, store).next()).rejects.toMatchObject({ status: 401 });
+    await expect(other.followExternalRun(id, store).next()).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('continues writing without readers and switches replay to live delivery', async () => {
+    const { id } = await client.createExternalRun(batch());
+    const observer = client.streamExternalRun(id);
+    expect((await observer.next()).value).toMatchObject({ id: '1' });
+    await observer.return(undefined);
+    const offline = await client.appendExternalEvent(id, chunk);
+    expect((await client.externalRun(id)).state).toBe('running');
+    const reconnected = client.streamExternalRun(id, '1');
+    expect((await reconnected.next()).value).toMatchObject({ id: offline.id });
+    const live = reconnected.next();
+    await client.appendExternalEvent(id, { ...chunk, source_id: 'chunk-2' });
+    expect((await live).value).toMatchObject({ id: '3' });
+    await client.finishExternalRun(id, done);
+    expect((await collect(reconnected)).map((row) => row.type)).toEqual(['run.completed', 'stream.end']);
+  });
+
+  it('recovers from a socket reset and never retries a failed store write', async () => {
+    const { id } = await client.createExternalRun(batch());
+    const saved: TimelineEvent[] = [];
+    const store = {
+      read: () => saved,
+      append: (_: string, e: TimelineEvent) => {
+        saved.push(e);
+      },
+    };
+    let connection: import('node:net').Socket | undefined;
+    app.server.once('request', (req) => {
+      connection = req.socket;
+    });
+    const stream = client.followExternalRun(id, store);
+    expect((await stream.next()).value).toMatchObject({ id: '1' });
+    connection!.destroy();
+    await client.appendExternalEvent(id, chunk);
+    await client.finishExternalRun(id, done);
+    expect((await collect(stream)).map((e) => e.id)).toEqual(['2', '3']);
+    expect(saved.map((e) => e.id)).toEqual(['1', '2', '3']);
+    expect(await collect(client.followExternalRun(id, store))).toEqual(saved);
+    await expect(
+      collect(client.followExternalRun(id, { ...store, read: () => saved.slice(1) })),
+    ).rejects.toThrow('Invalid external timeline');
+    let attempts = 0;
+    await expect(
+      collect(
+        client.followExternalRun(id, {
+          read: () => [],
+          append: () => {
+            attempts++;
+            throw new TypeError('disk full');
+          },
+        }),
+      ),
+    ).rejects.toThrow('disk full');
+    expect(attempts).toBe(1);
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      client.followExternalRun(id, store, { signal: controller.signal }).next(),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+  });
+});

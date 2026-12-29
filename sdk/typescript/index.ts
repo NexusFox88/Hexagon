@@ -1,3 +1,9 @@
+import { follow, StreamInterrupted, type ExternalRunInput, type ExternalRun,
+  type ExternalEventInput, type ExternalFinishInput, type ExternalEvent,
+  type ExternalTimeline, type FollowOptions } from './external.js';
+export { openSQLiteTimeline } from './external.js';
+export type { ExternalRunInput, ExternalRun, ExternalFinishState, ExternalEventInput,
+  ExternalFinishInput, ExternalEvent, TimelineEvent, ExternalTimeline, FollowOptions } from './external.js';
 export interface ToolExecutionPolicy {location:'sandbox'|'control_plane';credential_mode?:'sandbox'|'provider_native'}
 export interface SessionPreflight {
   ready: boolean;
@@ -160,9 +166,45 @@ export class Hexagon {
     return new Uint8Array(await response.arrayBuffer());
   }
   /** Reconnect with the last yielded id; reconnecting never submits another Run. */
-  async *stream(run: string, after = '0', signal?: AbortSignal): AsyncGenerator<RunEvent> {
-    const response = await fetch(`${this.base}/v1/runs/${encodeURIComponent(run)}/stream?after=${encodeURIComponent(after)}`, { headers: { authorization: `Bearer ${this.token}`, accept: 'text/event-stream' }, signal });
-    if (!response.ok) throw new HexagonError(response.status, 'event_stream_failed');
+  createExternalRun(input: ExternalRunInput) {
+    return this.request<ExternalRun>('POST', '/external-runs', input);
+  }
+  listExternalRuns(filters: Partial<ExternalRunInput> & { limit?: number; offset?: number } = {}) {
+    const query = new URLSearchParams(Object.entries(filters).filter(([,v]) => v !== undefined).map(([k,v]) => [k,String(v)]));
+    return this.request<{ runs: ExternalRun[]; next_offset: number | null }>('GET', '/external-runs?' + query);
+  }
+  externalRun(id: string, signal?: AbortSignal) {
+    return this.request<ExternalRun>('GET', `/external-runs/${encodeURIComponent(id)}`, undefined, {}, signal);
+  }
+  appendExternalEvent(id: string, event: ExternalEventInput) {
+    return this.request<ExternalEvent>('POST', `/external-runs/${encodeURIComponent(id)}/events`, event);
+  }
+  externalEvents(id: string, after = '0') {
+    return this.request<{ events: ExternalEvent[] }>('GET', `/external-runs/${encodeURIComponent(id)}/events?after=${encodeURIComponent(after)}`);
+  }
+  cancelExternalRun(id: string) {
+    return this.request<ExternalRun>('POST', `/external-runs/${encodeURIComponent(id)}/cancel`);
+  }
+  finishExternalRun(id: string, input: ExternalFinishInput) {
+    return this.request<ExternalEvent>('POST', `/external-runs/${encodeURIComponent(id)}/finish`, input);
+  }
+  followExternalRun(id: string, store: ExternalTimeline, options: FollowOptions = {}) {
+    return follow(id, store, () => this.externalRun(id, options.signal), after => this.streamExternalRun(id, after, options.signal),
+      error => error instanceof StreamInterrupted || error instanceof TypeError ||
+        (error instanceof HexagonError && (error.status === 429 || error.status >= 500)), options);
+  }
+  streamExternalRun(id: string, after = '0', signal?: AbortSignal) {
+    return this.readStream('external-runs', id, after, signal);
+  }
+  stream(run: string, after = '0', signal?: AbortSignal) {
+    return this.readStream('runs', run, after, signal);
+  }
+  private async *readStream(resource: 'runs' | 'external-runs', run: string, after: string, signal?: AbortSignal): AsyncGenerator<RunEvent> {
+    const response = await fetch(`${this.base}/v1/${resource}/${encodeURIComponent(run)}/stream?after=${encodeURIComponent(after)}`, { headers: { authorization: `Bearer ${this.token}`, accept: 'text/event-stream' }, signal, redirect: 'error' });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new HexagonError(response.status, data?.error?.code ?? 'event_stream_failed');
+    }
     if (!response.body) throw new Error('Event stream body missing');
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
@@ -183,8 +225,8 @@ export class Hexagon {
           if (type === 'stream.end') return;
         }
         if (done) {
-          if (pending.trim()) throw new Error('Truncated event stream; reconnect from the last event id');
-          throw new Error('Event stream disconnected before terminal event; reconnect from the last event id');
+          if (pending.trim()) throw new StreamInterrupted('Truncated event stream; reconnect from the last event id');
+          throw new StreamInterrupted('Event stream disconnected before terminal event; reconnect from the last event id');
         }
       }
     } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }

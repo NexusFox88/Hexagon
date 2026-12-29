@@ -8,6 +8,10 @@ Status: local implementation has scoped compatibility evidence. The expanded Min
 
 The user journey in testing/acceptance.md is the delivery contract. A local TypeScript control plane and PostgreSQL coordinate cloud sandboxes and the local-only [BoxLite provider](boxlite.md). A sandbox-local runtime hosts interchangeable harnesses and calls the user's model endpoint directly using explicit provider-native isolation or opted-in guest credential delivery. Console handles provider CRUD, credential onboarding and Fleet views. Python and TypeScript clients share HTTP/event semantics.
 
+## Externally executed work
+
+[External runs](external-runs.md) give independent executors a tenant-scoped event history. A row lock serializes state changes and event ID allocation. Both commit in the same transaction. The managed scheduler never claims these records. Producers own command delivery, receipts, and reconciliation. Both kinds of runs share the replay-to-live SSE transport. Only external streams have consecutive IDs per run.
+
 ## Local execution
 
 BoxLite holds a workspace-specific embedded engine. The controller derives a VM name from the machine, workspace, tenant, Session and durable creation operation. Only the controller talks to the guest Runtime over a temporary loopback forward with bearer authentication. A reconnect looks up the original resource. A missing or ambiguous outcome stays pending for reconciliation. The detached VM can keep executing after the control plane stops, but resource expiry, approvals and result collection need an online controller. Neither a reboot nor execution during system sleep is guaranteed.
