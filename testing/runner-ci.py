@@ -7,15 +7,29 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
+from urllib.error import HTTPError
 from urllib.request import urlopen
 
 SOURCE = ("https://raw.githubusercontent.com/itsmeavanish/Neo--DevPilot-Agent/"
           "aecb25dd44221dd1df0abdf38ee41ca1ca1864bb/tests/fixture_repo.py")
 
 
+def download_fixture():
+    # Only retry an idempotent read of the pinned, hash-checked fixture.
+    for attempt in range(3):
+        try:
+            with urlopen(SOURCE, timeout=30) as response:
+                return response.read()
+        except HTTPError as exc:
+            exc.close()
+            if exc.code not in (502, 503, 504) or attempt == 2:
+                raise
+            time.sleep(2 ** attempt)
+
+
 def run(root):
-    with urlopen(SOURCE, timeout=30) as response:
-        fixture = response.read()
+    fixture = download_fixture()
     if hashlib.sha256(fixture).hexdigest() != "4429fce17bf681c6e47ab6bbe49c5d61b6f699ee6d5fe01ece2a812a27355ea3":
         raise ValueError("upstream fixture changed")
     (root / "fixture_repo.py").write_bytes(fixture)

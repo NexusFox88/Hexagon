@@ -10,6 +10,7 @@ on:
       - 'examples/external-runs/**'
       - 'modules/execution/**'
       - 'modules/storage/**'
+      - 'testing/devpilot_live/**'
       - 'testing/runner-*'
       - 'testing/runner_delivery.py'
       - 'sdk/**'
@@ -39,6 +40,7 @@ jobs:
       - run: npm --prefix sdk/typescript run build
       - run: python -m pip install --no-deps --target "${{ runner.temp }}/runner-sdk" ./sdk/python
       - run: npm install --prefix "${{ runner.temp }}/runner-browser" --no-save --no-audit --no-fund --ignore-scripts playwright-core@1.56.1
+      - run: python testing/devpilot_live/test_home.py
       - run: python testing/runner-draft.py
         env:
           PYTHONPATH: ${{ runner.temp }}/runner-sdk

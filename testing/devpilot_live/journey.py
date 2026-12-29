@@ -182,7 +182,21 @@ def execute_model(ctx, phase, extra=None):
         )
         env = {
             k: os.environ[k]
-            for k in ("PATH", "LANG", "TMPDIR", *MODEL)
+            for k in (
+                "PATH",
+                "LANG",
+                "TMPDIR",
+                "TEMP",
+                "TMP",
+                "SYSTEMROOT",
+                "WINDIR",
+                "PATHEXT",
+                "PROGRAMFILES",
+                "LOCALAPPDATA",
+                "APPDATA",
+                "COMSPEC",
+                *MODEL,
+            )
             if k in os.environ
         }
         env.update(

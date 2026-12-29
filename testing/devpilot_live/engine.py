@@ -338,24 +338,15 @@ async def run(home, mode, workspace, prompt):
         sock.close()
 
 
-if __name__ == "__main__":
-    os.umask(0o077)
-    logging.disable(logging.CRITICAL)
-    warnings.filterwarnings("ignore")
-    with tempfile.TemporaryDirectory(prefix="hxd-") as home:
+def execute(mode, workspace, prompt):
+    # Leave the temporary home before cleanup. Windows holds the current directory open.
+    workspace = Path(workspace).resolve()
+    with tempfile.TemporaryDirectory(prefix="hxd-") as home, contextlib.chdir(home):
         os.environ["HOME"] = home
         os.environ["USERPROFILE"] = home
-        os.chdir(home)
         try:
             with contextlib.redirect_stdout(sys.stderr):
-                asyncio.run(
-                    run(
-                        Path(home),
-                        sys.argv[1],
-                        Path(sys.argv[2]).resolve(),
-                        sys.stdin.read(),
-                    )
-                )
+                asyncio.run(run(Path(home), mode, workspace, prompt))
         except Exception as exc:  # noqa: BLE001 - never pass raw provider errors to the parent
             import traceback
 
@@ -368,3 +359,10 @@ if __name__ == "__main__":
                 ],
             )
             raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    logging.disable(logging.CRITICAL)
+    warnings.filterwarnings("ignore")
+    execute(sys.argv[1], sys.argv[2], sys.stdin.read())
