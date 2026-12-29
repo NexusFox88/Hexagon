@@ -18,8 +18,8 @@ class HomeLifecycle(unittest.TestCase):
                 home, mode, workspace, prompt, homes=homes, failing=failing
             ):
                 homes.append(home)
-                self.assertEqual(workspace, original)
-                self.assertEqual(Path.cwd(), home.resolve())
+                self.assertTrue(workspace.samefile(original))
+                self.assertTrue(Path.cwd().samefile(home))
                 self.assertEqual(Path(os.environ["USERPROFILE"]), home)
                 self.assertEqual(Path(os.environ["HOME"]), home)
                 (home / "prompt").write_text(prompt)
@@ -41,7 +41,7 @@ class HomeLifecycle(unittest.TestCase):
                 else:
                     engine.execute("react", ".", "exercise")
                     signal.assert_not_called()
-                self.assertEqual(Path.cwd(), original)
+                self.assertTrue(Path.cwd().samefile(original))
                 self.assertEqual(len(homes), 1)
                 self.assertFalse(homes[0].exists())
 
