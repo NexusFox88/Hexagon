@@ -27,6 +27,10 @@ flowchart LR
   S -->|直连调用| E[模型端点与普通 Tools]
 ```
 
+## 接入已有的任务或工作站
+
+已有任务队列或 Agent 循环时，可以直接[记录运行过程并在断线后恢复](docs/external-runs.md)，无需开通沙箱或更换模型服务。需要在自己的机器上执行时，可以[配对工作站并授权指定任务](docs/connected-runner.md)。[可运行示例](examples/external-runs/paired_job.py)演示关闭观察端后执行任务、恢复结果和撤销设备。请使用同一版本的预览源码和 SDK。
+
 ## 在本机运行 Hexagon
 
 在支持 KVM 的 Linux x86_64 或 Apple 芯片的 Mac 上[安装并启动 Hexagon](https://docs.hexagon.autos/zh-CN/start/local)。API 启动后，终端会打印控制台地址。浏览工作区无需注册云沙箱账号。

@@ -1,6 +1,6 @@
 # Keep an existing worker running when a viewer leaves
 
-**Local development preview.** Use the server and both SDKs built from the same checkout with migration `023-external-runs`. Published v0.1.1 predates this API.
+**Local development preview.** Use the server and both SDKs built from the same checkout with migrations `023-external-runs` and `024-connected-runners`. Published v0.1.1 predates this API.
 
 An external run records work your backend already owns. A background job can export a report, run a test suite or invoke an agent. Your worker starts the work, posts small progress events and records the result. Hexagon persists the ordered timeline. Closing a viewer leaves the worker alone.
 
@@ -80,7 +80,7 @@ All paths below start with `/v1/external-runs`. Use an owner or application bear
 | `POST /{id}/finish` | Send `{source_id, state, data, expected_after?}`. One of `completed`, `failed` or `cancelled` seals the timeline. Cancellation requires a prior request and a producer-supplied `data.stop_receipt` reference. A completed or failed operation can win a cancellation race. |
 
 - IDs and cursors are decimal strings. Only external sequences start at one and are gapless per run. Managed Run event IDs may skip. A stale `expected_after` returns `event_order_conflict`. Read the intervening events before deciding what to do.
-- References are opaque labels up to 192 characters, starting with an ASCII letter or digit. Remaining characters can also include `._:/@-`. They convey no device or file access. Event types are at most 96 characters. The server reserves `run.*` and `stream.*`.
+- References are opaque labels up to 192 characters, starting with an ASCII letter or digit. Remaining characters can also include `._:/@-`. They convey no device or file access. Event types are at most 96 characters. The server reserves `run.*`, `runner.*` and `stream.*`.
 - Send a sanitized JSON object of at most 64 KiB per event. Strip prompts, tokens, raw files, command output and credentials at the producer. Common credential fields are rejected as a second check. Keep sensitive evidence in your own access-controlled storage.
 - The low-level streams `stream_external_run` and `streamExternalRun` emit `id`, `type` and `data`. The last persisted row is `run.completed`, `run.failed` or `run.cancelled`. The final `stream.end` frame carries state without an ID. Never infer success from a closed socket. See [the data-line adapter](../examples/external-runs/phone.py) for clients that only understand JSON in SSE data lines.
-- This preview retains history until operator cleanup. Device identity, trusted stop attestations, automatic expiry, device-side action reconciliation and approval enforcement remain outside this API. See [scope and verification](../testing/evidence/2026-12-29-external-runs.md).
+- This preview retains history until operator cleanup. For device-bound actions, use [Connected Runner](connected-runner.md). Its receipt and review rules take precedence over producer-only cancellation. A producer cannot supply a substitute device receipt. History expiry is still pending. See [scope and verification](../testing/evidence/2026-12-29-external-runs.md).

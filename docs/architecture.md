@@ -12,6 +12,14 @@ The user journey in testing/acceptance.md is the delivery contract. A local Type
 
 [External runs](external-runs.md) give independent executors a tenant-scoped event history. A row lock serializes state changes and event ID allocation. Both commit in the same transaction. The managed scheduler never claims these records. Producers own command delivery, receipts, and reconciliation. Both kinds of runs share the replay-to-live SSE transport. Only external streams have consecutive IDs per run.
 
+## Connected runners
+
+An optional [outbound device](connected-runner.md) executes a named local task for an external run. Pairing records an expiring device identity, a workspace label and approved task fingerprints. The host retains the actual paths, argv, local patch and SQLite intent log. Device keys have no owner or application privileges. Only an owner can pair, revoke or decide a review.
+
+A unique active-action fence covers both the run and device. The lock order is device, run, action. Offers may expire before start. After the start grant, a new poll can only reconcile the action. SQLite persists intent before launch and receipt before acknowledgment. Matching retries return the recorded outcome. Unresolved execution blocks later work until an owner verifies that it is safe to abandon the run. Lifecycle events commit in the same PostgreSQL transaction as each state change.
+
+Viewer disconnects leave the execution channel alone. A device that loses the control channel stops its local process group or Windows Job, and preserves the confirmed result for reconciliation. An unknown outcome cannot be reported as a confirmed stop. Local task execution assumes a trusted OS account and workload.
+
 ## Local execution
 
 BoxLite holds a workspace-specific embedded engine. The controller derives a VM name from the machine, workspace, tenant, Session and durable creation operation. Only the controller talks to the guest Runtime over a temporary loopback forward with bearer authentication. A reconnect looks up the original resource. A missing or ambiguous outcome stays pending for reconciliation. The detached VM can keep executing after the control plane stops, but resource expiry, approvals and result collection need an online controller. Neither a reboot nor execution during system sleep is guaranteed.

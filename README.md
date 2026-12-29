@@ -83,6 +83,10 @@ The catalog distinguishes published images, build recipes and linked verificatio
 
 **Check the evidence for your exact combination.** Image distribution, tool support, model protocols and pause/recovery vary by adapter. Some Harness templates require a build. Daytona is excluded. See [integration selection](https://docs.hexagon.autos/en/integrations/choose), [Sandbox capabilities](https://docs.hexagon.autos/en/integrations/sandboxes) and [dated cloud evidence](https://docs.hexagon.autos/en/integrations/verified-combinations).
 
+## Keep your own worker
+
+Already have a job queue or agent loop? [Record a run and resume its timeline](docs/external-runs.md) without provisioning a sandbox or changing model providers. For work on a machine you control, [pair a runner](docs/connected-runner.md) and grant a named task. The [self-contained example](examples/external-runs/paired_job.py) closes the viewer, runs a validation job and restores the results. These interfaces ship in the source preview and require the matching SDK.
+
 ## Run Hexagon locally
 
 [Install and start Hexagon](https://docs.hexagon.autos/en/start/local) on Linux x86_64 with KVM or a Mac with Apple silicon. The launcher starts the API and prints the Console URL. You can explore the workspace without a cloud sandbox account.
