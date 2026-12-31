@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from uuid import uuid4
 
-from hexagon import Hexagon
+from hexagon import Hexagon, HexagonError
 
 sys.path.insert(0, str(Path.cwd() / "examples/integrations/tools"))
 from workflow import key, resume_batch, write
@@ -103,8 +103,8 @@ async def run():
         assert app.tracked(job.id).operation("b").read()["state"] == "waiting"
         try:
             build().invoke(Command(resume=True),stale)
-        except Exception:
-            pass
+        except HexagonError as exc:
+            assert exc.code == 'operation_version_conflict'
         assert len(effects) == 1
         assert build().invoke(Command(resume=True),configs[1])["receipt"] == effects[1]
         assert len(effects) == 2
