@@ -78,5 +78,5 @@ Omitting `review` authorizes the assigned check immediately. The cross-host smok
 
 - [Orca](orca/observe.mjs) reads terminal snapshots. Supply an increasing capture sequence persisted by a single observer service. No takeover, kill or automatic resume is attempted. A PID or title cannot establish ownership.
 - [Hermes](hermes/) exposes a receipt lookup and a gated action. Supply a private `binding.py` whose `resolve(session_id, task_id)` checks the authenticated assignment and returns the operation, intent ID, generation UUID and callback.
-- [OpenClaw and Goose](tools/adapter.mjs) use the same assignment. Set `HEXAGON_CHECK_BINDING` to the trusted module for the optional OpenClaw plugin. In a dedicated Goose profile, use a stdio extension command of `node /absolute/tools/adapter.mjs /private/check.mjs`. Install the dependencies in `tools` first. Only expose the write tool to authorized users.
+- [OpenClaw and Goose](tools/README.md) can open the same check from either client. Start with the status tool, then grant access to the write tool on a dedicated profile.
 - [Reader examples](readers/) keep receipt-backed activity separate from intent. The AG-UI replay helper operates on authorized client data. Only the redacted projection goes to the evaluation or telemetry examples. A missing receipt yields an unknown result.

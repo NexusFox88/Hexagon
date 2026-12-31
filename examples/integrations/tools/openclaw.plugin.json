@@ -1,5 +1,6 @@
 {
   "id": "hexagon-check-tools",
   "name": "Hexagon checks",
+  "contracts": { "tools": ["check_status", "run_check"] },
   "configSchema": {"type":"object","additionalProperties":false,"properties":{}}
 }

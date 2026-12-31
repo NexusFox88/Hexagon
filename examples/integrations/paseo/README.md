@@ -27,6 +27,22 @@ In **Settings → Providers → Add provider → Set up manually → Run a local
 
 T3 can propose a newer ACP version. This adapter responds with version 1. T3 also wraps the first request in a user-request block and can attach a tool-origin notice on later turns. Only an exact supported command is accepted. Neither the wrapper nor the notice can approve a task. Keep authorization in the binding.
 
-## Zed
+## Zed 1.33.0
 
-Configure a custom agent server with the executable in `command` and the three absolute paths in `args`. A Zed desktop restart has not been verified. The command normalization fix for T3 is in the current checkout after the SDK 0.3.0 tag.
+Install the ACP dependencies as above. Merge this entry into your user settings, replacing all four paths.
+
+```json
+{
+  "agent_servers": {
+    "hexagon": {
+      "type": "custom",
+      "command": "/absolute/node",
+      "args": ["/absolute/acp.mjs", "/private/check.mjs", "/private/history.db"]
+    }
+  }
+}
+```
+
+In an isolated test project, create a thread for the custom agent. Send `check`, complete the review if required and verify the result. Restart the editor, focus the restored thread and send `status`. The [Linux desktop check](https://github.com/NexusFox88/Hexagon/actions/runs/52952705226) found both turns under the original ACP session ID. A fresh thread can look up the same assignment even when the editor does not restore the previous conversation. Verify that only one report exists.
+
+The adapter accepts `status`, `check` and `help`. It does not offer general coding, launch client-provided MCP servers or grant permissions from chat. Remove the custom server entry to disconnect Zed. Keep the private history and receipt files until all pending work is reconciled.
