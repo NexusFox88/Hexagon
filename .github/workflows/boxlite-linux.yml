@@ -18,7 +18,7 @@ on:
         description: Version to pin in the installer or download for consumer verification
         required: true
         type: string
-        default: v0.1.1
+        default: v0.1.2
   push:
     branches: [release/boxlite-local]
 permissions:
@@ -84,7 +84,7 @@ jobs:
         run: bash testing/boxlite-installer.sh
       - run: npm run build:boxlite-linux
         env:
-          HEXAGON_RELEASE_TAG: ${{ inputs.release_tag || 'v0.1.1' }}
+          HEXAGON_RELEASE_TAG: ${{ inputs.release_tag || 'v0.1.2' }}
         if: inputs.published_sha256 == ''
       - name: Download the released installer as a consumer
         if: inputs.published_sha256 != ''
@@ -127,6 +127,8 @@ jobs:
           time bash "$script"
           "$HOME/.local/bin/hexagon" start
           "$HOME/.local/bin/hexagon" status
+          "$HOME/.local/bin/hexagon" telemetry status | jq -e '.preference == "default-on" and .environmentBlocked and (.enabled == false)'
+          "$HOME/.local/bin/hexagon" telemetry preview | jq -e '.example.id == "00000000000000000000000000000000"'
           "$HOME/.local/bin/hexagon" stop
           echo "HEXAGON_RUNNER_LAUNCHER=$HOME/.local/bin/hexagon" >> "$GITHUB_ENV"
       - name: Set up the browser verifier

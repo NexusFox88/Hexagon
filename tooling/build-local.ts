@@ -25,5 +25,7 @@ await cp('third_party',join(target,'third_party'),{recursive:true});
 await cp('docs',join(target,'docs'),{recursive:true});
 await cp('sdk/typescript/LICENSE',join(target,'sdk/typescript/LICENSE'));
 const fingerprint=createHash('sha256');async function hash(dir:string){for(const ent of (await readdir(dir,{withFileTypes:true})).sort((a,b)=>a.name.localeCompare(b.name))){const p=join(dir,ent.name);if(ent.isDirectory())await hash(p);else fingerprint.update(p.slice(target.length)).update(await readFile(p));}}await hash(target);
-await writeFile(join(target,'release.json'),JSON.stringify({format:1,sha256:fingerprint.digest('hex'),built_at:new Date().toISOString()},null,2));
+const tag=process.env.HEXAGON_RELEASE_TAG?.replace(/^v/,'')??'';
+const version=/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(tag)?tag:'dev';
+await writeFile(join(target,'release.json'),JSON.stringify({format:1,version,sha256:fingerprint.digest('hex'),built_at:new Date().toISOString()},null,2));
 console.log(JSON.stringify({directory:target,install:'npm ci --omit=dev',start:'npm run local -- start'}));

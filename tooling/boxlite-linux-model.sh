@@ -112,7 +112,7 @@ HEXAGON_MODEL_KEY="$(<"$work/access")" "$RUNNER_TEMP/browser/bin/python" testing
 test -s "$work/review/review.md"
 test -z "$(ls -A "$HEXAGON_DATA_DIR/boxlite/boxes")"
 echo 'Verified browser review, retained report and empty VM inventory.'
-if [[ ${PUBLIC_RELEASE_TAG:-} == v0.1.1 && -n ${PUBLIC_INSTALLER_SHA256:-} ]]; then
+if [[ ${PUBLIC_RELEASE_TAG:-} == v0.1.2 && -n ${PUBLIC_INSTALLER_SHA256:-} ]]; then
   "$launcher" stop
   # Exercise the managed lifecycle with two actual releases. Only use the old
   # binary in a disposable home, never against the review database.
@@ -123,10 +123,10 @@ if [[ ${PUBLIC_RELEASE_TAG:-} == v0.1.1 && -n ${PUBLIC_INSTALLER_SHA256:-} ]]; t
     cmd="$HOME/.local/bin/hexagon"
     versions="$HOME/.local/share/hexagon-boxlite/versions"
     file=hexagon-boxlite-linux-x64.tar.gz
-    previous=3a6bd77f339aed3173dc54e86c7d9394b29d929be8e8433d007ec587e7d18cb2
+    previous=de7f98216917028593960b8a0c84810876e108ccead5897d9da51b58f9ada0b2
     current=${PUBLIC_ARCHIVE_SHA256:?}
     [[ $current =~ ^[a-f0-9]{64}$ ]]
-    fetch "https://github.com/NexusFox88/Hexagon/releases/download/v0.1.0/$file" "$work/previous.tar.gz" "$previous"
+    fetch "https://github.com/NexusFox88/Hexagon/releases/download/v0.1.1/$file" "$work/previous.tar.gz" "$previous"
     bash "$work/install.sh" "$work/previous.tar.gz" "$previous"
     "$cmd" upgrade "$GITHUB_WORKSPACE/.local/releases/$file" "$current"
     [[ $(<"$versions") == "$current $previous" ]]

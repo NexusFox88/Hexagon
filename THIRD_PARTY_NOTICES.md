@@ -4,6 +4,7 @@ This inventory records existing provenance; it does not grant a project license 
 
 | Material | Local source / notice | Distribution treatment |
 |---|---|---|
+| iso-topology telemetry | [NexusFox88/iso-topology](https://github.com/NexusFox88/iso-topology/tree/414abd47/cmd/internal/telemetry), Apache-2.0 | Adapted Worker, checks and bindings in `tooling/telemetry`. See LICENSE. |
 | Activepieces community action snapshots/adaptations | `third_party/activepieces/LICENSE`, `provenance.json`, `expansion/provenance.json` | Preserve notices and exact source hashes; enterprise paths excluded |
 | Simple Icons | `apps/console/brands/SIMPLE-ICONS-LICENSE.md`, `README.md` | Preserve attribution/source record; trademarks remain upstream |
 | Geist font | `apps/console/fonts/OFL.txt` | Preserve bundled license |

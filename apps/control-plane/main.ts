@@ -1,3 +1,4 @@
+import {LocalUsage} from '../../modules/telemetry/local.js';
 import {HarnessImages} from '../../modules/harnesses/images.js';
 import {consoleRelease} from '../../modules/deployment/console-release.js';
 import {fileURLToPath} from 'node:url';
@@ -58,10 +59,12 @@ const sessions = new Sessions(pool, connections, harnesses, secrets);
 const worker = new ExecutionWorker(pool, secrets, lifecycle, harnesses);
 const localAccess=mode.mode==='local'&&['127.0.0.1','localhost','::1'].includes(process.env.HOST??'127.0.0.1')?new LocalAccess(data,localPreview):undefined;
 const release=await consoleRelease(fileURLToPath(new URL('../console/',import.meta.url)));
-const app = createServer(pool, { harnessImages:new HarnessImages(pool,secrets), consoleRelease:release,localAccess,connections, sessions, lifecycle, previews, ...(mode.mode==='local'?{deployment,deploymentRevision:initialDeployment?.revision}:{}), workerHealth: () => worker.health(), credentialHealth: tenant => secrets.health(tenant) });
+const usage=localAccess && ['first','returning'].includes(process.env.HEXAGON_USAGE_LAUNCH??'') ? new LocalUsage() : undefined;
+const app = createServer(pool, { usage, harnessImages:new HarnessImages(pool,secrets), consoleRelease:release,localAccess,connections, sessions, lifecycle, previews, ...(mode.mode==='local'?{deployment,deploymentRevision:initialDeployment?.revision}:{}), workerHealth: () => worker.health(), credentialHealth: tenant => secrets.health(tenant) });
 const apiAddress=await app.listen({ host: process.env.HOST ?? '127.0.0.1', port: Number(process.env.PORT ?? 8787) });
 if(localAccess)await publishLocalDiscovery(data,apiAddress);
 worker.start();
+if(process.env.HEXAGON_USAGE_LAUNCH==='returning')usage?.record('service','start','ok');
 process.stdout.write('Hexagon API and execution worker running.\n');
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, async () => {
   await worker.stop();

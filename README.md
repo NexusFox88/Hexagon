@@ -99,6 +99,8 @@ Use **Infrastructure → Runners** to [review a shop change](docs/connected-runn
 
 ## Run Hexagon locally
 
+Local usage telemetry defaults on. Set `HEXAGON_TELEMETRY=0` before starting, or run `./hexagon telemetry disable`. [See the fields, privacy controls and limits](docs/telemetry.md).
+
 [Install and start Hexagon](https://docs.hexagon.autos/en/start/local) on Linux x86_64 with KVM or a Mac with Apple silicon. The launcher starts the API and prints the Console URL. You can explore the workspace without a cloud sandbox account.
 
 To run a task, select a saved connection or connect your model provider in the Console. The VM can read the key you provide. Your provider may receive your files and charge for requests.

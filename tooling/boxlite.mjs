@@ -12,6 +12,7 @@ import { exists, load, store, privateDatabase, privateDirectory, freePort } from
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const packaged = await exists(join(root, 'tooling/local.js'));
+const { usageCommand, blocked } = await import(packaged ? '../modules/telemetry/local.js' : '../modules/telemetry/local.ts');
 const data = resolve(process.env.HEXAGON_DATA_DIR || join(homedir(), '.hexagon', 'boxlite'));
 const args = process.argv.slice(2);
 const action = args[0] || 'start';
@@ -28,6 +29,7 @@ const portsFile = join(data, 'local-ports.json');
 const controller = join(root, 'tooling', packaged ? 'local.js' : 'local.ts');
 const childEnv = {
   HOME: homedir(),
+  ...(blocked() ? { HEXAGON_TELEMETRY: '0' } : {}),
   PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
   HOST: '127.0.0.1',
   PREVIEW_HOST: '127.0.0.1',
@@ -68,6 +70,8 @@ const help = `Hexagon on this computer
   ./hexagon quickstart --sandbox boxlite
   ./hexagon quickstart --resume | --new
   ./hexagon status | stop | start
+  ./hexagon telemetry status | preview | enable | disable | reset
+Local usage telemetry defaults on. Set HEXAGON_TELEMETRY=0 before starting to opt out.
 Use a compatible Messages endpoint. In a noninteractive shell set HEXAGON_MODEL_URL,
 HEXAGON_MODEL_ID and HEXAGON_MODEL_KEY and pass --allow-guest-model-key.
 The model can incur charges. The isolated agent can read the model key.
@@ -75,8 +79,12 @@ Use a dedicated, limited key. No cloud sandbox account is needed.`;
 
 async function control(command) {
   const argv = packaged ? [controller, command] : ['--import', 'tsx', controller, command];
-  const { stdout } = await call(process.execPath, argv, { env: childEnv, cwd: root, timeout: 105000 });
-  return stdout.trim();
+  const run = call(process.execPath, argv, { env: childEnv, cwd: root, timeout: 105000 });
+  const lines = createInterface({ input: run.child.stderr });
+  lines.on('line', line => {
+    if (line.startsWith('Hexagon local usage telemetry is on.')) console.error(line);
+  });
+  return (await run).stdout.trim();
 }
 async function ask(label, secret = false) {
   if (!process.stdin.isTTY) throw Error('interactive_input_required');
@@ -363,6 +371,7 @@ async function firstTask(api) {
 }
 
 async function main() {
+  if (action === 'telemetry') return usageCommand(args.slice(1));
   if (['help', '--help', '-h'].includes(action)) {
     console.log(help);
     return;
@@ -421,7 +430,7 @@ async function main() {
     if (action === 'start') return;
     console.log('To resume after an interruption: ./hexagon quickstart --resume');
     const { Hexagon } = await import('../sdk/typescript/dist/index.js');
-    const api = await Hexagon.local({ dataDirectory: data, baseUrl: 'http://127.0.0.1:' + childEnv.PORT });
+    const api = await Hexagon.local({ quickstart: true, dataDirectory: data, baseUrl: 'http://127.0.0.1:' + childEnv.PORT });
     await firstTask(api);
   } finally {
     await release();

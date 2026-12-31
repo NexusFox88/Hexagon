@@ -1,3 +1,4 @@
+import {LocalUsage,usageCommand} from '../modules/telemetry/local.js';
 import {supportDiagnostics} from '../modules/diagnostics/support.js';
 import {fileURLToPath} from 'node:url';
 import {backupLocal,restoreLocal} from '../modules/deployment/backup.js';
@@ -8,6 +9,10 @@ import {resolve} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {openDatabase} from '../modules/storage/database.js';
 import {migrate} from '../modules/storage/migrate.js';
+if(process.argv[2]==='telemetry'){
+ await usageCommand(process.argv.slice(3));
+ process.exit(process.exitCode??0);
+}
 const data=resolve(process.env.HEXAGON_DATA_DIR??'.local/control-plane');
 const settings=new DeploymentSettings(data);
 const base=`http://127.0.0.1:${process.env.PORT??8787}`;
@@ -35,6 +40,10 @@ async function start(){
  const db=openDatabase(process.env.DATABASE_URL??'postgres://hexagon@127.0.0.1:55432/hexagon');try{await migrate(db);}finally{await db.end();}
  const log=await open(`${data}/service.log`,'a',0o600);
  const env=deploymentEnvironment((await settings.read()).config,{...process.env,HEXAGON_DATA_DIR:data});
+ delete env.HEXAGON_USAGE_LAUNCH;
+ if((env.HEXAGON_DEPLOYMENT_MODE??'local')==='local'&&['127.0.0.1','localhost','::1'].includes(env.HOST??'127.0.0.1')){
+   env.HEXAGON_USAGE_LAUNCH=await new LocalUsage().prepare()?'returning':'first';
+ }
  const compiled=import.meta.url.endsWith('.js');
  const entry=fileURLToPath(new URL('../apps/control-plane/main.'+(compiled?'js':'ts'),import.meta.url));
  const child=spawn(process.execPath,compiled?[entry]:['--import','tsx',entry],{cwd:fileURLToPath(new URL('../',import.meta.url)),env,detached:true,stdio:['ignore',log.fd,log.fd]});

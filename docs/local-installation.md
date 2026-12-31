@@ -1,5 +1,7 @@
 # Install, operate and recover a local control plane
 
+Managed local usage telemetry defaults on. Set `HEXAGON_TELEMETRY=0` before startup or run `npm run local -- telemetry disable`. See [the event list and privacy controls](https://github.com/NexusFox88/Hexagon/blob/main/docs/telemetry.md).
+
 Main source repository: [NexusFox88/Hexagon](https://github.com/NexusFox88/Hexagon).
 
 Local and hosted describe the control plane. A local control plane can run BoxLite on this computer or manage cloud sandboxes. Hosted deployments use cloud providers.

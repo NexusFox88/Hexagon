@@ -104,11 +104,27 @@ export class HexagonError extends Error {
 
 export class Hexagon {
   /** Trusted local process: discover the workspace without manually supplying a token. */
-  static async local(options:import('./local.js').LocalOptions={}) { const {localIdentity}=await import('./local.js');const identity=await localIdentity(options);return new Hexagon(identity.base,identity.token); }
+  static async local(options:import('./local.js').LocalOptions & {quickstart?:boolean}={}) {
+    const {localIdentity}=await import('./local.js');
+    const identity=await localIdentity(options);
+    const client=new Hexagon(identity.base,identity.token);
+    client.localClient=options.quickstart?'quickstart':'typescript';
+    return client;
+  }
+  private localClient?: 'quickstart'|'typescript';
+  private localHeaders():Record<string,string> {
+    if (!this.localClient) return {};
+    const off=/^(0|off|false|no)$/i;
+    const env=process.env;
+    const blocked=off.test(env.HEXAGON_TELEMETRY?.trim()??'') || env.NODE_ENV==='test'
+      || ['DNT','DO_NOT_TRACK','SEC_GPC','CI','GITHUB_ACTIONS','GITLAB_CI','BUILDKITE','TF_BUILD','JENKINS_URL','VITEST']
+        .some(key=>Boolean(env[key])&&!off.test(env[key]!.trim()));
+    return {'x-hexagon-client':this.localClient, ...(blocked?{dnt:'1'}:{})};
+  }
   private base: string;
   constructor(base: string, private token: string) { this.base = base.replace(/\/+$/, ''); }
   async request<T = any>(method: string, path: string, body?: unknown, headers: Record<string, string> = {}, signal?: AbortSignal): Promise<T> {
-    const response = await fetch(`${this.base}/v1${path}`, { method, redirect:'error', headers: { authorization: `Bearer ${this.token}`, ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...headers }, body: body === undefined ? undefined : JSON.stringify(body), signal });
+    const response = await fetch(`${this.base}/v1${path}`, { method, redirect:'error', headers: { authorization: `Bearer ${this.token}`, ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...headers, ...this.localHeaders() }, body: body === undefined ? undefined : JSON.stringify(body), signal });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
       throw new HexagonError(response.status, data.error?.code ?? 'http_error');
@@ -184,7 +200,7 @@ export class Hexagon {
   events(run: string, after = '0') { return this.request<{ events: RunEvent[] }>('GET', `/runs/${encodeURIComponent(run)}/events?after=${encodeURIComponent(after)}`); }
   artifacts(run: string) { return this.request<{ artifacts: Artifact[] }>('GET', `/runs/${encodeURIComponent(run)}/artifacts`); }
   async downloadArtifact(id: string): Promise<Uint8Array> {
-    const response = await fetch(`${this.base}/v1/artifacts/${encodeURIComponent(id)}/content`, { headers: { authorization: `Bearer ${this.token}` } });
+    const response = await fetch(`${this.base}/v1/artifacts/${encodeURIComponent(id)}/content`, { headers: { ...this.localHeaders(), authorization: `Bearer ${this.token}` } });
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
       throw new HexagonError(response.status, error.error?.code ?? 'artifact_download_failed');

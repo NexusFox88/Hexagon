@@ -1,0 +1,5 @@
+{
+  "service": ["start"],
+  "client": ["connection_validate", "session_create", "session_pause", "session_resume", "session_close", "run_submit", "run_cancel", "run_observed", "approval_decide", "artifact_download", "external_start", "external_operation", "external_finish"],
+  "surfaces": ["api", "console", "quickstart", "python", "typescript"]
+}

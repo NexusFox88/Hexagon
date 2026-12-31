@@ -39,6 +39,8 @@ flowchart LR
 
 ## 在本机运行 Hexagon
 
+本地使用遥测默认开启。启动前设置 `HEXAGON_TELEMETRY=0` 可临时关闭，运行 `./hexagon telemetry disable` 可持续关闭。[查看采集字段、隐私设置与统计限制](docs/telemetry.md)。
+
 在支持 KVM 的 Linux x86_64 或 Apple 芯片的 Mac 上[安装并启动 Hexagon](https://docs.hexagon.autos/zh-CN/start/local)。API 启动后，终端会打印控制台地址。浏览工作区无需注册云沙箱账号。
 
 执行任务时，在控制台选择已保存的连接，或接入你使用的模型服务。虚拟机可读取你提供的密钥。服务商可能收到文件和任务内容，并按用量收费。

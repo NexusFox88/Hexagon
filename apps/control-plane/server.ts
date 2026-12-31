@@ -1,3 +1,5 @@
+import type {LocalUsage} from '../../modules/telemetry/local.js';
+import {usageHooks,observeRun,observeValidation} from '../../modules/telemetry/routes.js';
 import {runOriginInput} from '../../modules/execution/runs.js';
 import {harnessProtocols} from '../../modules/harnesses/protocols.js';
 import {harnessCatalogEntry,templateCatalog} from '../../modules/harnesses/catalog.js';
@@ -30,7 +32,7 @@ import { SessionInputs, uploadInput } from '../../modules/execution/inputs.js';
 
 declare module 'fastify' { interface FastifyRequest { tenant: string } }
 
-export function createServer(pool: pg.Pool, services?: { harnessImages?:HarnessImages; consoleRelease?:{root:string;version:string};localAccess?:LocalAccess; connections: Connections; sessions: Sessions; lifecycle?: SandboxLifecycle; workerHealth?: () => unknown; credentialHealth?: (tenant: string) => Promise<{ state: string; check?: string }>; previews?: Previews; deployment?:DeploymentSettings; deploymentRevision?:string; }) {
+export function createServer(pool: pg.Pool, services?: { usage?:Pick<LocalUsage,'record'>; harnessImages?:HarnessImages; consoleRelease?:{root:string;version:string};localAccess?:LocalAccess; connections: Connections; sessions: Sessions; lifecycle?: SandboxLifecycle; workerHealth?: () => unknown; credentialHealth?: (tenant: string) => Promise<{ state: string; check?: string }>; previews?: Previews; deployment?:DeploymentSettings; deploymentRevision?:string; }) {
   const app = Fastify({ logger: false, bodyLimit: 12 * 1024 * 1024, forceCloseConnections: true });
   const runs = new Runs(pool);
   const inputs = new SessionInputs(pool);
@@ -66,6 +68,7 @@ export function createServer(pool: pg.Pool, services?: { harnessImages?:HarnessI
         return {models:await discoverLocalModels()};
       });
     }
+    if(services?.usage)usageHooks(api,services.usage);
     externalRunRoutes(api, pool);
     runnerRoutes(api,pool);
     const tokens=new ApplicationTokens(pool);
@@ -113,7 +116,11 @@ export function createServer(pool: pg.Pool, services?: { harnessImages?:HarnessI
       api.post('/connections/:id/discover-mcp',async req=>connections.discoverMcp(req.tenant,idOf(req.params)));
       api.get('/connections/:id/authorization',async req=>connections.oauth().status(req.tenant,idOf(req.params)));
       api.post('/connections/:id/disconnect',async req=>connections.disconnect(req.tenant,idOf(req.params)));
-      api.post('/connections/:id/validate', async req => connections.validate(req.tenant, idOf(req.params)));
+      api.post('/connections/:id/validate', async req => {
+        const connection=await connections.validate(req.tenant,idOf(req.params));
+        if(services.usage)observeValidation(req,connection.status);
+        return connection;
+      });
       api.delete('/connections/:id', async (req, reply) => { await connections.remove(req.tenant, idOf(req.params)); return reply.code(204).send(); });
       api.get('/agents', async req => ({ agents: await sessions.listAgents(req.tenant) }));
       api.post('/agents', async (req, reply) => reply.code(201).send(await sessions.createAgent(req.tenant, agentInput.parse(req.body))));
@@ -177,7 +184,9 @@ export function createServer(pool: pg.Pool, services?: { harnessImages?:HarnessI
     });
     api.get('/runs/:id', async request => {
       const { id } = z.object({ id: z.string().uuid() }).parse(request.params);
-      return publicRun(await runs.get(request.tenant, id));
+      const run=await runs.get(request.tenant, id);
+      if(services?.usage)observeRun(request,run.state);
+      return publicRun(run);
     });
     api.get('/runs/:id/artifacts', async request => {
       const { id } = z.object({ id: z.string().uuid() }).parse(request.params);

@@ -3,6 +3,7 @@ from .contracts import SessionPreflight
 from .external import SQLiteTimeline, follow as _follow
 import base64
 import json
+import os
 from urllib.error import HTTPError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
@@ -34,6 +35,14 @@ class Hexagon:
         if body is not None:
             fields["Content-Type"] = "application/json"
         fields.update(headers or {})
+        if self._local:
+            fields["X-Hexagon-Client"] = "python"
+            off = ("0", "off", "false", "no")
+            flags = ("DNT", "DO_NOT_TRACK", "SEC_GPC", "CI", "GITHUB_ACTIONS", "GITLAB_CI",
+                     "BUILDKITE", "TF_BUILD", "JENKINS_URL", "PYTEST_CURRENT_TEST")
+            if (os.getenv("HEXAGON_TELEMETRY", "").strip().lower() in off
+                    or any(os.getenv(k, "").strip().lower() not in ("", *off) for k in flags)):
+                fields["DNT"] = "1"
         request = Request(self.base_url + "/v1" + path, data=None if body is None else json.dumps(body).encode(), headers=fields, method=method)
         try:
             if self._local or path.startswith(("/external-runs", "/runner")):
