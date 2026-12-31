@@ -3,12 +3,14 @@ import { createHash } from 'node:crypto';
 
 export function seats(snapshot) {
   if (!snapshot?.ok || !Array.isArray(snapshot.result?.terminals)) throw new Error('invalid_snapshot');
-  return snapshot.result.terminals.map(t => {
+  return snapshot.result.terminals.map((t) => {
     const fields = [t.executionHostId, t.worktreeId, t.handle];
-    const identified = fields.every(s => typeof s === 'string' && s.length > 0);
+    const identified = fields.every((s) => typeof s === 'string' && s.length > 0);
     const key = identified ? createHash('sha256').update(JSON.stringify(fields)).digest('hex') : null;
-    const generation = typeof t.incarnationId === 'string' && /^[a-f0-9-]{36}$/i.test(t.incarnationId)
-      ? t.incarnationId : null;
+    const generation =
+      typeof t.incarnationId === 'string' && /^[a-f0-9-]{36}$/i.test(t.incarnationId)
+        ? t.incarnationId
+        : null;
     const live = key && generation && t.connected && t.writable && !t.orphaned && t.verdict === 'live';
     return { key, generation, state: live ? 'observed_live' : 'unknown' };
   });
@@ -37,8 +39,10 @@ export async function observe(client, job, snapshot, sequence) {
   }
   if (sequence <= last) return { updated: false, last };
   await client.appendExternalEvent(job.id, {
-    source_id: 'host/' + sequence, expected_after: head.last_id,
-    type: 'host.snapshot', data: { sequence, seats: current },
+    source_id: 'host/' + sequence,
+    expected_after: head.last_id,
+    type: 'host.snapshot',
+    data: { sequence, seats: current },
   });
   return { updated: true, last: sequence };
 }

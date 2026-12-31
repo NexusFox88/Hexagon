@@ -14,6 +14,7 @@ export function externalRunRoutes(api: FastifyInstance, pool: pg.Pool) {
     reply.header('cache-control','no-store');
     return operations.list(req.tenant,id(req),req.query);
   });
+  api.post('/external-runs/:id/deliveries', async req => operations.receive(req.tenant,id(req),req.body));
   api.post('/external-runs/:id/operations', async req => operations.mutate(req.tenant,id(req),req.body));
   api.post('/external-runs/:id/operations/decision', async req =>
     operations.mutate(req.tenant,id(req),req.body,true));

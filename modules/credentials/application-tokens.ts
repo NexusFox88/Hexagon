@@ -16,7 +16,7 @@ export class ApplicationTokens {
 export function applicationRoute(method:string,path:string){
  const route=path.split('?')[0]!.replace(/^\/v1/,'');
  if (method==='GET' && /^\/external-runs(?:\/[^/]+(?:\/(?:events|stream|actions|operations))?)?$/.test(route)) return true;
- if (method==='POST' && /^\/external-runs(?:\/[^/]+\/(?:events|cancel|finish|actions|operations))?$/.test(route)) return true;
+ if (method==='POST' && /^\/external-runs(?:\/[^/]+\/(?:events|cancel|finish|actions|operations|deliveries))?$/.test(route)) return true;
  if(method==='GET')return /^\/(?:health|catalog|agents(?:\/[^/]+)?|connections(?:\/[^/]+)?|sessions(?:\/[^/]+(?:\/(?:runs|files|access|initialization))?)?|runs(?:\/[^/]+(?:\/(?:stream|events|artifacts|tool-calls|approvals))?)?|artifacts\/[^/]+\/content)$/.test(route);
  if(method==='POST')return /^\/(?:agents|agents\/preflight|sessions|sessions\/preflight|sessions\/[^/]+\/(?:runs|files|close|previews|access)|runs\/[^/]+\/cancel)$/.test(route);
  if(method==='DELETE')return /^\/(?:previews|access)\/[^/]+$/.test(route);

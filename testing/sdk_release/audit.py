@@ -105,7 +105,7 @@ def main(folder):
         f"package/dist/{name}.{suffix}": (
             node / "dist" / f"{name}.{suffix}"
         ).read_bytes()
-        for name in ("index", "agent", "external", "local", "mobile", "workspace")
+        for name in ("index", "agent", "external", "local", "mobile", "operation", "workspace")
         for suffix in ("js", "d.ts")
     }
     compare(
