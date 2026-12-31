@@ -91,7 +91,7 @@ The catalog distinguishes published images, build recipes and linked verificatio
 
 Already have a job queue or agent loop? [Record a run and resume its timeline](docs/external-runs.md) without provisioning a sandbox or changing model providers. For work on a machine you control, [pair a runner](docs/connected-runner.md) and grant a named task. The [self-contained example](examples/external-runs/paired_job.py) closes the viewer, runs a validation job and restores the results. These interfaces ship in the source preview and require the matching SDK.
 
-[Install the Python or TypeScript SDK](docs/agent-sdk.md#install-sdk-020) · [Mount the DevPilot adapter](examples/devpilot/README.md)
+[Install the Python or TypeScript SDK](docs/agent-sdk.md#install-the-sdk) · [Mount the DevPilot adapter](examples/devpilot/README.md)
 
 Already have an agent stream? [Connect it in three lines](docs/agent-sdk.md), reopen the job in a browser or React Native app, and request a GitHub draft for the exact reviewed commit. The [DevPilot exercise](testing/devpilot_live/README.md) runs the upstream ReAct and Claude Code handlers.
 

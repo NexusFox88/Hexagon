@@ -2,9 +2,9 @@
 
 # TypeScript SDK reference
 
-`hexagon-agent-sdk` is an ESM package, currently version `0.2.0`, with Node.js >=20 in its package manifest. The control-plane repository separately requires Node.js >=22.19.0. Do not infer browser or edge-runtime support from the Node package requirement. Local identity discovery imports Node filesystem/path/OS modules and belongs in a trusted backend.
+`hexagon-agent-sdk` is an ESM package, currently version `0.2.1`, with Node.js >=20 in its package manifest. The control-plane repository separately requires Node.js >=22.19.0. Do not infer browser or edge-runtime support from the Node package requirement. Local identity discovery imports Node filesystem/path/OS modules and belongs in a trusted backend.
 
-[Install the reviewed SDK archives](../../../agent-sdk.md#install-sdk-020) or build from the matching source tag `sdk-v0.2.0`.
+[Install the reviewed SDK archives](../../../agent-sdk.md#install-the-sdk) or build from the matching source tag `sdk-v0.2.1`.
 
 Build from this checkout, then install it into your own Node application:
 
@@ -26,7 +26,7 @@ npm --prefix sdk/typescript run build
 mkdir -p /absolute/path/to/sdk-artifacts
 npm pack ./sdk/typescript --ignore-scripts --pack-destination /absolute/path/to/sdk-artifacts
 cd /absolute/path/to/your-node-application
-npm install /absolute/path/to/sdk-artifacts/hexagon-agent-sdk-0.2.0.tgz
+npm install /absolute/path/to/sdk-artifacts/hexagon-agent-sdk-0.2.1.tgz
 node --input-type=module -e 'import { Hexagon } from "hexagon-agent-sdk"; console.log(typeof Hexagon.local)'
 ```
 

@@ -20,9 +20,9 @@ await job.finish();
 
 These examples assume the iterator raises on failure and returns only after confirmed success. For tools that report a failure as an event, inspect the result first. A closed socket or a model's final token is insufficient evidence. For reviewed code, hand the job to the device below and let the final delivery receipt close it.
 
-## Install SDK 0.2.1
+## Install the SDK
 
-Choose the package for your backend. Install Python in a fresh virtual environment or run npm from your application's directory. The [release](https://github.com/NexusFox88/Hexagon/releases/tag/sdk-v0.2.1) includes the [SHA-256 checksums](../sdk/release/0.2.1.sha256).
+Choose the SDK 0.2.1 package for your backend. Install Python in a fresh virtual environment or run npm from your application's directory. The [release](https://github.com/NexusFox88/Hexagon/releases/tag/sdk-v0.2.1) includes the [SHA-256 checksums](../sdk/release/0.2.1.sha256).
 
 ```sh
 python -m pip install 'https://github.com/NexusFox88/Hexagon/releases/download/sdk-v0.2.1/hexagon_agent_sdk-0.2.1-py3-none-any.whl#sha256=d8d050603d21a1d3773ff6adac45cfaff4c532291afa84f958427e1f18a58c81'

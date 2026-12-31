@@ -31,7 +31,7 @@ flowchart LR
 
 已有任务队列或 Agent 循环时，可以直接[记录运行过程并在断线后恢复](docs/external-runs.md)，无需开通沙箱或更换模型服务。需要在自己的机器上执行时，可以[配对工作站并授权指定任务](docs/connected-runner.md)。[可运行示例](examples/external-runs/paired_job.py)演示关闭观察端后执行任务、恢复结果和撤销设备。请使用同一版本的预览源码和 SDK。
 
-[安装 Python 或 TypeScript SDK](docs/agent-sdk.md#install-sdk-020) · [接入 DevPilot](examples/devpilot/README.md)
+[安装 Python 或 TypeScript SDK](docs/agent-sdk.md#install-the-sdk) · [接入 DevPilot](examples/devpilot/README.md)
 
 已有自己的 Agent 执行循环？[用三行代码接入 Hexagon](docs/agent-sdk.md)，在浏览器或 React Native 应用中恢复任务，并为已审批的提交创建 GitHub 草稿 PR。[DevPilot 验收示例](testing/devpilot_live/README.md)使用了上游的 ReAct 和 Claude Code 两个执行入口。
 

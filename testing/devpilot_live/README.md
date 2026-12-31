@@ -4,6 +4,8 @@ This opt-in test connects [DevPilot at aecb25d](https://github.com/itsmeavanish/
 
 See [the adapter](../../examples/devpilot/README.md) to mount the routes in a separate checkout. [SDK 0.2.0 evidence](../evidence/2026-12-29-sdk-release.md) covers both handlers with a real model.
 
+The [SDK 0.2.1 worker-exit acceptance](../evidence/2026-12-31-devpilot-worker-exit.md) separately covers the newer upstream checkout and the distinction between a stopped workflow and a verified edit.
+
 ## What runs where
 
 - `engine.py` mounts the two upstream FastAPI handlers and the authenticated device WebSocket on loopback. A scoped subclass of the upstream device checks the requested paths and commands. ReAct gets the paired file tools. The Claude Code handler starts the installed CLI with Read and Edit, a private prompt file, an isolated home and no session persistence. Both engines make billable model calls.

@@ -2,9 +2,9 @@
 
 # Python SDK reference
 
-The current package is `hexagon-agent-sdk` version `0.2.0`, imported as `hexagon`, requiring Python 3.10+.
+The current package is `hexagon-agent-sdk` version `0.2.1`, imported as `hexagon`, requiring Python 3.10+.
 
-[Install the reviewed SDK archives](../../../agent-sdk.md#install-sdk-020) or build from the matching source tag `sdk-v0.2.0`.
+[Install the reviewed SDK archives](../../../agent-sdk.md#install-the-sdk) or build from the matching source tag `sdk-v0.2.1`.
 
 ```sh
 python3 -m venv .venv
