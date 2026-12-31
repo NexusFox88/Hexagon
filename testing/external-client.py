@@ -68,7 +68,24 @@ def main():
     client = Hexagon(cfg["base"], cfg.pop("token"), timeout=8)
     directory = Path(cfg["dir"])
     mode = cfg["mode"]
-    if mode == "create":
+    if mode == "reconcile":
+        job = client.tracked(cfg["run"])
+        checkpoint = job.recovery()
+        assert checkpoint["resolution"] is None
+        assert checkpoint["last_type"] == "agent.tool_call"
+        for invalid in ("", "unknown", "completed"):
+            try:
+                job.reconcile(checkpoint, outcome=invalid, receipt_id=cfg["receipt"], stop_id=cfg["stop"])
+            except ValueError:
+                continue
+            raise AssertionError("invalid evidence accepted")
+        evidence = dict(outcome="applied", receipt_id=cfg["receipt"], stop_id=cfg["stop"])
+        saved = job.reconcile(checkpoint, **evidence)
+        assert saved == job.reconcile(checkpoint, **evidence)
+        result = job.recovery()
+    elif mode == "inspect":
+        result = client.tracked(cfg["run"]).recovery()
+    elif mode == "create":
         spec = {"executor": "export", "external_id": cfg["job"]}
         run = client.create_external_run(spec)["id"]
         assert client.create_external_run(spec)["id"] == run

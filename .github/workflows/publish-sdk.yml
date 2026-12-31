@@ -34,9 +34,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release download sdk-v0.2.0 --dir files --pattern 'hexagon*'
+          gh release download sdk-v0.2.1 --dir files --pattern 'hexagon*'
           node --import tsx tooling/check-sdk-archives.ts files
-          (cd files && sha256sum --check ../sdk/release/0.2.0.sha256)
+          (cd files && sha256sum --check ../sdk/release/0.2.1.sha256)
       - name: Check a clean install from the public release
         run: |
           python3 -m unittest discover -s testing/sdk_release
@@ -56,9 +56,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/contents/sdk/release/0.2.0.sha256?ref=$GITHUB_SHA" --jq .content | base64 --decode > manifest
-          gh release download sdk-v0.2.0 --repo "$GITHUB_REPOSITORY" --dir dist \
-            --pattern hexagon_agent_sdk-0.2.0-py3-none-any.whl --pattern hexagon_agent_sdk-0.2.0.tar.gz
+          gh api "repos/$GITHUB_REPOSITORY/contents/sdk/release/0.2.1.sha256?ref=$GITHUB_SHA" --jq .content | base64 --decode > manifest
+          gh release download sdk-v0.2.1 --repo "$GITHUB_REPOSITORY" --dir dist \
+            --pattern hexagon_agent_sdk-0.2.1-py3-none-any.whl --pattern hexagon_agent_sdk-0.2.1.tar.gz
           grep '  hexagon_agent_sdk-' manifest > python-sha
           test "$(wc -l < python-sha)" = 2
           (cd dist && sha256sum --strict --check ../python-sha)

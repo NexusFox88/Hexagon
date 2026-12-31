@@ -29,6 +29,19 @@ function project(event: unknown): Projection | null {
   return typeof kind === 'string' && kinds.has(kind) ? { type: 'agent.' + kind } : null;
 }
 
+export interface EffectEvidence {
+  outcome: 'applied' | 'not_applied';
+  receipt_id: string;
+  stop_id: string;
+}
+export interface RecoveryCheckpoint {
+  run_id: string;
+  state: ExternalRun['state'];
+  after: string;
+  last_type: string;
+  resolution: (EffectEvidence & { after: string }) | null;
+}
+
 export class AgentRun {
   readonly id: string;
   readonly workspace: string | null;
@@ -70,6 +83,42 @@ export class AgentRun {
   finish(state: ExternalFinishState = 'completed', data: Record<string, unknown> = {}) {
     return this.client.finishExternalRun(this.id, { source_id: 'agent/finish', state, data });
   }
+  /** Inspect a fixed prefix even if a new event arrives between the two reads. */
+  async recovery(): Promise<RecoveryCheckpoint> {
+    const head = await this.client.externalRun(this.id);
+    const after = head.last_id;
+    const { events } = await this.client.externalEvents(this.id, String(BigInt(after) - 1n));
+    const last = events[0];
+    if (!last || last.id !== after) throw new Error('missing_checkpoint');
+    let resolution: RecoveryCheckpoint['resolution'] = null;
+    if (last.source_id === 'agent/reconcile' && last.type === 'run.failed' &&
+        last.data.reason === 'worker_interrupted') {
+      const { after, outcome, receipt_id, stop_id } = last.data;
+      resolution = { after, outcome, receipt_id, stop_id } as RecoveryCheckpoint['resolution'];
+    }
+    return { run_id: this.id, state: head.state, after, last_type: last.type, resolution };
+  }
+
+  /** Only after the application verifies worker termination and the external effect. */
+  async reconcile(checkpoint: RecoveryCheckpoint, evidence: EffectEvidence) {
+    const { after, state } = checkpoint;
+    if (checkpoint.run_id !== this.id || !['running', 'cancelling'].includes(state) ||
+        typeof after !== 'string' || !/^[1-9][0-9]{0,18}$/.test(after)) {
+      throw new Error('invalid_checkpoint');
+    }
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const { outcome, stop_id, receipt_id } = evidence;
+    if (![stop_id, receipt_id].every(id => typeof id === 'string' && uuid.test(id) && /[1-9a-f]/i.test(id)) ||
+        stop_id.toLowerCase() === receipt_id.toLowerCase() || !['applied', 'not_applied'].includes(outcome)) {
+      throw new Error('invalid_evidence');
+    }
+    return this.client.finishExternalRun(this.id, {
+      source_id: 'agent/reconcile', state: 'failed', expected_after: after,
+      data: { reason: 'worker_interrupted', after, outcome,
+        stop_id: stop_id.toLowerCase(), receipt_id: receipt_id.toLowerCase() },
+    });
+  }
+
   async *watch(path: string, options?: FollowOptions) {
     const store = await openSQLiteTimeline(path);
     try {

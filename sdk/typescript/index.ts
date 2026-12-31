@@ -1,6 +1,6 @@
 import { AgentRun } from './agent.js';
 export { tickRunner, repairWith, type RepairFeedback, type Change, type DraftOptions, type DraftReceipt } from './workspace.js';
-export { AgentRun, type CaptureOptions, type Projection } from './agent.js';
+export { AgentRun, type RecoveryCheckpoint, type EffectEvidence, type CaptureOptions, type Projection } from './agent.js';
 import { follow, StreamInterrupted, type ExternalRunInput, type ExternalRun,
   type ExternalEventInput, type ExternalFinishInput, type ExternalEvent,
   type ExternalTimeline, type FollowOptions } from './external.js';

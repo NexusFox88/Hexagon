@@ -11,8 +11,8 @@
   "scope": "distribution-and-package-publication",
   "github_sdk_archives": {
     "repository": "NexusFox88/Hexagon",
-    "tag": "sdk-v0.2.0",
-    "manifest": "sdk/release/0.2.0.sha256",
+    "tag": "sdk-v0.2.1",
+    "manifest": "sdk/release/0.2.1.sha256",
     "scope": "GitHub SDK archives only, excluding registry and installer publication",
     "project_license": "Apache-2.0",
     "private_security_contact": "https://github.com/NexusFox88/Hexagon/security/advisories/new",
@@ -20,7 +20,7 @@
     "artifact_review_complete": true,
     "publication_approved": true,
     "repository_and_package_ownership_confirmed": true,
-    "clean_install_evidence": "testing/evidence/2026-12-29-sdk-release.md",
-    "cloud_journey_evidence": "testing/evidence/2026-12-29-sdk-release.md"
+    "clean_install_evidence": "testing/evidence/2026-12-31-sdk-reconciliation.md",
+    "cloud_journey_evidence": "testing/evidence/2026-12-31-sdk-reconciliation.md"
   }
 }

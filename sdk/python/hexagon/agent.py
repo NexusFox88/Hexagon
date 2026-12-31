@@ -2,7 +2,7 @@
 
 import asyncio
 import re
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from .external import SQLiteTimeline
 
@@ -95,6 +95,46 @@ class AgentRun:
         return self.client.finish_external_run(
             self.id, {"source_id": "agent/finish", "state": state, "data": data or {}}
         )
+
+    def recovery(self):
+        """Read the last committed checkpoint without starting or resuming work."""
+        head = self.client.external_run(self.id)
+        cursor = head["last_id"]
+        rows = self.client.external_events(self.id, after=str(int(cursor) - 1))["events"]
+        if not rows or rows[0]["id"] != cursor:
+            raise ValueError("missing_checkpoint")
+        last = rows[0]
+        receipt = None
+        if last["source_id"] == "agent/reconcile" and last["type"] == "run.failed":
+            data = last["data"]
+            if data.get("reason") == "worker_interrupted":
+                receipt = {key: data[key] for key in
+                           ("after", "outcome", "receipt_id", "stop_id")}
+        return {"run_id": self.id, "state": head["state"], "after": cursor,
+                "last_type": last["type"], "resolution": receipt}
+
+    def reconcile(self, checkpoint, *, stop_id, outcome, receipt_id):
+        """Close an interrupted worker after independent verification of its last effect.
+
+        Both UUIDs refer to evidence retained by the trusted application. Never
+        call this on timeout alone, or use a new checkpoint to retry a stale write.
+        """
+        if checkpoint["run_id"] != self.id or checkpoint["state"] not in ("running", "cancelling"):
+            raise ValueError("invalid_checkpoint")
+        after = checkpoint["after"]
+        if not isinstance(after, str) or not re.fullmatch(r"[1-9][0-9]{0,18}", after):
+            raise ValueError("invalid_checkpoint")
+        if any(not re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", str(x))
+               for x in (stop_id, receipt_id)):
+            raise ValueError("invalid_evidence")
+        stop, receipt = UUID(str(stop_id)), UUID(str(receipt_id))
+        if not stop.int or not receipt.int or stop == receipt or outcome not in ("applied", "not_applied"):
+            raise ValueError("invalid_evidence")
+        return self.client.finish_external_run(self.id, {
+            "source_id": "agent/reconcile", "state": "failed", "expected_after": after,
+            "data": {"reason": "worker_interrupted", "after": after, "outcome": outcome,
+                     "stop_id": str(stop), "receipt_id": str(receipt)},
+        })
 
     def watch(self, path, *, max_retries=5):
         with SQLiteTimeline(path) as store:

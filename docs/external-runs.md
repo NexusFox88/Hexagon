@@ -86,3 +86,24 @@ All paths below start with `/v1/external-runs`. Use an owner or application bear
 - Send a sanitized JSON object of at most 64 KiB per event. Strip prompts, tokens, raw files, command output and credentials at the producer. Common credential fields are rejected as a second check. Keep sensitive evidence in your own access-controlled storage.
 - The low-level streams `stream_external_run` and `streamExternalRun` emit `id`, `type` and `data`. The last persisted row is `run.completed`, `run.failed` or `run.cancelled`. The final `stream.end` frame carries state without an ID. Never infer success from a closed socket. See [the data-line adapter](../examples/external-runs/phone.py) for clients that only understand JSON in SSE data lines.
 - This preview retains history until operator cleanup. For device-bound actions, use [Connected Runner](connected-runner.md). Its receipt and review rules take precedence over producer-only cancellation. A producer cannot supply a substitute device receipt. History expiry is still pending. See [scope and verification](../testing/evidence/2026-12-29-external-runs.md).
+
+## A worker stopped after calling a tool
+
+A worker can commit an edit and die before reporting it. Reopen the original run with `client.tracked(run_id)` and read `job.recovery()`. This reads the last committed event and its cursor without claiming the work. A missing tool result leaves the effect unknown.
+
+Before closing an interrupted job, verify that no worker can still write and check the specific operation in the destination system. Bind both records to the run and cursor and keep them in your own durable store. A timeout, a missing row on a replica or a lost connection cannot establish a negative result. Leave the run open if either record is missing.
+
+```python
+point = job.recovery()
+# The application looks up both records for this exact operation.
+proof = audit.verified_effect(job.id, point["after"])
+if proof is not None and point["state"] in ("running", "cancelling"):
+    job.reconcile(point, stop_id=proof.stop_id, receipt_id=proof.receipt_id,
+                  outcome=proof.outcome)
+```
+
+The TypeScript equivalent is `await job.reconcile(await job.recovery(), evidence)` when the evidence matches that exact checkpoint. Save the original checkpoint and evidence together **before** submitting. Use separate opaque UUIDs for the supervisor and destination records. Send only those references and the verified outcome (`applied` or `not_applied`). A lost response permits repeating the identical request. A changed cursor or conflicting report requires a fresh investigation.
+
+The workflow ends as `failed` even if its last write succeeded. A reader can inspect `resolution.outcome` separately. Hexagon never repeats the tool, compensates for it or inspects your receipt store. Reconciliation is a trusted backend operation. Keep it out of untrusted clients.
+
+Try the [SQLite reservation example](../examples/external-runs/reconcile.py) on a disposable instance. It demonstrates a committed reservation, an explicit rejection and a missing decision.

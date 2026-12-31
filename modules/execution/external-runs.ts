@@ -54,6 +54,16 @@ const message = z
   })
   .strict();
 const finish = message.omit({ type: true }).extend({ state: z.enum(['completed', 'failed', 'cancelled']) });
+// Reconciliation is a conditional terminal write. Only opaque receipt references
+// belong in the timeline. The application owns the actual stop and effect proofs.
+const evidenceId = z.string().uuid().refine((v) => /[1-9a-f]/.test(v) && v === v.toLowerCase());
+const resolution = z.object({
+  reason: z.literal('worker_interrupted'),
+  outcome: z.enum(['applied', 'not_applied']),
+  after: cursor,
+  receipt_id: evidenceId,
+  stop_id: evidenceId,
+}).strict();
 const projection =
   'id,executor,external_id,workspace_ref,state,last_sequence::text AS last_id,created_at,updated_at';
 const eventColumns = 'sequence::text AS id,type,data,source_id,created_at';
@@ -219,6 +229,13 @@ export class ExternalRuns {
     final?: State,
   ) {
     checkPayload([m.source_id, type]);
+    if (m.source_id === 'agent/reconcile') {
+      const proof = resolution.parse(m.data);
+      if (final !== 'failed' || proof.after === '0' || proof.after !== m.expected_after ||
+          proof.stop_id === proof.receipt_id) {
+        throw new ExecutionError('invalid_reconciliation', 400);
+      }
+    }
     return transaction(this.pool, async (db) => {
       const run = await read(db, tenant, id, true);
       // Lost acknowledgments can surface long after the run has finished.

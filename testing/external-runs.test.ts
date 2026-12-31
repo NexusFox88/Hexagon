@@ -111,6 +111,58 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('external execution', () => {
     expect((await client.externalRun(id)).last_id).toBe('1');
   });
 
+  it('binds interruption evidence to the observed run and cursor, including lost responses', async () => {
+    const job = await client.track('shipping', randomUUID());
+    await job.claim();
+    await job.emit('write', 'agent.tool_call');
+    const before = await job.recovery();
+    const evidence = { stop_id: randomUUID(), receipt_id: randomUUID(), outcome: 'applied' as const };
+    expect(before).toEqual({
+      run_id: job.id, after: '3', last_type: 'agent.tool_call', state: 'running', resolution: null,
+    });
+    const another = await client.track('shipping', randomUUID());
+    await expect(another.reconcile(before, evidence)).rejects.toThrow('invalid_checkpoint');
+    await expect(job.reconcile(before, { ...evidence, stop_id: evidence.receipt_id }))
+      .rejects.toThrow('invalid_evidence');
+    const final = { source_id: 'agent/reconcile', state: 'failed' as const, expected_after: '3',
+      data: { ...evidence, after: '3', reason: 'worker_interrupted' } };
+    await expect(other.finishExternalRun(job.id, final)).rejects.toMatchObject({ status: 404 });
+    for (const bad of [
+      { ...final, state: 'completed' as const }, { ...final, expected_after: undefined },
+      { ...final, data: { ...final.data, outcome: 'unknown' } },
+      { ...final, data: { ...final.data, path: '/tmp/private' } },
+    ]) {
+      await expect(client.finishExternalRun(job.id, bad)).rejects.toMatchObject({ status: 400 });
+    }
+    await expect(client.appendExternalEvent(job.id, {
+      ...chunk, source_id: final.source_id, data: final.data, expected_after: '3',
+    })).rejects.toMatchObject({ status: 400 });
+    await job.emit('response', 'agent.tool_result');
+    await expect(job.reconcile(before, evidence)).rejects.toMatchObject({ code: 'event_order_conflict' });
+    const current = await job.recovery();
+    const writes = await Promise.all(Array.from({ length: 6 }, () => job.reconcile(current, evidence)));
+    expect(writes.every((x) => x.id === '5' && x.type === 'run.failed')).toBe(true);
+    await expect(job.reconcile(current, { ...evidence, outcome: 'not_applied' }))
+      .rejects.toMatchObject({ code: 'event_source_conflict' });
+    await expect(job.finish()).rejects.toMatchObject({ code: 'external_run_finished' });
+    expect(await job.recovery()).toMatchObject({ state: 'failed', resolution: { ...evidence, after: '4' } });
+    expect((await client.externalEvents(job.id)).events).toHaveLength(5);
+  });
+
+  it('a real finish racing reconciliation produces exactly one terminal event', async () => {
+    const job = await client.track('shipping', randomUUID());
+    await job.claim();
+    const current = await job.recovery();
+    const result = await Promise.allSettled([
+      job.finish(),
+      job.reconcile(current, { outcome: 'not_applied', receipt_id: randomUUID(), stop_id: randomUUID() }),
+    ]);
+    expect(result.filter(x => x.status === 'fulfilled')).toHaveLength(1);
+    const last = await job.recovery();
+    expect(last.after).toBe('3');
+    expect(last.resolution?.outcome ?? null).toBe(last.state === 'completed' ? null : 'not_applied');
+  });
+
   it('serializes writers, retries a lost acknowledgment and seals exactly one terminal row', async () => {
     const { id } = await client.createExternalRun(batch());
     const first = { ...chunk, expected_after: '1' };

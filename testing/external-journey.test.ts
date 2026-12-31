@@ -110,6 +110,23 @@ async function journey(fixture = '') {
     const host = '127.0.0.1';
     const base = await app.listen({ host, port: 0 });
     const cfg = { base, token, job, dir, fixture };
+    const producer = new Hexagon(base, token);
+    const interrupted = await producer.track('receipt', randomUUID());
+    await interrupted.claim();
+    await interrupted.emit('edit', 'agent.tool_call');
+    const receipt = randomUUID(), stop = randomUUID();
+    const snapshot = await interrupted.recovery();
+    const reconciled = await python({ ...cfg, mode: 'reconcile', run: interrupted.id, receipt, stop });
+    expect(reconciled).toEqual(await interrupted.recovery());
+    expect((await interrupted.reconcile(snapshot, {
+      outcome: 'applied', receipt_id: receipt, stop_id: stop,
+    })).id).toBe(reconciled.after);
+    const rejected = await producer.track('missing', randomUUID());
+    await rejected.claim();
+    await rejected.reconcile(await rejected.recovery(), {
+      outcome: 'not_applied', receipt_id: randomUUID(), stop_id: randomUUID(),
+    });
+    expect(await python({ ...cfg, mode: 'inspect', run: rejected.id })).toEqual(await rejected.recovery());
     const { run, saved, seen } = await python({ ...cfg, mode: fixture ? 'prepare' : 'create' });
     expect(seen).toHaveLength(8);
     expect(saved).toEqual(seen.slice(0, 6));
