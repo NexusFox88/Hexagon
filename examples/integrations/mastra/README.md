@@ -13,7 +13,9 @@ npm install --ignore-scripts --legacy-peer-deps @mastra/core@1.91.0 @mastra/libs
 node verify.mjs
 ```
 
-The test uses Mastra and a file database. A local stand-in for the remote job rejects a second submission. Each approval ends with a SIGKILL after the observation checkpoint. Fresh processes check the job, cancel it, reject a stale ID or reject an instruction change. A separate case declines dispatch before any work starts.
+The test uses Mastra, a file database and a local stand-in for the remote job. Four cases kill the worker after it saves the Run ID. A fresh process checks the job, cancels it, rejects a stale ID or rejects an instruction change. A fifth case declines dispatch before any work starts.
+
+The last case kills the worker **before** the workflow gets the Run ID. Expect a 17-second pause while the dead worker's lease expires. The test accepts one replay with the exact same session, instruction and request key. A changed request or a second job fails the test.
 
 ## Use a configured control plane
 
@@ -43,7 +45,19 @@ const result = await run.resume({
 });
 ```
 
-If the result is suspended, save `result.suspendPayload.observe` with the job. A subsequent process can reopen the workflow and pass the saved receipt to the observation step.
+## Which step was running when the worker died?
+
+**Waiting for approval.** A suspended `dispatch` still needs a reviewer. Use the approval step above.
+
+**Approved, with no checkpoint yet.** The remote agent may already be editing files. In Mastra 1.91.0 a worker that dies inside `submit` can leave a running workflow. Confirm the owner has stopped, wait for its lease to expire and reopen the original workflow with the same database and job.
+
+```js
+const recovered = await run.restart();
+```
+
+Mastra can execute the interrupted step again. Hexagon binds the request key to the session and returns the original Run for the same input. Keep the key in your job record before dispatch. Generating a new key inside the step could start another job. With a provider that cannot deduplicate or look up the accepted request, stop for reconciliation.
+
+**Suspended at observation.** Save `result.suspendPayload.observe` (or `recovered.suspendPayload.observe` after restart) with the job. A subsequent process can reopen the workflow and pass that receipt to the observation step. If the workflow already succeeded, read its result directly.
 
 ```js
 const next = await run.resume({
@@ -54,7 +68,6 @@ const next = await run.resume({
 
 - To request cancellation, use `action: 'cancel'` on that same step. Closing a browser does nothing to the Run.
 - For a suspended observation, check again later. For a successful workflow, inspect `result.state` inside the returned workflow result. The remote Run may have failed or been cancelled. Validate the actual artifact before accepting a change.
-- Keep the original session and request key if the submission response was lost. Reconcile that request with the control plane before proceeding. This walkthrough kills the worker after the receipt checkpoint.
 - Close the session when its owner has verified the terminal outcome and retrieved any deliverables. This example uses application approval before dispatch. It does not proxy an interactive permission prompt inside the coding agent.
 
 [Cloud verification and limitations](../../../testing/evidence/2026-12-31-mastra-review.md)

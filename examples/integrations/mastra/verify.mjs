@@ -1,8 +1,15 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { openWorkflow } from "./workflow.mjs";
 
@@ -14,14 +21,22 @@ if (!stage) {
     stale: ["start", "approve", "stale"],
     changed: ["start", "approve", "changed"],
     decline: ["start", "decline"],
+    lost: ["start", "approve", "restart", "finish"],
   })) {
     const cwd = mkdtempSync(join(tmpdir(), "review-"));
     try {
       for (const action of stages) {
+        // The killed dispatch worker cannot release its 15-second ownership lease.
+        if (action === "restart") await wait(17000);
         const proc = spawnSync(
           process.execPath,
           [fileURLToPath(import.meta.url), name, action],
-          { cwd, timeout: 60000, encoding: "utf8" },
+          {
+            cwd,
+            timeout: 60000,
+            encoding: "utf8",
+            env: { ...process.env, MASTRA_AGENT_THREAD_LEASE_TTL_MS: "15000" },
+          },
         );
         if (proc.error) throw proc.error;
         if (action === "approve")
@@ -32,6 +47,10 @@ if (!stage) {
           action !== "start" && name !== "decline",
         );
         assert.equal(existsSync(join(cwd, "cancelled")), action === "cancel");
+        assert.equal(
+          existsSync(join(cwd, "replayed")),
+          name === "lost" && ["restart", "finish"].includes(action),
+        );
       }
       console.log(name, "passed");
     } finally {
@@ -48,8 +67,14 @@ if (!stage) {
   };
   const client = {
     async submit(session, instruction, key) {
-      // A second submission fails even when it reuses the key.
-      writeFileSync("accepted", key, { flag: "wx" });
+      const request = JSON.stringify([session, instruction, key]);
+      if (stage === "restart") {
+        assert.equal(readFileSync("accepted", "utf8"), request);
+        writeFileSync("replayed", key, { flag: "wx" });
+      } else {
+        writeFileSync("accepted", request, { flag: "wx" });
+        if (scenario === "lost") process.kill(process.pid, "SIGKILL");
+      }
       return { id: "issued", session_id: session };
     },
     async run(id) {
@@ -74,12 +99,17 @@ if (!stage) {
   if (stage === "start") {
     const result = await run.start({ inputData: { ref } });
     assert.equal(result.suspendPayload.dispatch.ref, ref);
+  } else if (stage === "restart") {
+    const result = await run.restart();
+    assert.equal(result.suspendPayload.observe.id, "issued");
+    assert.equal(result.suspendPayload.observe.ref, ref);
   } else if (stage === "approve" || stage === "decline") {
     const result = await run.resume({
       step: "dispatch",
       resumeData: { ref, approve: stage === "approve" },
     });
     if (stage === "approve") {
+      assert.notEqual(scenario, "lost");
       assert.equal(result.suspendPayload.observe.id, "issued");
       process.kill(process.pid, "SIGKILL");
     }
