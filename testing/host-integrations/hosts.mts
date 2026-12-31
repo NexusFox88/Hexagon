@@ -39,7 +39,7 @@ try {
   const checks = [
     ['paperclip.mjs', server, dir, adapter],
     ['paseo.mjs', cli, dir, server, adapter],
-    ['tools.mts', cred],
+    ['tools.mts', cred, join(dir, 'check.mjs')],
   ];
   for (const [script, ...args] of checks) {
     if (script === 'paseo.mjs')

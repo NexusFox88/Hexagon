@@ -1,4 +1,4 @@
-name: Isolated Zed acceptance
+name: Isolated Hermes Pod recovery
 on:
   workflow_dispatch:
   push:
@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 jobs:
-  zed:
+  hermes:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
@@ -30,85 +30,124 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - run: |
           set -euo pipefail
-          work="$RUNNER_TEMP/zed"
-          mkdir -m700 "$work"
-          curl -fLsS --retry 2 https://github.com/zed-industries/zed/releases/download/v1.33.0/zed-linux-x86_64.tar.gz -o "$work/zed.tgz"
-          echo "6faf1458d6b77315b9db8d1e5d2ce8d38bf0b0ed31b70d546abc040760da3eba  $work/zed.tgz" | sha256sum -c -
-          tar -C "$work" -xzf "$work/zed.tgz"
-          timeout 48s sudo apt-get -o Acquire::Retries=0 -o Acquire::http::Timeout=10 update -qq || echo "Using existing package indices"
-          sudo apt-get install --no-install-recommends -qq xvfb xdotool openbox libvulkan1 mesa-vulkan-drivers tesseract-ocr imagemagick xauth
+          work="$RUNNER_TEMP/isolated"
+          mkdir -m700 "$work" "$work/pkg"
+          export KUBECONFIG="$work/kubeconfig"
+          kind version
+          kind create cluster --name review --wait 120s
+          trap 'kind delete cluster --name review' EXIT
+          docker pull python:3.12-slim
+          kind load docker-image --name review python:3.12-slim
+          export BIND_HOST="$(docker network inspect kind --format '{{range .IPAM.Config}}{{println .Gateway}}{{end}}' | grep -E '^[0-9]+\.' | head -1)"
+          test -n "$BIND_HOST"
           npm ci --ignore-scripts --no-fund --no-audit
-          npm --prefix sdk/typescript run build
-          (cd sdk/typescript && npm pack --silent --ignore-scripts --pack-destination "$work")
-          cp examples/integrations/paseo/{acp,history,command}.mjs examples/integrations/check.mjs "$work/"
-          echo '{"private":true,"type":"module"}' > "$work/package.json"
-          (cd "$work" && npm install --no-fund --no-audit --ignore-scripts ./hexagon-agent-sdk-*.tgz @agentclientprotocol/sdk@0.17.1)
-          sed '/^  const checks = /,$d' testing/host-integrations/hosts.mts > testing/host-integrations/zed.mts
-          cat >> testing/host-integrations/zed.mts <<'TS'
-            writeFileSync(join(dir,'task.json'),JSON.stringify({company:'qa',agent:'zed',task:randomUUID(),round:randomUUID(),source:resolve('apps/console/runners.js')}));
-            writeFileSync(join(work,'assignment'), dir);
+          wheel=hexagon_agent_sdk-0.3.0-py3-none-any.whl
+          curl -fsSL --retry 2 "https://github.com/NexusFox88/Hexagon/releases/download/sdk-v0.3.0/$wheel" -o "$work/$wheel"
+          grep "$wheel" sdk/release/0.3.0.sha256 > "$work/sums"
+          (cd "$work" && sha256sum -c sums)
+          python3 -m pip install --target "$work/pkg" --no-cache-dir "$work/$wheel" pydantic==2.13.4
+          git init -q "$work/src"
+          git -C "$work/src" remote add origin https://github.com/NousResearch/hermes-agent.git
+          git -C "$work/src" fetch -q --depth 1 --filter=blob:none origin 262d66c481ea8557fd00ebbe062d6593c7fbed30
+          git -C "$work/src" checkout -q FETCH_HEAD -- hermes_sdk
+          cp -r "$work/src/hermes_sdk" "$work/pkg/"
+          mkdir "$work/pkg/hermes"
+          cp examples/integrations/hermes/__init__.py "$work/pkg/hermes/"
+          sed -e 's/host: .127.0.0.1./host: process.env.BIND_HOST!/' -e '/^  const checks = /,$d' testing/host-integrations/hosts.mts > testing/host-integrations/kind.mts
+          cat >> testing/host-integrations/kind.mts <<'TS'
+            writeFileSync(join(work,'operator'), dir);
             await new Promise(() => {});
           } finally { await app.close(); await pool.end(); }
           TS
-          node --import tsx testing/host-integrations/zed.mts "$work" dummy dummy dummy &
+          node --import tsx testing/host-integrations/kind.mts "$work" dummy dummy dummy &
           server=$!
           cd "$work"
-          for i in {1..30}; do if test -f assignment; then break; fi; sleep 1; done
-          dir=$(cat assignment)
-          mkdir -p home/.config/zed demo
-          echo 'export const price = 12;' > demo/sample.js
-          export HOME="$work/home" DISPLAY=:95 ZED_ALLOW_EMULATED_GPU=1 XDG_CONFIG_HOME="$work/home/.config" XDG_DATA_HOME="$work/home/.local/share" XDG_RUNTIME_DIR="$work/runtime"
-          mkdir -m700 "$XDG_RUNTIME_DIR"
-          Xvfb :95 -screen 0 1440x900x24 >/dev/null 2>&1 &
-          sleep 1
-          openbox >/dev/null 2>&1 &
-          cat > home/.config/zed/settings.json <<EOF
-          {"telemetry":{"metrics":false,"diagnostics":false},"auto_update":false,"agent_servers":{"hexagon":{"type":"custom","command":"$(which node)","args":["$work/acp.mjs","$dir/check.mjs","$dir/history.db"]}}}
-          EOF
-          echo '[{"bindings":{"ctrl-alt-j":"agent::FocusAgent","ctrl-alt-h":["agent::NewExternalAgentThread",{"agent":"hexagon"}]}}]' > home/.config/zed/keymap.json
-          screen() {
-            import -window root screen.png
-            tesseract screen.png stdout 2>/dev/null | head -55 || true
-            if test -e "$dir/history.db"; then
-              python3 -c 'import sqlite3,sys; db=sqlite3.connect(sys.argv[1]); print(db.execute("SELECT COUNT(*) FROM sessions").fetchall(),db.execute("SELECT verb,answer FROM turns").fetchall())' "$dir/history.db"
-            fi
-          }
-          start() {
-            ./zed.app/libexec/zed-editor "$work/demo" >zed.log 2>&1 &
-            editor=$!
-            sleep 9
-            if ! kill -0 "$editor"; then tail -20 zed.log; exit 1; fi
-          }
-          start
-          screen
-          # The test created this disposable project with one JS module and no project settings.
-          xdotool key Return; sleep 2; xdotool key ctrl+alt+h
-          sleep 4
-          screen
-          xdotool type check
-          xdotool key Return
-          sleep 5
-          screen
-          kill "$editor"
-          sleep 2
-          start
-          screen
-          xdotool key ctrl+alt+j
-          sleep 4
-          xdotool type status
-          xdotool key Return
-          sleep 5
-          screen
-          grep -iE 'error|unknown action|config file' zed.log |cut -c1-200|tail -8 || true
-          kill "$editor" "$server"
-          python3 - "$dir" <<'PY'
+          for i in {1..30}; do if test -f operator; then break; fi; sleep 1; done
+          test -f operator
+          cat >pkg/check.py <<'PY'
+          import json,os,sys
           from pathlib import Path
-          import sys,sqlite3
-          d=Path(sys.argv[1])
-          rows=sqlite3.connect(d/'history.db').execute('SELECT verb,answer FROM turns ORDER BY seq').fetchall()
-          assert sqlite3.connect(d/'history.db').execute('SELECT COUNT(DISTINCT session) FROM turns').fetchone()==(1,)
-          assert rows==[('check','Check status: applied.'),('status','Check status: applied.')],rows
-          assert len(list(d.glob('????????-*.json')))==1
+          from types import ModuleType
+          from uuid import uuid4
+          from hermes_sdk.testing import TestHost, FakeServices
+          from hermes import plugin
+          from hexagon import Hexagon
+          request=json.load(sys.stdin)
+          app=Hexagon(request['base'],request['token'])
+          job=app.track('review','report')
+          generation=os.environ['POD_UID']
+          task=request['task']
+          def execute(grant):
+              assert generation==grant['generation']
+              with Path('/tmp/writes').open('a') as file:
+                  file.write(generation+'\n')
+              return dict(outcome='applied',receipt_id=str(uuid4()),stop_id=str(uuid4()))
+          def resolve(session,task_id):
+              if session!='author' or task!=task_id:
+                  raise ValueError('Wrong task')
+              return job.operation(task),'v1',generation,execute
+          binding=ModuleType('hermes.binding')
+          binding.resolve=resolve
+          sys.modules['hermes.binding']=binding
+          with TestHost(plugin, services=FakeServices(session_id=request['session'])) as host:
+              result=host.call_tool(request['name'],task_id=task)
+          file=Path('/tmp/writes')
+          print(json.dumps([result,len(file.read_text().splitlines()) if file.exists() else 0]))
           PY
+          cat >run.py <<'PY'
+          import json,subprocess
+          from pathlib import Path
+          from hexagon import Hexagon
+          op=Path(Path('operator').read_text())
+          cfg=json.loads((op/'client.json').read_text())
+          admin=json.loads((op/'owner.json').read_text())
+          def k(*args,stdin=None):
+              return subprocess.check_output(['kubectl',*args],input=stdin,text=True).strip()
+          def boot():
+              pod=dict(apiVersion='v1',kind='Pod',metadata=dict(name='worker'),spec=dict(
+                terminationGracePeriodSeconds=1,automountServiceAccountToken=False,
+                securityContext=dict(runAsUser=1000,runAsGroup=1000,runAsNonRoot=True),
+                containers=[dict(name='worker',image='python:3.12-slim',imagePullPolicy='Never',
+                    command=['sleep','600'],securityContext=dict(allowPrivilegeEscalation=False),
+                    env=[dict(name='POD_UID',valueFrom=dict(fieldRef=dict(fieldPath='metadata.uid')))])]))
+              k('create','-f','-',stdin=json.dumps(pod))
+              k('wait','--for=condition=Ready','pod/worker','--timeout=90s')
+              k('cp','pkg','worker:/tmp/pkg')
+              return k('get','pod','worker','-o','jsonpath={.metadata.uid}')
+          def call(task,expected,writes=0,name='submit_check',session='author'):
+              reply=k('exec','-i','worker','--','python','/tmp/pkg/check.py',
+                  stdin=json.dumps(dict(**cfg,task=task,session=session,name=name)))
+              data=json.loads(reply.splitlines()[-1])
+              print(name,task,data,flush=True)
+              assert data==[expected,writes],data
+          first=boot()
+          call('first','waiting')
+          job=Hexagon(cfg['base'],cfg['token']).track('review','report')
+          review=Hexagon(admin['base'],admin['token']).tracked(job.id)
+          old=review.operation('first')
+          assert old.read()['generation']==first
+          approved=old.decide(old.read(),True)
+          k('delete','pod','worker','--wait=true')
+          second=boot()
+          assert second!=first
+          call('first','approved',name='check_receipt')
+          call('first','unavailable',name='check_receipt',session='other')
+          call('first','unconfirmed')
+          old.decide(approved,False)
+          call('replacement','waiting')
+          new=review.operation('replacement')
+          assert new.read()['generation']==second
+          new.decide(new.read(),True)
+          call('replacement','applied',1)
+          call('replacement','applied',1)
+          call('replacement','applied',1,'check_receipt')
+          job.finish()
+          print('Two Kubernetes Pod UIDs. Original run recovered. One authorized write.')
+          PY
+          PYTHONPATH="$work/pkg" python3 run.py
+          kill "$server"

@@ -1,10 +1,32 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { Hexagon } from '../../sdk/typescript/index.ts';
 import { goose, registerOpenClaw } from '../../examples/integrations/tools/adapter.mjs';
+// The installed host uses require() and refuses any dependency graph with top-level await.
+const plugin = createRequire(import.meta.url)('../../examples/integrations/tools/openclaw.mjs').default;
+assert.equal(plugin.id, 'hexagon-check-tools');
+assert.equal(typeof plugin.register, 'function');
+// A captured plugin can load a copy of the module. Never look for the private task in that copy.
+const binding = process.argv[3];
+const capture = mkdtempSync(join(dirname(binding), 'capture-'));
+try {
+  const replica = join(capture, 'check.mjs');
+  copyFileSync(binding, replica);
+  const original = pathToFileURL(binding).href;
+  const task = await (await import(original)).default();
+  const snapshot = await (await import(pathToFileURL(replica).href)).default(undefined, original);
+  assert.equal(snapshot.job.id, task.job.id);
+  assert.equal(snapshot.id, task.id);
+  assert.equal(snapshot.intent, task.intent);
+} finally {
+  rmSync(capture, { recursive: true, force: true });
+}
 const { base, token } = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const hex = new Hexagon(base, token);
 const job = await hex.track('tool', randomUUID());
@@ -41,6 +63,11 @@ registerOpenClaw(
   },
   bind,
 );
+const manifest = JSON.parse(
+  readFileSync(new URL('../../examples/integrations/tools/openclaw.plugin.json', import.meta.url), 'utf8'),
+);
+assert.equal(manifest.id, plugin.id);
+assert.deepEqual(manifest.contracts.tools, [...factories.keys()]);
 const factory = factories.get('run_check');
 assert.equal(factory.create({ senderIsOwner: false }), null);
 let current = true;
