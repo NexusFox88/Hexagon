@@ -1,0 +1,6 @@
+{
+  "name": "hexagon-acp-example",
+  "private": true,
+  "type": "module",
+  "dependencies": {"@agentclientprotocol/sdk":"0.17.1"}
+}

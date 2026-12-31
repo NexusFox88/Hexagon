@@ -21,8 +21,8 @@ function line(...items) {
   return bar;
 }
 function status(value) {
-  const good = ['online', 'succeeded', 'completed'].includes(value);
-  const bad = ['failed', 'uncertain', 'revoked', 'expired'].includes(value);
+  const good = ['online', 'succeeded', 'completed','applied','consumed'].includes(value);
+  const bad = ['failed', 'uncertain', 'revoked', 'expired','denied'].includes(value);
   return node('span', tr('state_' + value), 'badge ' + (good ? 'good' : bad ? 'bad' : ''));
 }
 function info(title, value) {
@@ -332,6 +332,29 @@ function overview({ devices, runs, offset, next }, api, refresh, notice) {
     );
   }
   container.append(devicesBlock);
+  const inspect=section('inspect');
+  const form=node('form',null,'runner-actions');
+  form.noValidate=true;
+  const field=node('input');
+  field.placeholder=tr('run');
+  field.setAttribute('aria-label',tr('run'));
+  const open=button('open',null);
+  open.type='submit';
+  const error=node('span','','hint');
+  error.setAttribute('role','alert');
+  form.onsubmit=(event)=>{
+    event.preventDefault();
+    const value=field.value.trim().toLowerCase();
+    if(!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(value)){
+      error.textContent=tr('invalid_run');
+      field.focus();
+      return;
+    }
+    location.hash='#runners?run='+value;
+  };
+  form.append(field,open,error);
+  inspect.append(form);
+  container.append(inspect);
   if (devices.length || runs.length || offset) {
     const jobs = section('activity');
     const pager = line();
@@ -432,13 +455,57 @@ function revisionBlock(a) {
   }
   return block;
 }
-function detail({ run, actions }, api, refresh, notice) {
+function operationDetail({run, operations, cursor, nextCursor}, api, refresh, notice) {
+  const root=node('div',null,'runner-screen');
+  const header=node('div',null,'runner-heading');
+  header.append(node('code',run.executor+' / '+run.external_id),status(run.state));
+  root.append(header,line(info('run',run.id),copyButton(run.id,'copy_run')));
+  if (!operations.length) root.append(node('p',tr('no_operations'),'hint'));
+  for(const item of operations){
+    const delivery=item.operation_id.startsWith('inbox_');
+    const pending=['waiting','approved'].includes(item.state);
+    const expired=pending && item.expires_at && Date.parse(item.expires_at)<=Date.now();
+    const badge=expired?'expired':delivery?({approved:'unread',active:'active',applied:'consumed'}[item.state]||item.state):item.state;
+    const block=section(delivery?'delivery':'job_step',status(badge));
+    const grid=node('div',null,'runner-grid');
+    grid.append(info('step_key',item.operation_id),info('intent_ref',item.intent_ref),
+      info('generation',item.generation),info('step_version',item.version));
+    if(item.stop_id)grid.append(info('stopped_ref',item.stop_id),info('effect_ref',item.receipt_id));
+    block.append(grid);
+    if(item.state==='active')block.append(node('p',tr('no_retry'),'hint'));
+    if(pending && !delivery && run.state==='running'){
+      block.append(node('p',tr('expires',{time:formatDate(item.expires_at)}),'hint'));
+      const actions=line();
+      for(const allow of [true,false]){
+        if(allow && (expired||item.state!=='waiting'))continue;
+        const key=allow?'allow_step':'block_step';
+        const {operation_id,intent_ref,generation,version}=item;
+        const control=button(key,()=>confirmPost(key,{step:operation_id,intent:intent_ref},
+          ()=>api('POST','/external-runs/'+run.id+'/operations/decision',
+            {action:'decide',operation_id,intent_ref,generation,version,allow}),refresh,notice));
+        control.dataset.runnerAction=key+'_'+item.operation_id;
+        actions.append(control);
+      }
+      block.append(actions);
+    }
+    root.append(block);
+  }
+  const nav=line();
+  for (const [key,after] of [['first_page',cursor?'':null],['next',nextCursor]]){
+    if(after===null)continue;
+    const link=node('a',tr(key),'button-link');
+    link.href='#runners?run='+run.id+(after?'&after='+encodeURIComponent(after):'');
+    nav.append(link);
+  }
+  root.append(nav);
+  return root;
+}
+
+function detail(data, api, refresh, notice) {
+  const {run,actions}=data;
+  if(!actions.length)return operationDetail(data,api,refresh,notice);
   const screen = node('div', null, 'runner-screen');
   const a = actions.at(-1);
-  if (!a) {
-    screen.append(node('p', tr('no_tasks'), 'hint'));
-    return screen;
-  }
   const base = '/external-runs/' + run.id,
     url = base + '/actions/' + a.action_id;
   const controls = line();
@@ -588,7 +655,11 @@ export async function renderRunners(root, api, refresh, notice) {
     if (id) {
       const base = '/external-runs/' + id;
       const [run, history] = await Promise.all([api('GET', base), api('GET', base + '/actions')]);
+      const cursor=query.get('after')||'';
+      const page=history.actions.length?null:await api('GET',base+'/operations'+(cursor?'?after='+encodeURIComponent(cursor):''));
       data = {
+        cursor,operations:page?.operations,nextCursor:page?.next_after,
+        approvalsExpired:page?.operations.filter(o=>o.expires_at && Date.parse(o.expires_at)<=Date.now()).length,
         run,
         actions: history.actions,
         expired: history.actions.some((a) => a.deadline && Date.parse(a.deadline) < Date.now()),
@@ -609,7 +680,7 @@ export async function renderRunners(root, api, refresh, notice) {
       screen &&
       (modalOpen() ||
         (!id &&
-          (screen.querySelector('details[open]') ||
+          (screen.querySelector('details[open]') || screen.querySelector('input')?.value ||
             (screen.contains(document.activeElement) && document.activeElement.matches(':focus-visible')))))
     )
       return later();

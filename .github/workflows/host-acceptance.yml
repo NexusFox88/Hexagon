@@ -1,0 +1,58 @@
+name: External host acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches: [integration/host-acceptance]
+permissions:
+  contents: read
+jobs:
+  orca:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hexagon
+          POSTGRES_PASSWORD: hexagon_ci_only
+          POSTGRES_DB: hexagon_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hexagon -d hexagon_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://hexagon:hexagon_ci_only@127.0.0.1:5432/hexagon_test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-fund --no-audit
+      - run: bash testing/host-integrations/orca.sh
+      - run: node --import tsx testing/host-integrations/stress.mts
+      - name: Install the release candidates and isolated host versions
+        run: |
+          set -eu
+          host="$RUNNER_TEMP/hosts"
+          mkdir -m 700 "$host"
+          echo '{"private":true,"type":"module"}' > "$host/package.json"
+          npm --prefix sdk/typescript run build
+          (cd sdk/typescript && npm pack --silent --ignore-scripts --pack-destination "$host")
+          (cd examples/integrations/paperclip && npm pack --silent --ignore-scripts --pack-destination "$host")
+          cd "$host"
+          npm install --ignore-scripts --no-audit --no-fund --legacy-peer-deps \
+            ./hexagon-agent-sdk-*.tgz ./paperclip-adapter-hexagon-*.tgz \
+            @getpaseo/cli@0.23.2 @getpaseo/server@0.23.2 @agentclientprotocol/sdk@0.17.1 \
+            @ag-ui/core@1.0.9 @paperclipai/server@2026.1221.0
+          ln -s "$host/node_modules" "$GITHUB_WORKSPACE/examples/integrations/paseo/node_modules"
+      - name: Resume the original conversation and check the installed adapter
+        run: |
+          host="$RUNNER_TEMP/hosts"
+          modules="$host/node_modules"
+          PASEO_SERVER="$modules/@getpaseo/server" node --import tsx testing/host-integrations/paseo-receipts.mts
+          node --import tsx testing/host-integrations/hosts.mts "$host" "$modules/.bin/paseo" \
+            "$modules/@paperclipai/server" "$modules/paperclip-adapter-hexagon"
+          node testing/host-integrations/readers.mjs "$host"

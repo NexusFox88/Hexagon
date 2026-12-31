@@ -1,0 +1,5 @@
+{
+  "id": "hexagon-check-tools",
+  "name": "Hexagon checks",
+  "configSchema": {"type":"object","additionalProperties":false,"properties":{}}
+}

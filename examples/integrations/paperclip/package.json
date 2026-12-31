@@ -1,0 +1,9 @@
+{
+  "name": "paperclip-adapter-hexagon",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": "./index.mjs",
+  "files": ["index.mjs"],
+  "license": "Apache-2.0"
+}

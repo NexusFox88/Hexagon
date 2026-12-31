@@ -39,6 +39,16 @@ class AgentRun:
             record["workspace_ref"],
         )
 
+    def operation(self, operation_id):
+        from .operation import Operation
+
+        return Operation(self.client, self.id, operation_id)
+
+    def receive(self, child_id):
+        return self.client.request(
+            "POST", f"/external-runs/{self.id}/deliveries", {"child_id": child_id}
+        )
+
     def claim(self, phase="main"):
         """Acquire a one-shot execution claim before opening a lazy source."""
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", phase):

@@ -37,7 +37,7 @@ it('does not apply SDK archive approval to the distribution or a different repos
   try {
     const proof = 'testing/evidence/report.md';
     const policy = {
-      repository: 'NexusFox88/Hexagon', tag: 'sdk-v0.2.1', manifest: 'sdk/release/0.2.1.sha256',
+      repository: 'NexusFox88/Hexagon', tag: 'sdk-v0.3.0', manifest: 'sdk/release/0.3.0.sha256',
       project_license: 'Apache-2.0', private_security_contact: 'https://example.com/security',
       third_party_review_complete: true, artifact_review_complete: true, publication_approved: true,
       repository_and_package_ownership_confirmed: true, clean_install_evidence: proof, cloud_journey_evidence: proof,

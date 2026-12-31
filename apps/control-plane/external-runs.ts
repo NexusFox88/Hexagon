@@ -1,3 +1,4 @@
+import { Operations } from '../../modules/execution/external-operations.js';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { z } from 'zod';
@@ -8,6 +9,15 @@ const id = (req: FastifyRequest) => z.object({ id: z.string().uuid() }).parse(re
 
 export function externalRunRoutes(api: FastifyInstance, pool: pg.Pool) {
   const runs = new ExternalRuns(pool);
+  const operations = new Operations(pool);
+  api.get('/external-runs/:id/operations', async (req,reply) => {
+    reply.header('cache-control','no-store');
+    return operations.list(req.tenant,id(req),req.query);
+  });
+  api.post('/external-runs/:id/deliveries', async req => operations.receive(req.tenant,id(req),req.body));
+  api.post('/external-runs/:id/operations', async req => operations.mutate(req.tenant,id(req),req.body));
+  api.post('/external-runs/:id/operations/decision', async req =>
+    operations.mutate(req.tenant,id(req),req.body,true));
   api.post('/external-runs', async (req, reply) => {
     const result = await runs.create(req.tenant, req.body);
     return reply.code(result.created ? 201 : 200).send(result.run);

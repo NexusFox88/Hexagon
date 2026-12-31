@@ -14,7 +14,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 HERE = Path(__file__).resolve().parent
-VERSION = "0.2.1"
+VERSION = "0.3.0"
 NAME = "hexagon-agent-sdk"
 WHEEL = f"hexagon_agent_sdk-{VERSION}-py3-none-any.whl"
 SOURCE = f"hexagon_agent_sdk-{VERSION}.tar.gz"

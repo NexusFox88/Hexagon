@@ -1,3 +1,4 @@
+import { Operation, type OperationSnapshot } from './operation.js';
 import { provision, draft, type Change, type DraftOptions } from './workspace.js';
 import type { Hexagon } from './index.js';
 import {
@@ -52,6 +53,12 @@ export class AgentRun {
   ) {
     this.id = record.id;
     this.workspace = record.workspace_ref;
+  }
+  operation(id: string) { return new Operation(this.client, this.id, id); }
+  receive(childId: string) {
+    return this.client.request<{operation: OperationSnapshot; received: boolean}>(
+      'POST', '/external-runs/' + encodeURIComponent(this.id) + '/deliveries', {child_id:childId},
+    );
   }
   async claim(phase = 'main') {
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(phase)) throw new Error('invalid_phase');
