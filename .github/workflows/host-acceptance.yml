@@ -67,7 +67,7 @@ jobs:
           cat > home/.config/zed/settings.json <<EOF
           {"telemetry":{"metrics":false,"diagnostics":false},"auto_update":false,"agent_servers":{"hexagon":{"type":"custom","command":"$(which node)","args":["$work/acp.mjs","$dir/check.mjs","$dir/history.db"]}}}
           EOF
-          echo '[{"bindings":{"ctrl-alt-h":["agent::NewExternalAgentThread",{"agent":"hexagon"}]}}]' > home/.config/zed/keymap.json
+          echo '[{"bindings":{"ctrl-alt-j":"agent::FocusAgent","ctrl-alt-h":["agent::NewExternalAgentThread",{"agent":"hexagon"}]}}]' > home/.config/zed/keymap.json
           screen() {
             import -window root screen.png
             tesseract screen.png stdout 2>/dev/null | head -55 || true
@@ -83,7 +83,8 @@ jobs:
           }
           start
           screen
-          xdotool key Escape; sleep 1; xdotool key ctrl+alt+h
+          # The test created this disposable project with one JS module and no project settings.
+          xdotool key Return; sleep 2; xdotool key ctrl+alt+h
           sleep 4
           screen
           xdotool type check
@@ -94,7 +95,7 @@ jobs:
           sleep 2
           start
           screen
-          xdotool key Escape; sleep 1; xdotool key ctrl+alt+h
+          xdotool key ctrl+alt+j
           sleep 4
           xdotool type status
           xdotool key Return
@@ -107,6 +108,7 @@ jobs:
           import sys,sqlite3
           d=Path(sys.argv[1])
           rows=sqlite3.connect(d/'history.db').execute('SELECT verb,answer FROM turns ORDER BY seq').fetchall()
+          assert sqlite3.connect(d/'history.db').execute('SELECT COUNT(DISTINCT session) FROM turns').fetchone()==(1,)
           assert rows==[('check','Check status: applied.'),('status','Check status: applied.')],rows
           assert len(list(d.glob('????????-*.json')))==1
           PY

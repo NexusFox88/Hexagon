@@ -4,10 +4,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { closeSync, fsyncSync, openSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
-const file = (name) => new URL(name, import.meta.url);
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
-export default async function bind(scope) {
+export default async function bind(scope, operatorModule = import.meta.url) {
+  // Some plugin loaders copy JavaScript into a temporary tree. Keep the private files in place.
+  const file = (name) => new URL(name, operatorModule);
   if (statSync(file('.')).mode & 0o077) throw new Error('Use a private directory');
   const { base, token } = JSON.parse(readFileSync(file('client.json')));
   const { company, agent, task, round, source, review } = JSON.parse(readFileSync(file('task.json')));
