@@ -1,4 +1,4 @@
-name: Isolated Hermes Pod recovery
+name: Native adapter trials
 on:
   workflow_dispatch:
   push:
@@ -6,7 +6,23 @@ on:
 permissions:
   contents: read
 jobs:
-  hermes:
+  host:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - host: adk
+            package: google-adk==2.17.1
+          - host: framework
+            package: agent-framework-core==1.29.0
+          - host: nanobot
+            package: nanobot-ai==0.5.1
+          - host: crew
+            package: crewai==1.15.56
+          - host: langgraph
+            package: langgraph==1.3.6
+          - host: langflow
+            package: lfx==1.14.1
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
@@ -22,6 +38,8 @@ jobs:
           --health-cmd "pg_isready -U hexagon -d hexagon_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
+      HOST_NAME: ${{ matrix.host }}
+      PACKAGE: ${{ matrix.package }}
       TEST_DATABASE_URL: postgres://hexagon:hexagon_ci_only@127.0.0.1:5432/hexagon_test
     steps:
       - uses: actions/checkout@v4
@@ -34,120 +52,20 @@ jobs:
         with:
           python-version: "3.12"
       - run: |
-          set -euo pipefail
-          work="$RUNNER_TEMP/isolated"
-          mkdir -m700 "$work" "$work/pkg"
-          export KUBECONFIG="$work/kubeconfig"
-          kind version
-          kind create cluster --name review --wait 120s
-          trap 'kind delete cluster --name review' EXIT
-          docker pull python:3.12-slim
-          kind load docker-image --name review python:3.12-slim
-          export BIND_HOST="$(docker network inspect kind --format '{{range .IPAM.Config}}{{println .Gateway}}{{end}}' | grep -E '^[0-9]+\.' | head -1)"
-          test -n "$BIND_HOST"
-          npm ci --ignore-scripts --no-fund --no-audit
+          set -eu
+          umask 077
+          root=$(mktemp -d)
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --import tsx testing/host-integrations/start.mts "$root" > "$root/plane.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          python -m pip install -q uv
           wheel=hexagon_agent_sdk-0.3.0-py3-none-any.whl
-          curl -fsSL --retry 2 "https://github.com/NexusFox88/Hexagon/releases/download/sdk-v0.3.0/$wheel" -o "$work/$wheel"
-          grep "$wheel" sdk/release/0.3.0.sha256 > "$work/sums"
-          (cd "$work" && sha256sum -c sums)
-          python3 -m pip install --target "$work/pkg" --no-cache-dir "$work/$wheel" pydantic==2.13.4
-          git init -q "$work/src"
-          git -C "$work/src" remote add origin https://github.com/NousResearch/hermes-agent.git
-          git -C "$work/src" fetch -q --depth 1 --filter=blob:none origin 262d66c481ea8557fd00ebbe062d6593c7fbed30
-          git -C "$work/src" checkout -q FETCH_HEAD -- hermes_sdk
-          cp -r "$work/src/hermes_sdk" "$work/pkg/"
-          mkdir "$work/pkg/hermes"
-          cp examples/integrations/hermes/__init__.py "$work/pkg/hermes/"
-          sed -e 's/host: .127.0.0.1./host: process.env.BIND_HOST!/' -e '/^  const checks = /,$d' testing/host-integrations/hosts.mts > testing/host-integrations/kind.mts
-          cat >> testing/host-integrations/kind.mts <<'TS'
-            writeFileSync(join(work,'operator'), dir);
-            await new Promise(() => {});
-          } finally { await app.close(); await pool.end(); }
-          TS
-          node --import tsx testing/host-integrations/kind.mts "$work" dummy dummy dummy &
-          server=$!
-          cd "$work"
-          for i in {1..30}; do if test -f operator; then break; fi; sleep 1; done
-          test -f operator
-          cat >pkg/check.py <<'PY'
-          import json,os,sys
-          from pathlib import Path
-          from types import ModuleType
-          from uuid import uuid4
-          from hermes_sdk.testing import TestHost, FakeServices
-          from hermes import plugin
-          from hexagon import Hexagon
-          request=json.load(sys.stdin)
-          app=Hexagon(request['base'],request['token'])
-          job=app.track('review','report')
-          generation=os.environ['POD_UID']
-          task=request['task']
-          def execute(grant):
-              assert generation==grant['generation']
-              with Path('/tmp/writes').open('a') as file:
-                  file.write(generation+'\n')
-              return dict(outcome='applied',receipt_id=str(uuid4()),stop_id=str(uuid4()))
-          def resolve(session,task_id):
-              if session!='author' or task!=task_id:
-                  raise ValueError('Wrong task')
-              return job.operation(task),'v1',generation,execute
-          binding=ModuleType('hermes.binding')
-          binding.resolve=resolve
-          sys.modules['hermes.binding']=binding
-          with TestHost(plugin, services=FakeServices(session_id=request['session'])) as host:
-              result=host.call_tool(request['name'],task_id=task)
-          file=Path('/tmp/writes')
-          print(json.dumps([result,len(file.read_text().splitlines()) if file.exists() else 0]))
-          PY
-          cat >run.py <<'PY'
-          import json,subprocess
-          from pathlib import Path
-          from hexagon import Hexagon
-          op=Path(Path('operator').read_text())
-          cfg=json.loads((op/'client.json').read_text())
-          admin=json.loads((op/'owner.json').read_text())
-          def k(*args,stdin=None):
-              return subprocess.check_output(['kubectl',*args],input=stdin,text=True).strip()
-          def boot():
-              pod=dict(apiVersion='v1',kind='Pod',metadata=dict(name='worker'),spec=dict(
-                terminationGracePeriodSeconds=1,automountServiceAccountToken=False,
-                securityContext=dict(runAsUser=1000,runAsGroup=1000,runAsNonRoot=True),
-                containers=[dict(name='worker',image='python:3.12-slim',imagePullPolicy='Never',
-                    command=['sleep','600'],securityContext=dict(allowPrivilegeEscalation=False),
-                    env=[dict(name='POD_UID',valueFrom=dict(fieldRef=dict(fieldPath='metadata.uid')))])]))
-              k('create','-f','-',stdin=json.dumps(pod))
-              k('wait','--for=condition=Ready','pod/worker','--timeout=90s')
-              k('cp','pkg','worker:/tmp/pkg')
-              return k('get','pod','worker','-o','jsonpath={.metadata.uid}')
-          def call(task,expected,writes=0,name='submit_check',session='author'):
-              reply=k('exec','-i','worker','--','python','/tmp/pkg/check.py',
-                  stdin=json.dumps(dict(**cfg,task=task,session=session,name=name)))
-              data=json.loads(reply.splitlines()[-1])
-              print(name,task,data,flush=True)
-              assert data==[expected,writes],data
-          first=boot()
-          call('first','waiting')
-          job=Hexagon(cfg['base'],cfg['token']).track('review','report')
-          review=Hexagon(admin['base'],admin['token']).tracked(job.id)
-          old=review.operation('first')
-          assert old.read()['generation']==first
-          approved=old.decide(old.read(),True)
-          k('delete','pod','worker','--wait=true')
-          second=boot()
-          assert second!=first
-          call('first','approved',name='check_receipt')
-          call('first','unavailable',name='check_receipt',session='other')
-          call('first','unconfirmed')
-          old.decide(approved,False)
-          call('replacement','waiting')
-          new=review.operation('replacement')
-          assert new.read()['generation']==second
-          new.decide(new.read(),True)
-          call('replacement','applied',1)
-          call('replacement','applied',1)
-          call('replacement','applied',1,'check_receipt')
-          job.finish()
-          print('Two Kubernetes Pod UIDs. Original run recovered. One authorized write.')
-          PY
-          PYTHONPATH="$work/pkg" python3 run.py
-          kill "$server"
+          curl -fsSL --retry 2 "https://github.com/NexusFox88/Hexagon/releases/download/sdk-v0.3.0/$wheel" -o "$root/$wheel"
+          grep "$wheel" sdk/release/0.3.0.sha256 > "$root/sums"
+          (cd "$root"; sha256sum -c sums)
+          export OTEL_SDK_DISABLED=true CREWAI_DISABLE_TELEMETRY=true DO_NOT_TRACK=1 LANGFLOW_DO_NOT_TRACK=true
+          uv venv "$root/venv"
+          uv pip install --python "$root/venv/bin/python" "$root/$wheel" "$PACKAGE"
+          test -f "$root/client.json" || (tail "$root/plane.log";exit 1)
+          "$root/venv/bin/python" testing/host-integrations/native.py "$HOST_NAME" "$root"
