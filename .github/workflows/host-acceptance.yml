@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   zed:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
       postgres:
@@ -37,7 +37,7 @@ jobs:
           curl -fLsS --retry 2 https://github.com/zed-industries/zed/releases/download/v1.33.0/zed-linux-x86_64.tar.gz -o "$work/zed.tgz"
           echo "6faf1458d6b77315b9db8d1e5d2ce8d38bf0b0ed31b70d546abc040760da3eba  $work/zed.tgz" | sha256sum -c -
           tar -C "$work" -xzf "$work/zed.tgz"
-          sudo apt-get update -qq
+          timeout 48s sudo apt-get -o Acquire::Retries=0 -o Acquire::http::Timeout=10 update -qq || echo "Using existing package indices"
           sudo apt-get install --no-install-recommends -qq xvfb xdotool openbox libvulkan1 mesa-vulkan-drivers tesseract-ocr imagemagick xauth
           npm ci --ignore-scripts --no-fund --no-audit
           npm --prefix sdk/typescript run build
@@ -76,14 +76,14 @@ jobs:
             fi
           }
           start() {
-            ./zed.app/libexec/zed-editor --foreground "$work/demo" >zed.log 2>&1 &
+            ./zed.app/libexec/zed-editor "$work/demo" >zed.log 2>&1 &
             editor=$!
             sleep 9
             if ! kill -0 "$editor"; then tail -20 zed.log; exit 1; fi
           }
           start
           screen
-          xdotool key Escape ctrl+alt+h
+          xdotool key Escape; sleep 1; xdotool key ctrl+alt+h
           sleep 4
           screen
           xdotool type check
@@ -94,7 +94,7 @@ jobs:
           sleep 2
           start
           screen
-          xdotool key Escape ctrl+alt+h
+          xdotool key Escape; sleep 1; xdotool key ctrl+alt+h
           sleep 4
           xdotool type status
           xdotool key Return
