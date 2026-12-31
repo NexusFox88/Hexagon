@@ -4,6 +4,10 @@ A worker writes a report and dies before the scheduler sees a response. Reopenin
 
 [Reproduce a lost ticket receipt in Strands or PraisonAI](strands/README.md) with a worker crash or a timed-out write.
 
+[Recover the original Run after a Microsoft Agent Framework worker dies](agent_framework/README.md). The example covers a lost acknowledgement and a second restart after the last checkpoint.
+
+[Compare two refund prompts with Kitaru](kitaru_returns/README.md). Check what survives a crash after the remote job starts or the score lands.
+
 ## Try the failure window
 
 Use the control plane from this release with migrations 026 and 027 applied. The examples below use a running local control plane. They need no model or sandbox account. From a checkout, copy one demo into an empty directory and install the corresponding [verified archive](../../sdk/release/0.3.0.sha256).
