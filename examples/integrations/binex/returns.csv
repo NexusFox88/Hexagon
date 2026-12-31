@@ -1,0 +1,6 @@
+return_id,amount_cents,status
+R1,2400,approved
+R1,2400,approved
+R2,1500,pending
+R3,875,approved
+R4,555,denied

@@ -1,0 +1,24 @@
+version: 1
+name: reconcile-returns
+nodes:
+  reconcile:
+    agent: "hexagon://returns-batch-71-r1"
+    system_prompt: >-
+      Read returns.csv in the workspace. Sum amount_cents for the rows with
+      status approved, counting a return_id only once. Save a downloadable
+      report named approved-total.json in the run's artifact directory.
+      The file and your final reply must each contain just one JSON object
+      with a single integer field named approved_cents.
+    config:
+      result: structured
+    outputs: [result]
+    deadline_ms: 180000
+    retry_policy:
+      max_retries: 2
+      backoff: fixed
+  receipt:
+    agent: local://echo
+    inputs:
+      total: "${reconcile.result}"
+    outputs: [result]
+    depends_on: [reconcile]

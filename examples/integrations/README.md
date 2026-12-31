@@ -76,6 +76,7 @@ Omitting `review` authorizes the assigned check immediately. The cross-host smok
 
 ## Other boundaries
 
+- [Binex](binex/) resumes a returns reconciliation after the workflow worker exits. A stable request ID binds repeated submissions to one run.
 - [Orca](orca/observe.mjs) reads terminal snapshots. Supply an increasing capture sequence persisted by a single observer service. No takeover, kill or automatic resume is attempted. A PID or title cannot establish ownership.
 - [Hermes](hermes/) exposes a receipt lookup and a gated action. Supply a private `binding.py` whose `resolve(session_id, task_id)` checks the authenticated assignment and returns the operation, intent ID, generation UUID and callback.
 - [OpenClaw and Goose](tools/README.md) can open the same check from either client. Start with the status tool, then grant access to the write tool on a dedicated profile.
