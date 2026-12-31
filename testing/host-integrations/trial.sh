@@ -9,7 +9,7 @@ trap 'kill "$pid" || true' EXIT
 tgz=hexagon-agent-sdk-0.3.0.tgz
 curl -fsSL --retry 2 "https://github.com/NexusFox88/Hexagon/releases/download/sdk-v0.3.0/$tgz" -o "$root/$tgz"
 grep "$tgz" sdk/release/0.3.0.sha256 > "$root/sums"
-cp testing/host-integrations/native.mjs "$root/"
+cp testing/host-integrations/{native,mastra}.mjs "$root/"
 cd "$root"
 sha256sum -c sums
 get() {

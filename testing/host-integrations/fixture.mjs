@@ -8,7 +8,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 const file = (name) => new URL(name, import.meta.url);
 export default async function binding(scope) {
   const { base, token } = JSON.parse(readFileSync(file('client.json')));
-  const { task, company, agent, round, failCleanup, review } = JSON.parse(readFileSync(file('task.json')));
+  const { task, company, agent, round, failCleanup, review, reviewerUserId } = JSON.parse(
+    readFileSync(file('task.json')),
+  );
   if (scope && (company !== scope.company || agent !== scope.agent || task !== scope.task))
     throw new Error('Wrong assignment');
   const client = new Hexagon(base, token);
@@ -17,6 +19,7 @@ export default async function binding(scope) {
     job,
     id: round,
     review,
+    reviewerUserId,
     intent: 'check_v1',
     cleanup: failCleanup
       ? async () => {

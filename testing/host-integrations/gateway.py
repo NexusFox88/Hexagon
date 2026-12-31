@@ -1,4 +1,5 @@
 """Run in separate processes with a pinned Hermes checkout and a private gateway home."""
+
 import json
 import sys
 from pathlib import Path
@@ -15,9 +16,12 @@ from hermes import plugin
 
 root = Path(sys.argv[1])
 phase = sys.argv[2]
+
+
 def connect(role):
     record = json.loads((root / (role + ".json")).read_text())
     return Hexagon(record["base"], record["token"])
+
 
 store = SessionStore(root / "sessions", GatewayConfig())
 source = SessionSource(platform=Platform.LOCAL, chat_id="shop", user_id="reviewer")
@@ -33,14 +37,18 @@ assert saved["session"] == session
 generation = saved["generation"]
 current = "first"
 log = root / "effects"
+
+
 def write(grant):
     with log.open("x") as f:
         f.write(grant["generation"])
     return dict(outcome="applied", receipt_id=str(uuid4()), stop_id=str(uuid4()))
 
+
 def resolve(session_id, task_id):
     assert session_id == session and task_id == current
     return job.operation(current), "check", generation, write
+
 
 binding = ModuleType("hermes.binding")
 binding.resolve = resolve
@@ -48,16 +56,20 @@ sys.modules["hermes.binding"] = binding
 host = Activation(SimpleNamespace(plugin_id="review", tool_interrupted=lambda: False))
 tools = {t.name: host.tool_handler(t) for t in plugin.tools}
 
+
 def call(name="submit_check", sid=session):
     return tools[name]({}, session_id=sid, task_id=current)
 
+
 if phase == "start":
     assert call() == "waiting"
-    store.append_to_transcript(session, {"role":"user","content":"Check the order."})
+    store.append_to_transcript(session, {"role": "user", "content": "Check the order."})
     review = owner.tracked(job.id).operation(current)
     review.decide(review.read(), True)
 elif phase == "resume":
-    assert any(m.get("content") == "Check the order." for m in store.load_transcript(session))
+    assert any(
+        m.get("content") == "Check the order." for m in store.load_transcript(session)
+    )
     assert call("check_receipt", "other") == "unavailable"
     generation = str(uuid4())
     assert call() == "unconfirmed" and not log.exists()
@@ -68,7 +80,7 @@ elif phase == "resume":
     review = owner.tracked(job.id).operation(current)
     review.decide(review.read(), True)
     assert call() == "applied" and log.read_text() == generation
-    ticket.write_text(json.dumps({"session":session,"generation":generation}))
+    ticket.write_text(json.dumps({"session": session, "generation": generation}))
 else:
     current = "second"
     assert call("check_receipt") == "applied" and call() == "applied"
