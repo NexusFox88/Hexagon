@@ -51,7 +51,7 @@ jobs:
           git init -q "$root/src"
           git -C "$root/src" remote add origin https://github.com/NousResearch/hermes-agent.git
           git -C "$root/src" fetch -q --depth 1 --filter=blob:none origin 262d66c481ea8557fd00ebbe062d6593c7fbed30
-          git -C "$root/src" sparse-checkout set hermes_cli hermes_sdk agent gateway tools persistence hermes_platform hermes_agent hermes_secret_port utils cron plugins providers
+          git -C "$root/src" sparse-checkout set hermes_cli hermes_sdk agent gateway tools persistence hermes_platform hermes_agent hermes_secret_port utils cron plugins providers pm acp_adapter approval bots browser scripts session_rules speech terminal_backends tui_gateway
           GIT_LFS_SKIP_SMUDGE=1 git -C "$root/src" checkout -q --detach FETCH_HEAD
           uv pip install --python "$root/venv/bin/python" "$root/$wheel" -e "$root/src"
           export PYTHONPATH="$root/src" HERMES_HOME="$root/profile" HOME="$root/home"
