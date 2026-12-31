@@ -8,6 +8,8 @@ A worker writes a report and dies before the scheduler sees a response. Reopenin
 
 [Compare two refund prompts with Kitaru](kitaru_returns/README.md). Check what survives a crash after the remote job starts or the score lands.
 
+[Resume a Mastra coding task after the worker exits](mastra/README.md) and check the original patch before closing the session.
+
 ## Try the failure window
 
 Use the control plane from this release with migrations 026 and 027 applied. The examples below use a running local control plane. They need no model or sandbox account. From a checkout, copy one demo into an empty directory and install the corresponding [verified archive](../../sdk/release/0.3.0.sha256).
