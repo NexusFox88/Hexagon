@@ -20,7 +20,7 @@
     "artifact_review_complete": true,
     "publication_approved": true,
     "repository_and_package_ownership_confirmed": true,
-    "clean_install_evidence": "testing/evidence/2026-12-31-sdk-reconciliation.md",
-    "cloud_journey_evidence": "testing/evidence/2026-12-31-sdk-reconciliation.md"
+    "clean_install_evidence": "testing/evidence/2026-12-31-host-recovery.md",
+    "cloud_journey_evidence": "testing/evidence/2026-12-31-host-recovery.md"
   }
 }

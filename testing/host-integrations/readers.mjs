@@ -47,3 +47,13 @@ assert.deepEqual(
 assert.throws(() => project(scope, [{ ...call, tenant: 'other' }]), /scope/);
 writeFileSync(process.argv[2] + '/samples.json', JSON.stringify(samples));
 console.log('AG-UI schemas, gap and replay checks and local Promptfoo provider passed.');
+const { failure }=await import('../../examples/integrations/readers/replay.mjs');
+const report=failure(scope,{rpc_close_reason:'empty_output',stderr:'private-canary',exitCode:0});
+assert.notEqual(report.session,report.run);
+assert.equal(report.reason,'empty_output');
+assert.doesNotMatch(JSON.stringify(report),/private-canary/);
+const chunk={type:'TEXT_MESSAGE_CONTENT',seq:1,run:'a',delta:'half'};
+const restored=replay('a',[chunk,chunk]);
+assert.equal(restored.text,'half');
+assert.equal(restored.complete,false);
+assert.equal(replay('a',[chunk,{type:'RUN_FINISHED',seq:2,run:'a'}]).complete,true);

@@ -1,4 +1,5 @@
 // One operator-bound task per profile. A prompt never selects a command, tenant or token.
+import { command } from './command.mjs';
 import { history } from './history.mjs';
 import { Readable, Writable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
@@ -13,7 +14,8 @@ export function serve(binding, store, input = process.stdin, output = process.st
   return new AgentSideConnection(
     (connection) => ({
       async initialize({ protocolVersion }) {
-        if (protocolVersion !== PROTOCOL_VERSION) throw new Error('Unsupported ACP version');
+        if (!Number.isInteger(protocolVersion) || protocolVersion < PROTOCOL_VERSION)
+          throw new Error('Unsupported ACP version');
         return {
           protocolVersion: PROTOCOL_VERSION,
           agentCapabilities: { loadSession: true, promptCapabilities: {} },
@@ -43,7 +45,7 @@ export function serve(binding, store, input = process.stdin, output = process.st
         const controller = new AbortController();
         sessions.set(sessionId, controller);
         try {
-          const verb = prompt.length === 1 && prompt[0].type === 'text' ? prompt[0].text.trim() : '';
+          const verb = command(prompt);
           if (!['check', 'status', 'help'].includes(verb)) throw new Error('Expected check, status or help');
           const assignment = await binding();
           store.verify(sessionId, directories.get(sessionId), assignment);

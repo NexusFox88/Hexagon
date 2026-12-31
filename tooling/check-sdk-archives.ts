@@ -12,4 +12,12 @@ const actual = execFileSync('python3', ['testing/sdk_release/audit.py', resolve(
   encoding: 'utf8',
 });
 if (actual !== expected) throw new Error('unreviewed_sdk_archive');
+const installGuide = await readFile('docs/agent-sdk.md', 'utf8');
+for (const line of expected.trim().split('\n')) {
+  const [digest, name] = line.split(/\s+/);
+  if (!name || name.endsWith('.tar.gz')) continue;
+  const fragment = name.endsWith('.whl') ? '#sha256=' + digest : '';
+  if (!installGuide.includes('/releases/download/sdk-v0.3.0/' + name + fragment))
+    throw new Error('stale_sdk_install_guide');
+}
 console.log('Verified all three SDK assets for NexusFox88/Hexagon release sdk-v0.3.0');

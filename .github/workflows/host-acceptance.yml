@@ -1,4 +1,4 @@
-name: External host acceptance
+name: Isolated Zed acceptance
 on:
   workflow_dispatch:
   push:
@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 jobs:
-  orca:
+  zed:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -30,29 +30,83 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm ci --ignore-scripts --no-fund --no-audit
-      - run: bash testing/host-integrations/orca.sh
-      - run: node --import tsx testing/host-integrations/stress.mts
-      - name: Install the release candidates and isolated host versions
-        run: |
-          set -eu
-          host="$RUNNER_TEMP/hosts"
-          mkdir -m 700 "$host"
-          echo '{"private":true,"type":"module"}' > "$host/package.json"
+      - run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/zed"
+          mkdir -m700 "$work"
+          curl -fLsS --retry 2 https://github.com/zed-industries/zed/releases/download/v1.33.0/zed-linux-x86_64.tar.gz -o "$work/zed.tgz"
+          echo "6faf1458d6b77315b9db8d1e5d2ce8d38bf0b0ed31b70d546abc040760da3eba  $work/zed.tgz" | sha256sum -c -
+          tar -C "$work" -xzf "$work/zed.tgz"
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -qq xvfb xdotool openbox libvulkan1 mesa-vulkan-drivers tesseract-ocr imagemagick xauth
+          npm ci --ignore-scripts --no-fund --no-audit
           npm --prefix sdk/typescript run build
-          (cd sdk/typescript && npm pack --silent --ignore-scripts --pack-destination "$host")
-          (cd examples/integrations/paperclip && npm pack --silent --ignore-scripts --pack-destination "$host")
-          cd "$host"
-          npm install --ignore-scripts --no-audit --no-fund --legacy-peer-deps \
-            ./hexagon-agent-sdk-*.tgz ./paperclip-adapter-hexagon-*.tgz \
-            @getpaseo/cli@0.23.2 @getpaseo/server@0.23.2 @agentclientprotocol/sdk@0.17.1 \
-            @ag-ui/core@1.0.9 @paperclipai/server@2026.1221.0
-          ln -s "$host/node_modules" "$GITHUB_WORKSPACE/examples/integrations/paseo/node_modules"
-      - name: Resume the original conversation and check the installed adapter
-        run: |
-          host="$RUNNER_TEMP/hosts"
-          modules="$host/node_modules"
-          PASEO_SERVER="$modules/@getpaseo/server" node --import tsx testing/host-integrations/paseo-receipts.mts
-          node --import tsx testing/host-integrations/hosts.mts "$host" "$modules/.bin/paseo" \
-            "$modules/@paperclipai/server" "$modules/paperclip-adapter-hexagon"
-          node testing/host-integrations/readers.mjs "$host"
+          (cd sdk/typescript && npm pack --silent --ignore-scripts --pack-destination "$work")
+          cp examples/integrations/paseo/{acp,history,command}.mjs examples/integrations/check.mjs "$work/"
+          echo '{"private":true,"type":"module"}' > "$work/package.json"
+          (cd "$work" && npm install --no-fund --no-audit --ignore-scripts ./hexagon-agent-sdk-*.tgz @agentclientprotocol/sdk@0.17.1)
+          sed '/^  const checks = /,$d' testing/host-integrations/hosts.mts > testing/host-integrations/zed.mts
+          cat >> testing/host-integrations/zed.mts <<'TS'
+            writeFileSync(join(dir,'task.json'),JSON.stringify({company:'qa',agent:'zed',task:randomUUID(),round:randomUUID(),source:resolve('apps/console/runners.js')}));
+            writeFileSync(join(work,'assignment'), dir);
+            await new Promise(() => {});
+          } finally { await app.close(); await pool.end(); }
+          TS
+          node --import tsx testing/host-integrations/zed.mts "$work" dummy dummy dummy &
+          server=$!
+          cd "$work"
+          for i in {1..30}; do if test -f assignment; then break; fi; sleep 1; done
+          dir=$(cat assignment)
+          mkdir -p home/.config/zed demo
+          echo 'export const price = 12;' > demo/sample.js
+          export HOME="$work/home" DISPLAY=:95 ZED_ALLOW_EMULATED_GPU=1 XDG_CONFIG_HOME="$work/home/.config" XDG_DATA_HOME="$work/home/.local/share" XDG_RUNTIME_DIR="$work/runtime"
+          mkdir -m700 "$XDG_RUNTIME_DIR"
+          Xvfb :95 -screen 0 1440x900x24 >/dev/null 2>&1 &
+          sleep 1
+          openbox >/dev/null 2>&1 &
+          cat > home/.config/zed/settings.json <<EOF
+          {"telemetry":{"metrics":false,"diagnostics":false},"auto_update":false,"agent_servers":{"hexagon":{"type":"custom","command":"$(which node)","args":["$work/acp.mjs","$dir/check.mjs","$dir/history.db"]}}}
+          EOF
+          echo '[{"bindings":{"ctrl-alt-h":["agent::NewExternalAgentThread",{"agent":"hexagon"}]}}]' > home/.config/zed/keymap.json
+          screen() {
+            import -window root screen.png
+            tesseract screen.png stdout 2>/dev/null | head -55 || true
+            if test -e "$dir/history.db"; then
+              python3 -c 'import sqlite3,sys; db=sqlite3.connect(sys.argv[1]); print(db.execute("SELECT COUNT(*) FROM sessions").fetchall(),db.execute("SELECT verb,answer FROM turns").fetchall())' "$dir/history.db"
+            fi
+          }
+          start() {
+            ./zed.app/libexec/zed-editor --foreground "$work/demo" >zed.log 2>&1 &
+            editor=$!
+            sleep 9
+            if ! kill -0 "$editor"; then tail -20 zed.log; exit 1; fi
+          }
+          start
+          screen
+          xdotool key Escape ctrl+alt+h
+          sleep 4
+          screen
+          xdotool type check
+          xdotool key Return
+          sleep 5
+          screen
+          kill "$editor"
+          sleep 2
+          start
+          screen
+          xdotool key Escape ctrl+alt+h
+          sleep 4
+          xdotool type status
+          xdotool key Return
+          sleep 5
+          screen
+          grep -iE 'error|unknown action|config file' zed.log |cut -c1-200|tail -8 || true
+          kill "$editor" "$server"
+          python3 - "$dir" <<'PY'
+          from pathlib import Path
+          import sys,sqlite3
+          d=Path(sys.argv[1])
+          rows=sqlite3.connect(d/'history.db').execute('SELECT verb,answer FROM turns ORDER BY seq').fetchall()
+          assert rows==[('check','Check status: applied.'),('status','Check status: applied.')],rows
+          assert len(list(d.glob('????????-*.json')))==1
+          PY

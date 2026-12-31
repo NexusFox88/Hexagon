@@ -72,3 +72,12 @@ export function project(scope, events) {
     order: list.filter((c) => c.receipt).map((c) => c.tool),
   };
 }
+
+// Open Design's structured diagnostics can be useful without forwarding stderr or the prompt.
+export function failure(scope, event) {
+  const {session,run}=project(scope,[]);
+  const reason=event.rpc_close_reason;
+  const supported=['signal','cancel_requested','stream_error','fatal_rpc_error','empty_output'];
+  return {session,run,reason:supported.includes(reason)?reason:'unknown',
+    outputSeen:event.user_visible_output_seen===true};
+}
