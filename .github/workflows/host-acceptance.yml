@@ -32,7 +32,7 @@ jobs:
           node-version: 24
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.14"
       - run: |
           set -eu
           umask 077
@@ -47,7 +47,7 @@ jobs:
           grep "$wheel" sdk/release/0.3.0.sha256 > "$root/sums"
           (cd "$root"; sha256sum -c sums)
           export OTEL_SDK_DISABLED=true CREWAI_DISABLE_TELEMETRY=true DO_NOT_TRACK=1 LANGFLOW_DO_NOT_TRACK=true
-          uv venv "$root/venv"
+          uv venv --python 3.14 "$root/venv"
           git init -q "$root/src"
           git -C "$root/src" remote add origin https://github.com/NousResearch/hermes-agent.git
           git -C "$root/src" fetch -q --depth 1 --filter=blob:none origin 262d66c481ea8557fd00ebbe062d6593c7fbed30
