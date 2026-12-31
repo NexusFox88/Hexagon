@@ -104,7 +104,9 @@ async def run():
         try:
             build().invoke(Command(resume=True),stale)
         except HexagonError as exc:
-            assert exc.code == 'operation_version_conflict'
+            assert exc.status == 409 and exc.code == 'approval_unavailable'
+        else:
+            raise AssertionError('Old checkpoint accepted a second decision')
         assert len(effects) == 1
         assert build().invoke(Command(resume=True),configs[1])["receipt"] == effects[1]
         assert len(effects) == 2
