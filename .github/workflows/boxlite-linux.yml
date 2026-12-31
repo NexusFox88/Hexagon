@@ -108,6 +108,7 @@ jobs:
           echo "$EXPECTED  $file" | sha256sum -c -
       - name: Extract the archive as a clean user
         env:
+          EXPECTED_TAG: ${{ inputs.release_tag || 'v0.1.2' }}
           CONSUMER: ${{ inputs.published_sha256 != '' }}
         run: |
           cd .local/releases
@@ -128,7 +129,7 @@ jobs:
           "$HOME/.local/bin/hexagon" start
           "$HOME/.local/bin/hexagon" status
           "$HOME/.local/bin/hexagon" telemetry status | jq -e '.preference == "default-on" and .environmentBlocked and (.enabled == false)'
-          "$HOME/.local/bin/hexagon" telemetry preview | jq -e '.example.id == "00000000000000000000000000000000"'
+          "$HOME/.local/bin/hexagon" telemetry preview | jq -e --arg version "${EXPECTED_TAG#v}" '.example.version == $version and .example.id == "00000000000000000000000000000000"'
           "$HOME/.local/bin/hexagon" stop
           echo "HEXAGON_RUNNER_LAUNCHER=$HOME/.local/bin/hexagon" >> "$GITHUB_ENV"
       - name: Set up the browser verifier

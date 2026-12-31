@@ -22,6 +22,7 @@ await writeFile(join(target,'README.md'),[
   'First launch downloads pinned upstream tools and assembles the guest locally. Allow several hundred MB of network traffic.',
   'Requires KVM, user namespaces, Bubblewrap, Bash, curl, tar, xz and coreutils. See [the guide](payload/docs/boxlite.md).',
   'Model usage can incur charges. The VM can read the model key after confirmation.',
+  'Local usage telemetry defaults to on. Set HEXAGON_TELEMETRY=0 before launch to opt out. See [privacy controls](payload/docs/telemetry.md).',
   'Run ./hexagon stop to stop management. Your workspace and exported files stay in your home directory.',
   ''
 ].join('\n'));
@@ -39,7 +40,11 @@ for(const name of ['app.js','harness-console.js','tool-catalog.js','provider-ide
   await writeFile(file,updated);
   run(process.execPath,['--check',file]);
 }
-await rm(join(app,'release.json'));
+// Linux replaces assets after build:local. Keep the version without the stale fingerprint.
+// files.sha256 below covers the final payload, including this manifest.
+const manifest=join(app,'release.json');
+const {format,version}=JSON.parse(await readFile(manifest,'utf8'));
+await writeFile(manifest,JSON.stringify({format,version},null,2));
 await writeFile(join(app,'README.md'),'See [Linux setup and recovery](docs/boxlite.md).\n');
 run('npm',['run','release:check','--','--artifact',app]);
 const audit=JSON.parse(await readFile('.local/release-audit/latest.json'));
