@@ -38,6 +38,7 @@ try {
     copyFileSync(file, join(dir, file.split('/').at(-1)!));
   const checks = [
     ['paperclip.mjs', server, dir, adapter],
+    ...(process.env.BOARD_TEST_DATABASE_URL ? [['board.mjs', dir, adapter]] : []),
     ['paseo.mjs', cli, dir, server, adapter],
     ['tools.mts', cred, join(dir, 'check.mjs')],
   ];
@@ -59,13 +60,19 @@ try {
       ['--import', 'tsx', 'testing/host-integrations/' + script, ...args],
       {
         timeout: 115000,
-        env: { HOME: dir, PATH: process.env.PATH, USER: process.env.USER, NO_PROXY: '127.0.0.1' },
+        env: {
+          HOME: dir,
+          PATH: process.env.PATH,
+          USER: process.env.USER,
+          NO_PROXY: '127.0.0.1',
+          ...(script === 'board.mjs' ? { BOARD_TEST_DATABASE_URL: process.env.BOARD_TEST_DATABASE_URL } : {}),
+        },
       },
     );
     console.log(
       stdout
         .split('\n')
-        .filter((line) => /^(Paperclip:|Paseo original|MCP SDK)/.test(line))
+        .filter((line) => /^(Paperclip board:|Paperclip:|Paseo original|MCP SDK)/.test(line))
         .join('\n'),
     );
   }

@@ -53,6 +53,8 @@ jobs:
         run: |
           host="$RUNNER_TEMP/hosts"
           modules="$host/node_modules"
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE paperclip_test'
+          export BOARD_TEST_DATABASE_URL="${TEST_DATABASE_URL%/*}/paperclip_test"
           PASEO_SERVER="$modules/@getpaseo/server" node --import tsx testing/host-integrations/paseo-receipts.mts
           node --import tsx testing/host-integrations/hosts.mts "$host" "$modules/.bin/paseo" \
             "$modules/@paperclipai/server" "$modules/paperclip-adapter-hexagon"
