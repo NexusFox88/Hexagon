@@ -27,7 +27,7 @@ If a worker can die after a write, [recover one operation](../examples/integrati
 Choose the SDK 0.3.0 package for your backend. Install Python in a fresh virtual environment or run npm from your application's directory. The [release](https://github.com/NexusFox88/Hexagon/releases/tag/sdk-v0.3.0) includes the [SHA-256 checksums](../sdk/release/0.3.0.sha256).
 
 ```sh
-python -m pip install 'https://github.com/NexusFox88/Hexagon/releases/download/sdk-v0.3.0/hexagon_agent_sdk-0.3.0-py3-none-any.whl#sha256=d8d050603d21a1d3773ff6adac45cfaff4c532291afa84f958427e1f18a58c81'
+python -m pip install 'https://github.com/NexusFox88/Hexagon/releases/download/sdk-v0.3.0/hexagon_agent_sdk-0.3.0-py3-none-any.whl#sha256=a3b94279326e8252302fe8e0c7e155654ff845f6256fa1c87955494b992f8f98'
 ```
 
 ```sh
