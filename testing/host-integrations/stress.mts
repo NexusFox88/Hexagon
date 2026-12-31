@@ -96,6 +96,38 @@ try {
     };
   };
   console.log(JSON.stringify(await Promise.all([observe(), observe()])));
+  const streamObserver = async () => {
+    let after = '1',
+      total = 0,
+      first = 0;
+    const start = performance.now();
+    for (let i = 0; i < 100; i++) {
+      const transport = new AbortController();
+      const reader = client.streamExternalRun(job.id, after, transport.signal);
+      try {
+        for (let n = 0; n < 1000; n++) {
+          const { value, done } = await reader.next();
+          if (done || !value?.id) throw new Error('stream_gap');
+          if (!total) first = performance.now() - start;
+          assert.equal(value.id, String(BigInt(after) + 1n));
+          total++;
+          after = value.id;
+        }
+      } finally {
+        transport.abort();
+        await reader.return(undefined);
+      }
+    }
+    assert.equal(after, '100001');
+    assert.equal((await client.externalRun(job.id)).state, 'running');
+    return {
+      total,
+      aborts: 100,
+      firstMs: Math.round(first),
+      elapsedMs: Math.round(performance.now() - start),
+    };
+  };
+  console.log('HTTP streams', JSON.stringify(await Promise.all([streamObserver(), streamObserver()])));
 } finally {
   await app.close();
   await pool.end();

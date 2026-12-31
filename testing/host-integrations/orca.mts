@@ -37,6 +37,24 @@ try {
   assert.equal(events.length, 3);
   assert.deepEqual(events.at(-1)?.data.seats, second);
   assert.doesNotMatch(JSON.stringify(events), /worker-|worktreePath|preview|repair/);
+  const original = before.result.terminals[0];
+  const newer = { ...original, incarnationId: randomUUID(), pid: 1234 };
+  const project = (terminal) => seats({ ok: true, result: { terminals: [terminal] } })[0];
+  const reused = project({ ...original, pid: 1234 });
+  assert.equal(project(newer).key, reused.key);
+  assert.notEqual(project(newer).generation, reused.generation);
+  for (const patch of [
+    { incarnationId: null },
+    { executionHostId: null },
+    { orphaned: true },
+    { connected: false },
+  ]) {
+    assert.equal(project({ ...newer, ...patch }).state, 'unknown');
+  }
+  await assert.rejects(
+    observe(client, reopened, { ok: true, result: { terminals: [newer, original] } }, 4),
+    /ambiguous/,
+  );
   await reopened.finish();
   console.log(
     'Two distinct seats before and after a real restart. Stale observation rejected. No terminal text exported.',

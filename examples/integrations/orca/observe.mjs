@@ -8,10 +8,17 @@ export function seats(snapshot) {
     const identified = fields.every((s) => typeof s === 'string' && s.length > 0);
     const key = identified ? createHash('sha256').update(JSON.stringify(fields)).digest('hex') : null;
     const generation =
-      typeof t.incarnationId === 'string' && /^[a-f0-9-]{36}$/i.test(t.incarnationId)
+      typeof t.incarnationId === 'string' &&
+      /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(t.incarnationId)
         ? t.incarnationId
         : null;
-    const live = key && generation && t.connected && t.writable && !t.orphaned && t.verdict === 'live';
+    const live =
+      key &&
+      generation &&
+      t.connected === true &&
+      t.writable === true &&
+      t.orphaned === false &&
+      t.verdict === 'live';
     return { key, generation, state: live ? 'observed_live' : 'unknown' };
   });
 }
@@ -27,15 +34,23 @@ export async function observe(client, job, snapshot, sequence) {
     seen.add(seat.key);
   }
   const head = await client.externalRun(job.id);
-  let after = '0';
+  // Work backwards from the observed head so a busy observer usually reads one page.
+  let end = BigInt(head.last_id);
   let last = 0;
-  while (BigInt(after) < BigInt(head.last_id)) {
-    const { events } = await client.externalEvents(job.id, after);
-    if (!events.length) throw new Error('snapshot_gap');
-    for (const e of events) {
-      if (e.type === 'host.snapshot') last = Math.max(last, e.data.sequence);
-      after = e.id;
+  while (end > 0n) {
+    const start = end > 500n ? end - 500n : 0n;
+    const { events } = await client.externalEvents(job.id, String(start));
+    if (events.length < Number(end - start)) throw new Error('snapshot_gap');
+    const previous = events
+      .slice(0, Number(end - start))
+      .reverse()
+      .find((e) => e.type === 'host.snapshot');
+    if (previous) {
+      last = previous.data.sequence;
+      if (!Number.isSafeInteger(last) || last < 1) throw new Error('invalid_sequence');
+      break;
     }
+    end = start;
   }
   if (sequence <= last) return { updated: false, last };
   await client.appendExternalEvent(job.id, {
