@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the published headless runtime using a private profile and a disposable repository.
 set -euo pipefail
+checkout=$PWD
 root=$(mktemp -d)
 export HOME="$root/home" ORCA_USER_DATA_PATH="$root/data"
 mkdir -p "$HOME" "$root/app" "$root/project"
@@ -29,17 +30,18 @@ function stop_runtime {
 trap 'if [[ -n "${server:-}" ]]; then stop_runtime; fi' EXIT
 start_runtime
 "$bin" repo add --path "$root/project" --kind git --json >project.json
-"$bin" worktree list --json | head -c 800
+"$bin" worktree list --json >worktrees.json
 for n in 1 2; do
   "$bin" terminal create --worktree "path:$root/project" --title repair --command "echo worker-$n >> '$root/tasks'; sleep 120" --json >"seat$n.json"
 done
 sleep 3
 "$bin" terminal list --json >before.json
-head -c 1350 before.json
-sort tasks
+test "$(sort -u tasks | wc -l)" -eq 2
 stop_runtime
 server=''
 start_runtime
 "$bin" terminal list --json >after.json
-head -c 950 after.json
+sleep 2
 test "$(wc -l < tasks)" -eq 2
+cd "$checkout"
+node_modules/.bin/tsx testing/host-integrations/orca.mts "$root/before.json" "$root/after.json"

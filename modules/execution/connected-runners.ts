@@ -308,6 +308,8 @@ export class ConnectedRunners {
       return prior;
     }
     if (run.state !== 'running') fail('run_not_running');
+    if ((await db.query('SELECT 1 FROM external_operations WHERE tenant_id=$1 AND run_id=$2 LIMIT 1',
+      [tenant,runId])).rowCount) fail('external_operation_owns_execution');
     if (device.workspace_ref !== run.workspace_ref) fail('workspace_not_granted', 403);
     if (['expired', 'revoked'].includes(device.status)) fail('runner_unavailable');
     const profile = catalog.parse(device.tasks).find((t) => t.id === m.task);

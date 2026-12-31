@@ -16,7 +16,7 @@ const listing = start.partial().extend({
   limit: z.coerce.number().int().min(1).max(100).default(25),
   offset: z.coerce.number().int().min(0).default(0),
 });
-const reserved = /^(?:stream|run|runner)(?:\.|$)/i;
+const reserved = /^(?:stream|run|runner|operation)(?:\.|$)/i;
 const sensitive = /(?:authorization|cookie|password|passwd|(?:api|private)key|secret|token|credentials?)$/i;
 const invalidText = /[\u0000\uD800-\uDFFF]/u;
 const secretText =
@@ -184,6 +184,10 @@ export class ExternalRuns {
       const run = await read(db, tenant, id, true);
       if (run.state !== 'running') return run;
       const cancelling = await record(db, tenant, id, 'cancelling', 'run.cancelling', null, {});
+      await db.query(
+        "UPDATE external_operations SET state='denied',version=$3 WHERE tenant_id=$1 AND run_id=$2 AND state IN ('waiting','approved')",
+        [tenant,id,cancelling.event.id],
+      );
       // No execution was authorized yet. Invalidate any outstanding pre-start lease.
       const pending = await db.query(
         `UPDATE runner_actions SET state='cancelled', updated_at=clock_timestamp()
@@ -255,6 +259,10 @@ export class ExternalRuns {
       if (m.expected_after !== undefined && m.expected_after !== run.last_id)
         throw new ExecutionError('event_order_conflict', 409);
       if (final) {
+        if ((await db.query(
+          "SELECT 1 FROM external_operations WHERE tenant_id=$1 AND run_id=$2 AND state IN ('active','waiting','approved') LIMIT 1",
+          [tenant,id],
+        )).rowCount) throw new ExecutionError('operation_pending',409);
         const last = (
           await db.query(
             `SELECT state,delivery FROM runner_actions WHERE tenant_id=$1 AND run_id=$2
