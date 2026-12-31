@@ -20,4 +20,13 @@ Send `check`, close the observer and reopen the same conversation after restarti
 
 The provider supports only `check`, `status` and `help`. The host owns the work. The private SQLite history stores only those verbs and the short replies. Loading it replays the same session and working directory without invoking a tool. A changed assignment requires a new session. An explicit cancellation interrupts the observer and signals the callback. It makes no claim that a remote executor stopped.
 
-For T3 Code's manual ACP command, use the same executable and three literal arguments. For Zed, use a custom agent server with the executable in `command` and the three paths in `args`. These are protocol configurations. Only Paseo has undergone a complete client restart in this test.
+
+## T3 Code 0.1.18
+
+In **Settings → Providers → Add provider → Set up manually → Run a local command**, set the program to the absolute Node executable. Enter the same three paths as separate arguments, in order. Choose that provider in a disposable project and send `check`. Restart the T3 server, reopen the same thread and send `status`, then `check`. The report count must stay at one.
+
+T3 can propose a newer ACP version. This adapter responds with version 1. T3 also wraps the first request in a user-request block and can attach a tool-origin notice on later turns. Only an exact supported command is accepted. Neither the wrapper nor the notice can approve a task. Keep authorization in the binding.
+
+## Zed
+
+Configure a custom agent server with the executable in `command` and the three absolute paths in `args`. A Zed desktop restart has not been verified. The command normalization fix for T3 is in the current checkout after the SDK 0.3.0 tag.

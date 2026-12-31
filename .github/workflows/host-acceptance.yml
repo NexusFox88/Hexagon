@@ -31,6 +31,7 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --ignore-scripts --no-fund --no-audit
+      - run: node testing/host-integrations/commands.mjs
       - run: bash testing/host-integrations/orca.sh
       - run: node --import tsx testing/host-integrations/stress.mts
       - name: Install the release candidates and isolated host versions
