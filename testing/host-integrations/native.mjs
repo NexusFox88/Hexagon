@@ -81,7 +81,11 @@ await test('Vibe Kanban WebSocket reconnect',async()=>{
  const ctrl=streamJsonPatchEntries('ws://127.0.0.1:'+wss.address().port,{initial:{entries:initial},[end]:done,onError:no});
  });
  const snapshot=await connect([],'onEntries');
- assert.deepEqual(await connect(snapshot,'onFinished'),[first,second]);
+ // A reconnect sends a full array of JSON Patch adds. Rebuild offscreen,
+ // then swap once complete. Reusing a populated array would duplicate its prefix.
+ const restored=await connect([],'onFinished');
+ assert.deepEqual(restored.slice(0,snapshot.length),snapshot);
+ assert.deepEqual(restored,[first,second]);
  const op=(await owner.tracked(task.id)).operation('pay');
  assert.equal((await op.read()).generation,first.approval);await op.decide(await op.read(),false);
  await task.finish();

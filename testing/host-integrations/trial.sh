@@ -30,5 +30,5 @@ get assistant-ui/assistant-ui 0fa7d04d045cb77f9b7dfb79e53a35a4757d7e06 packages/
 get assistant-ui/assistant-ui 0fa7d04d045cb77f9b7dfb79e53a35a4757d7e06 packages/assistant-stream/src/core/utils/generateId.ts
 echo '{"type":"module","private":true}' >package.json
 export DO_NOT_TRACK=1 OTEL_SDK_DISABLED=true MASTRA_TELEMETRY_DISABLED=true
-npm i --no-audit --no-fund --ignore-scripts --legacy-peer-deps "./$tgz" ai@7.1.23 @ag-ui/client@1.0.9 @assistant-ui/store react@19 rxjs@7 redis@5 nanoid@5 ws@8 esbuild immer rfc6902 @mastra/core@1.91.0 @mastra/libsql@1.35.1 zod@4 tsx
+npm i --no-audit --no-fund --ignore-scripts --legacy-peer-deps "./$tgz" ai@7.1.23 @ag-ui/client@1.0.9 @assistant-ui/store @assistant-ui/tap react@19 rxjs@7 redis@5 nanoid@5 ws@8 esbuild immer rfc6902 @mastra/core@1.91.0 @mastra/libsql@1.35.1 zod@4 tsx
 node --import tsx native.mjs
