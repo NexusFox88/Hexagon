@@ -13,10 +13,13 @@ sandbox or model provider keys.
 ## Run the example
 
 From this directory in a Python 3.11+ environment, run `python -m pip install .`.
+The plugin pins the SDK wheel and its SHA-256 digest from the
+[GitHub release](https://github.com/NexusFox88/Hexagon/releases/tag/sdk-v0.3.0).
 Set `SANDBOX_CONNECTION_ID` and `MODEL_CONNECTION_ID` to existing, enabled
 connection IDs from your console. The example uses Pi and a Messages endpoint.
 
 ```sh
+set -e
 HEXAGON_BINEX_SESSION_ID=$(python - <<'PY'
 import os
 from pathlib import Path
@@ -42,7 +45,8 @@ except Exception:
     raise
 print(session["id"])
 PY
-) && export HEXAGON_BINEX_SESSION_ID
+)
+export HEXAGON_BINEX_SESSION_ID
 binex run reconcile.yaml --json --verbose
 ```
 

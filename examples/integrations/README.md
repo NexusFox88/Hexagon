@@ -74,6 +74,23 @@ The [binding](check.mjs) reads a JavaScript module as bytes and runs Node's synt
 
 Omitting `review` authorizes the assigned check immediately. The cross-host smoke test uses that mode with an isolated source file. For live work, bind each generation to the authenticated worker in your service. A shared static file cannot identify a replacement worker by itself.
 
+## Inspect a completed Pi run
+
+Use the run ID from the Binex result or a completed Pi run in your console.
+The [reader](readers/pi_log.py) follows event cursors, joins stdout across
+pages and writes one new private file. It works after the sandbox has closed.
+Keep this file outside your checkout. Native logs can contain prompts, tool
+arguments, credentials and file contents.
+
+```sh
+private_dir=$(mktemp -d)
+python examples/integrations/readers/pi_log.py "$RUN_ID" "$private_dir/pi.jsonl"
+```
+
+Use the exported JSONL as a Pi input to [TraceVista](https://github.com/ellis-x/TraceVista)
+or another offline reader. Review and redact the file before sharing any part
+of it. This export excludes stderr and control plane events.
+
 ## Other boundaries
 
 - [Binex](binex/) resumes a returns reconciliation after the workflow worker exits. A stable request ID binds repeated submissions to one run.
