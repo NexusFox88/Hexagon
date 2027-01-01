@@ -30,9 +30,9 @@
 
 Add a coding-agent task to the backend and UI you already operate. A user submits a project, leaves the page, and returns to the same task and its results. Hexagon handles the execution around the agent: Session state, cloud workspaces, scoped tool access, durable events and result delivery. Your application owns the user experience.
 
-**[Try a failed save in your browser](https://hexagon.autos/try/event-replay/#saved)** · Your app saw eight events and saved six. Can you get all twelve back without running the job twice? No account or model needed.
+**[Try a disconnect in your browser](https://hexagon.autos/try/event-replay/)** · The viewer has eight events. Four more arrive while you're away. Can you get all twelve on one timeline? This simulation needs no account or model.
 
-[Check your own reader offline](https://hexagon.autos/try/event-replay/Hexagon-Replay-Kit.zip) · [Compare Stop with closing a tab](https://hexagon.autos/try/stop-or-disconnect/) · [See how a worker recovered](https://hexagon.autos/try/worker-recovery/)
+[Test a failed save](https://hexagon.autos/try/event-replay/#saved) · [Check your own reader offline](https://hexagon.autos/try/event-replay/Hexagon-Replay-Kit.zip) · [Compare Stop with closing a tab](https://hexagon.autos/try/stop-or-disconnect/) · [See how a worker recovered](https://hexagon.autos/try/worker-recovery/)
 
 ## From a prompt to an operated fleet
 
@@ -89,6 +89,8 @@ The catalog distinguishes published images, build recipes and linked verificatio
 
 ## Keep your own worker
 
+What happens if your shop saves an order and the worker never gets the reply? [Run the order example](https://github.com/NexusFox88/hexagon-recovery-examples/tree/main/recovery050#run-one-case) in a GitHub fork. Choose `order` and compare the two orders from a plain retry with the original receipt recovered by [`job.effect`](docs/effect-recipes/README.md). The shop runs on the test machine. You don't need a model key.
+
 Already have a job queue or agent loop? [Record a run and resume its timeline](docs/external-runs.md) without provisioning a sandbox or changing model providers. For work on a machine you control, [pair a runner](docs/connected-runner.md) and grant a named task. The [self-contained example](examples/external-runs/paired_job.py) closes the viewer, runs a validation job and restores the results. These interfaces ship in the source preview and require the matching SDK.
 
 [Install the Python or TypeScript SDK](docs/agent-sdk.md#install-the-sdk) · [Mount the DevPilot adapter](examples/devpilot/README.md)
@@ -107,56 +109,82 @@ To run a task, select a saved connection or connect your model provider in the C
 
 ## Launch your first Session
 
-**1. Start the control plane.** You need Node.js 22.19+, a dedicated PostgreSQL database and Python 3.10+ if using the Python SDK. No public credential ingress is required; see [installation prerequisites](https://docs.hexagon.autos/en/start/install).
+Ask Pi 1.5.2 to write `hello.txt`. The client disconnects for three seconds, rejoins the same Run, closes the Session and checks the file again.
+
+**Before you start** · This example uses E2B and an Anthropic Messages-compatible model. Both providers may charge you. Code in the sandbox can read the model key. Use a limited key and run the task only if you accept that access. For provider-native credentials, follow the [Vercel walkthrough](https://docs.hexagon.autos/en/start/first-session#optional-standalone-vercel-example).
+
+**1. Start Hexagon.** Use Node.js 22.19+ and a fresh, dedicated PostgreSQL database. Replace the database URL below. [Installation details](https://docs.hexagon.autos/en/start/install)
 
 ```sh
-git clone https://github.com/NexusFox88/Hexagon.git
+git clone --depth 1 --branch sdk-v0.5.0 https://github.com/NexusFox88/Hexagon.git
 cd Hexagon
 npm ci
-
-# Use an existing dedicated database and your PostgreSQL credentials.
 export DATABASE_URL='postgres://YOUR_USER@127.0.0.1:5432/hexagon'
 npm run local -- doctor
-npm run local -- start
 ```
 
-If you already have a source checkout, run from its root instead of cloning again. Full data-directory and SDK preparation is in the [installation guide](https://docs.hexagon.autos/en/start/install).
+Check that the database is reachable, then run `npm run local -- start`. Open the printed Console URL. Validate and enable your E2B and model connections.
 
-**2. Connect your infrastructure.** Open [Console](http://127.0.0.1:8787/console/), validate and explicitly enable one Sandbox and one model connection, then choose a compatible Harness in API Playground. Local Console and `Hexagon.local()` discover workspace access automatically—no manual API token. Hosted clients use explicit credentials.
+**2. Pick one client.** Open a second terminal in an empty, private directory outside the checkout. The first block lists ready connections without creating a Session. The task saves a private recovery journal here.
 
-**3. Submit from your application.** Install the [TypeScript SDK](https://www.npmjs.com/package/@hexagon_ai/sdk) in your application directory. For [Python](https://pypi.org/project/hexagon-agent-sdk/), run `python -m pip install hexagon-agent-sdk` and follow the [SDK guide](docs/agent-sdk.md#install-the-sdk).
+<details>
+<summary>Python 3.10+</summary>
+
+[Review first.py](https://github.com/NexusFox88/hexagon-docs/blob/dfdacf079eefab29b0fe3d8de2d5e504682aed64/resources/examples/registry/first.py)
 
 ```sh
-npm install @hexagon_ai/sdk
+python3 -m venv .venv
+.venv/bin/python -m pip install hexagon-agent-sdk==0.5.0
+curl -fsSLo first.py https://raw.githubusercontent.com/NexusFox88/hexagon-docs/dfdacf079eefab29b0fe3d8de2d5e504682aed64/resources/examples/registry/first.py
+.venv/bin/python first.py --check
 ```
 
-```ts
-import { Hexagon } from '@hexagon_ai/sdk';
+Replace the placeholders with the two **connection IDs** in the order shown. Keep API keys out of the command.
 
-const hexagon = await Hexagon.local();
-const session = await hexagon.createSession({
-  harness: { id: 'pi', version: '1.5.2' },
-  sandbox_connection_id: 'YOUR_SANDBOX_CONNECTION_ID',
-  model_connection_id: 'YOUR_MODEL_CONNECTION_ID',
-  credential_mode: 'provider_native', // Requires a verified native-injection adapter.
-  env: { APP_ENV: 'development' },
-});
-
-const run = await hexagon.submit(
-  session.id,
-  'Create hello.txt in the supplied Run artifact directory, then explain it.',
-  crypto.randomUUID(), // Keep this key when retrying the same submission.
-);
-
-console.log({ session: session.id, run: run.id });
-// Inspect execution in Console, or query hexagon.run(run.id).
+```sh
+.venv/bin/python first.py --allow-guest-model-key SANDBOX_ID MODEL_ID
 ```
 
-Submission returns a Run, not a completed answer. Use the complete [Python](examples/documentation/first-session.py) or [TypeScript](examples/documentation/first-session.ts) journey to wait for completion, download and verify artifacts, close the Session and check retention. Those programs keep a private recovery journal. API Playground also generates programs for your selected connections.
+If the terminal closes, return to this directory and read the original Run.
 
-**[Follow the full first-Session walkthrough →](https://docs.hexagon.autos/en/start/first-session)**
+```sh
+.venv/bin/python first.py --resume
+```
 
-Cloud execution uses your provider and model accounts. The source startup commands above require an existing PostgreSQL database. Close unused Sessions and confirm cleanup; a disconnected client does not stop a Run.
+</details>
+
+<details>
+<summary>TypeScript · Node.js 22.19+</summary>
+
+[Review first.mts](https://github.com/NexusFox88/hexagon-docs/blob/dfdacf079eefab29b0fe3d8de2d5e504682aed64/resources/examples/registry/first.mts)
+
+```sh
+npm install --prefix . @hexagon_ai/sdk@0.5.0
+curl -fsSLo first.mts https://raw.githubusercontent.com/NexusFox88/hexagon-docs/dfdacf079eefab29b0fe3d8de2d5e504682aed64/resources/examples/registry/first.mts
+node --experimental-strip-types first.mts --check
+```
+
+Replace the placeholders with the two **connection IDs** in the order shown. Keep API keys out of the command.
+
+```sh
+node --experimental-strip-types first.mts --allow-guest-model-key SANDBOX_ID MODEL_ID
+```
+
+If the terminal closes, return to this directory and read the original Run.
+
+```sh
+node --experimental-strip-types first.mts --resume
+```
+
+</details>
+
+**3. Check the result.** Look for `hello.txt | 19 bytes | SHA-256 matched after close`. The file in `.first-python` or `.first-typescript` should contain `Hello from Hexagon` and a newline.
+
+You can also run `--resume` after success. It checks the deletion record and downloads the file again. It never submits work or closes a Session. If the Session is still open, close it in Console once the Run finishes. If the journal has no Run ID, [check the original request](https://docs.hexagon.autos/en/operate/reconciliation) before trying again.
+
+[Check who can read the file](https://docs.hexagon.autos/en/start/embed#check-access-to-hello-txt) · [Full walkthrough](https://docs.hexagon.autos/en/start/first-session) · [Vercel Python](examples/documentation/first-session.py) · [Vercel TypeScript](examples/documentation/first-session.ts)
+
+[How did it go?](https://github.com/NexusFox88/Hexagon/issues/1) Share just the line ending in `verified after close` or the step where you got stuck. The thread is public. Please leave out IDs, logs, keys and journals, and say if we may count your trial anonymously.
 
 ## A control plane you can reason about
 
@@ -170,7 +198,7 @@ flowchart LR
     CP -.->|Explicit online broker tools only| TOOLS
 ```
 
-**The control plane owns lifecycle. The Sandbox runs the Harness.** PostgreSQL persists state and events. Runtime supervises agent processes. Your application owns business identity and user permissions. Local versus hosted describes the control plane; agent execution uses cloud Sandboxes.
+**The control plane owns lifecycle. The Sandbox runs the Harness.** PostgreSQL persists state and events. Runtime supervises agent processes. Your application owns business identity and user permissions. You can run the control plane locally or host it. A local control plane can use a local BoxLite VM or a cloud Sandbox.
 
 | Build next | Guide |
 | --- | --- |
