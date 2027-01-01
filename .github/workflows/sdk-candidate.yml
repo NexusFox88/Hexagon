@@ -36,6 +36,13 @@ jobs:
           bash tooling/sdk-notes.sh > candidate/notes.md
           cat candidate/notes.md >> "$GITHUB_STEP_SUMMARY"
           cat candidate/*.sha256
+      - name: Enforce committed digests on version pushes
+        if: github.event_name == 'push'
+        run: |
+          version=$(node tooling/npm-sync.mjs version)
+          diff -u "sdk/release/$version.sha256" "candidate/$version.sha256"
+          diff -u "sdk/release/npm-$version.tar.sha256" "candidate/npm-$version.tar.sha256"
+          node --import tsx tooling/check-sdk-archives.ts candidate/files --candidate
       - uses: actions/upload-artifact@v4
         with:
           name: sdk-candidate-${{ github.sha }}

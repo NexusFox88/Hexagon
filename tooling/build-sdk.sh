@@ -21,10 +21,17 @@ py="$work/env/bin/python"
 export SOURCE_DATE_EPOCH=946684800
 "$py" -m build --no-isolation --sdist --wheel --outdir "$out/files" "$work/sdk/python"
 # Remove local uid, gid, timestamps and filesystem ordering from the sdist.
-"$py" - "$out/files/hexagon_agent_sdk-$version.tar.gz" <<'PY'
+"$py" - "$out/files/hexagon_agent_sdk-$version.tar.gz" "$out/files/hexagon-agent-sdk-$version.tgz" <<'PY'
 import gzip, io, sys, tarfile
 from pathlib import Path
 
+# npm uses the platform Node compressor. Keep its tar stream, then use
+# the same compressor as the Python source archive on both CI and macOS.
+node = Path(sys.argv[2])
+tar = gzip.decompress(node.read_bytes())
+with node.open('wb') as output:
+    with gzip.GzipFile(filename='', mode='wb', fileobj=output, mtime=0) as compressed:
+        compressed.write(tar)
 path = Path(sys.argv[1])
 with tarfile.open(fileobj=io.BytesIO(path.read_bytes())) as src, path.open('wb') as output:
     with gzip.GzipFile(filename='', mode='wb', fileobj=output, mtime=0) as compressed:
