@@ -2,7 +2,7 @@
 
 A bank may still return a cached receipt after the manager withdraws permission to submit payments. A duplicated request can be unauthorized even when the balance is correct.
 
-Use the [test setup](README.md#reproduce-the-six-experiments) and run the [rc5 consumer](https://github.com/NexusFox88/hexagon-recovery-examples/blob/b9aaa5d3d9febea288329054cb9831b6ddf836d3/recovery050/payment.py).
+Use the [test setup](README.md#reproduce-the-six-experiments) and run the [rc5 consumer](https://github.com/NexusFox88/hexagon-recovery-examples/blob/2f162fd39f7553a05875701c74f6d7b9ff61a2b2/recovery050/payment.py).
 
 ```sh
 python recovery050/payment.py

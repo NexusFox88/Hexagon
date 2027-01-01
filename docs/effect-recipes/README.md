@@ -11,6 +11,12 @@ A card processor recorded the charge. Your worker stopped before the agent got t
 | [A retry returns a cached receipt after approval expires](bench.md) | Count unauthorized requests even if only one payment exists. |
 | [A worker finds two plausible remote records](readback.md) | Keep ambiguous evidence out of the success path. |
 
+## Try a failure before connecting your app
+
+[Run a single scenario in your fork](https://github.com/NexusFox88/hexagon-recovery-examples/tree/2f162fd39f7553a05875701c74f6d7b9ff61a2b2/recovery050#run-one-case). The workflow starts a temporary control plane. It needs no API keys. Choose `order` to kill a Python worker with a request still queued, `payment` to withdraw approval or `agno` to cancel a caller after the bank commits.
+
+For TypeScript, choose [`eve`](https://github.com/NexusFox88/hexagon-recovery-examples/tree/2f162fd39f7553a05875701c74f6d7b9ff61a2b2/eve-orders). Two $5 orders can belong to the same turn. A retry can get a new call ID. The [order handler](https://github.com/NexusFox88/hexagon-recovery-examples/tree/2f162fd39f7553a05875701c74f6d7b9ff61a2b2/eve-orders/order.ts) checks for one matching host approval and uses its ID for recovery. If the host cannot tell the orders apart, it refuses to write. This exercise uses Eve's argument resolver with a scripted sequence of calls.
+
 ## Connect your existing backend
 
 [Install the SDK](../agent-sdk.md#install-the-sdk). Start with a test control plane. The host owns the approval, the tool and the receipt store. Choose an opaque job ID from your scheduler. Use one operation ID per logical authorization, even if the model changes its tool call ID. The intent must identify immutable inputs. Check them against the approved request in your backend. Never accept these identities from untrusted model output.
@@ -35,7 +41,7 @@ const result = await job.effect(approval.id, {
 const counts = job.effectMetrics.snapshot()
 ```
 
-Use synchronous functions in Python. Node callbacks may return promises. The examples use application functions. See the [runnable checkout](https://github.com/NexusFox88/hexagon-recovery-examples/blob/b9aaa5d3d9febea288329054cb9831b6ddf836d3/recovery050/orders.py) for an implementation.
+Use synchronous functions in Python. Node callbacks may return promises. The examples use application functions. See the [runnable checkout](https://github.com/NexusFox88/hexagon-recovery-examples/blob/2f162fd39f7553a05875701c74f6d7b9ff61a2b2/recovery050/orders.py) for an implementation.
 
 1. **authorize** checks current write permission and returns a boolean. Only a new operation invokes it. False returns `blocked` without creating a grant. An outstanding review, including an approved review, also returns `blocked`. Use the explicit reviewed operation API for those records. Check read permission separately on every request.
 2. **execute** gets the one-time grant. Recheck authorization atomically with the business write when possible. The initial permission check cannot fence a remote revocation. Record the grant binding and reply at the destination. The callback's return value is ignored. Never configure hidden retries on a non-idempotent write.
@@ -63,12 +69,12 @@ Do not sum distinct confirmations across handles. Record a host audit finding on
 
 ## Reproduce the six experiments
 
-Use a disposable plane. Follow the [pinned checkout and environment instructions](https://github.com/NexusFox88/hexagon-recovery-examples/blob/b9aaa5d3d9febea288329054cb9831b6ddf836d3/recovery050/README.md) after cloning the trial repository. Each page gives a command from its repository root.
+Use a disposable plane. Follow the [pinned checkout and environment instructions](https://github.com/NexusFox88/hexagon-recovery-examples/blob/2f162fd39f7553a05875701c74f6d7b9ff61a2b2/recovery050/README.md) after cloning the trial repository. Each page gives a command from its repository root.
 
 ```sh
 git clone https://github.com/NexusFox88/hexagon-recovery-examples.git
 cd hexagon-recovery-examples
-git checkout b9aaa5d3d9febea288329054cb9831b6ddf836d3
+git checkout 2f162fd39f7553a05875701c74f6d7b9ff61a2b2
 ```
 
 The examples use synthetic inputs, local processes and scripted model responses. The Linux job creates a fresh PostgreSQL database. No payment account is required.

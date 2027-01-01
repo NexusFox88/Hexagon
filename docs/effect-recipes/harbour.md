@@ -2,7 +2,7 @@
 
 In [Harbour #39](https://github.com/mughr4m/harbour/issues/39), each version starts numbering its own lines at one. A reader at line two could miss every line of the next two-line build.
 
-Use the [test setup](README.md#reproduce-the-six-experiments). The [relay](https://github.com/NexusFox88/hexagon-recovery-examples/blob/b9aaa5d3d9febea288329054cb9831b6ddf836d3/recovery050/harbour.py) runs a [Go test overlay](https://github.com/NexusFox88/hexagon-recovery-examples/blob/b9aaa5d3d9febea288329054cb9831b6ddf836d3/recovery050/versions_test.go) against the pinned checkout.
+Use the [test setup](README.md#reproduce-the-six-experiments). The [relay](https://github.com/NexusFox88/hexagon-recovery-examples/blob/2f162fd39f7553a05875701c74f6d7b9ff61a2b2/recovery050/harbour.py) runs a [Go test overlay](https://github.com/NexusFox88/hexagon-recovery-examples/blob/2f162fd39f7553a05875701c74f6d7b9ff61a2b2/recovery050/versions_test.go) against the pinned checkout.
 
 ```sh
 python recovery050/harbour.py harbour

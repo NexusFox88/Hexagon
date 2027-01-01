@@ -2,7 +2,7 @@
 
 The graph checkpoint says the tool is pending. The shop already has the order. The [Agent Failure Lab restart test](https://github.com/NexusFox88/hexagon-recovery-examples/issues/1) shows why counting database rows alone misses a broken tool reply.
 
-Use the [test setup](README.md#reproduce-the-six-experiments) and run the [order graph](https://github.com/NexusFox88/hexagon-recovery-examples/blob/b9aaa5d3d9febea288329054cb9831b6ddf836d3/recovery050/orders.py).
+Use the [test setup](README.md#reproduce-the-six-experiments) and run the [order graph](https://github.com/NexusFox88/hexagon-recovery-examples/blob/2f162fd39f7553a05875701c74f6d7b9ff61a2b2/recovery050/orders.py).
 
 ```sh
 python recovery050/orders.py
