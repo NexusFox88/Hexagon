@@ -1,0 +1,12 @@
+# Reopen an import from another terminal
+
+[Plan](../../docs/effect-delivery-plan.md) · [Python and TypeScript sources](https://github.com/NexusFox88/hexagon-docs/commit/bb76adcaf37a5812551270d161772dc8c101a51b) · [Ubuntu job](https://github.com/NexusFox88/hexagon-docs/actions/runs/53128334535) · [Guide](https://docs.hexagon.autos/en/build/existing-worker)
+
+The test worker parsed twelve synthetic records, including a truncated JSON object at row 11. The reader closed its SSE stream after eight checks. The worker finished before the second reader opened. Each version stored only the row number and parse result in the event payload.
+
+- Ran `python tooling/check-worker.py` on macOS and Ubuntu with published SDKs 0.5.0, a disposable API and PostgreSQL. Python and TypeScript each wrote once for each reader language. Each of the four Runs saved eight check events and replayed checks 9 through 12 plus completion. Opening a saved view again returned the same twelve checks. A second start, a missing journal and a mismatched import key all failed. No provider operations were recorded.
+- In a separate macOS test, stopped both API and PostgreSQL after the writers finished. Each reader failed offline. After restart, Python to TypeScript and TypeScript to Python each retained ten initial events including two lifecycle events, then reached fifteen. Removing event 5 from the disposable timeline caused a read failure. Setting the damaged cache aside and reading into a new file restored the original ordered events. Two Runs total. No new execution during recovery.
+- The first guide ran both commands inside a subshell. Repeating only the final command from a fresh terminal could lose the workspace location. The [revision](https://github.com/NexusFox88/hexagon-docs/commit/7ffc41a0b23834703915c83060eee6f49fbed1b8) makes the read command self-contained. On macOS the checks used separate Bash and zsh processes with no inherited workspace setting.
+- Strict TypeScript, Ruff, actionlint, the documentation build, metadata on 198 routes and the broken-link check passed. The Linux job pins Node 22.19.0, Python 3.12 and control plane 3b25b57. The local product checkout had only documentation changes relative to that revision.
+
+This exercise measures reader recovery. It does not test automatic worker restart, external writes or managed agent execution. See the [five host trials](2027-01-01-disposable-trial.md) and [SDK release](https://github.com/NexusFox88/Hexagon/releases/tag/sdk-v0.5.0) separately.

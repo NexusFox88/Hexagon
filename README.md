@@ -30,7 +30,7 @@
 
 Add a coding-agent task to the backend and UI you already operate. A user submits a project, leaves the page, and returns to the same task and its results. Hexagon handles the execution around the agent: Session state, cloud workspaces, scoped tool access, durable events and result delivery. Your application owns the user experience.
 
-**[Try a disconnect without hints](https://hexagon.autos/try/event-replay/#first-look)** · Your code review has eight updates. Four more arrive while you're offline. Can you get all twelve back? The exercise runs in your browser without an account or model. [Prefer a walkthrough?](https://hexagon.autos/try/event-replay/)
+**[Try a disconnect without hints](https://hexagon.autos/try/event-replay/#first-look)** · Can you recover a code review after going offline? The exercise runs in your browser without an account or model. [Prefer a walkthrough?](https://hexagon.autos/try/event-replay/)
 
 [Test a failed save](https://hexagon.autos/try/event-replay/#saved) · [Check your own reader offline](https://hexagon.autos/try/event-replay/Hexagon-Replay-Kit.zip) · [Compare Stop with closing a tab](https://hexagon.autos/try/stop-or-disconnect/) · [See how a worker recovered](https://hexagon.autos/try/worker-recovery/)
 
@@ -89,9 +89,11 @@ The catalog distinguishes published images, build recipes and linked verificatio
 
 ## Keep your own worker
 
+[Reopen an import in a new terminal](https://docs.hexagon.autos/en/build/existing-worker) with Python or TypeScript. The reader disconnects while a worker checks a batch of records. Find the broken row without starting another import. You need a running Hexagon workspace. You can skip sandbox and model setup.
+
 What happens if your shop saves an order and the worker never gets the reply? [Run the order test locally](https://github.com/NexusFox88/hexagon-recovery-examples/tree/c3a9fc794bf233790859780753bccfe58ce6e6bf/recovery050#run-on-your-machine) or [try it in a fork](https://github.com/NexusFox88/hexagon-recovery-examples/tree/main/recovery050#run-one-case). Choose `order` and compare the two orders from a plain retry with the original receipt recovered by [`job.effect`](docs/effect-recipes/README.md). You don't need a model key.
 
-Already have a job queue or agent loop? [Record a run and resume its timeline](docs/external-runs.md) without provisioning a sandbox or changing model providers. For work on a machine you control, [pair a runner](docs/connected-runner.md) and grant a named task. The [self-contained example](examples/external-runs/paired_job.py) closes the viewer, runs a validation job and restores the results. These interfaces ship in the source preview and require the matching SDK.
+Already have a job queue or agent loop? [Record a run and resume its timeline](docs/external-runs.md) without provisioning a sandbox or changing model providers. For work on a machine you control, [pair a runner](docs/connected-runner.md) and grant a named task. The [self-contained example](examples/external-runs/paired_job.py) closes the viewer, runs a validation job and restores the results. Use matching preview sources for the paired runner example.
 
 [Install the Python or TypeScript SDK](docs/agent-sdk.md#install-the-sdk) · [Mount the DevPilot adapter](examples/devpilot/README.md)
 

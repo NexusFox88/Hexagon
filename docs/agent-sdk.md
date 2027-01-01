@@ -1,5 +1,7 @@
 # Connect an existing agent
 
+[Try an import with the published SDKs](https://docs.hexagon.autos/en/build/existing-worker). Keep the worker running, disconnect its reader and reopen the same Run from another terminal. The example uses a private workspace and sample records. You can skip sandbox and model setup.
+
 For a tool that writes to an external system, [guard the first attempt and recover its receipt](effect-recipes/README.md) with SDK 0.5.0. The guide includes six runnable failure cases.
 
 Your worker still starts the agent. Hexagon keeps the job history when the browser closes. Use one stable job ID from your queue. Give the worker a function that opens the stream only when called.

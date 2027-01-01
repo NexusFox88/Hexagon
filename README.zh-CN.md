@@ -29,7 +29,9 @@ flowchart LR
 
 ## 接入已有的任务或工作站
 
-已有任务队列或 Agent 循环时，可以直接[记录运行过程并在断线后恢复](docs/external-runs.md)，无需开通沙箱或更换模型服务。需要在自己的机器上执行时，可以[配对工作站并授权指定任务](docs/connected-runner.md)。[可运行示例](examples/external-runs/paired_job.py)演示关闭观察端后执行任务、恢复结果和撤销设备。请使用同一版本的预览源码和 SDK。
+[用 Python 或 TypeScript 在新终端里查看原任务](https://docs.hexagon.autos/zh-CN/build/existing-worker)。读取端断开时，Worker 仍在校验导入数据。重新连接后，找出出错的那一行，无需再运行一次任务。启动 Hexagon 工作区即可，无需配置沙箱或模型服务。
+
+已有任务队列或 Agent 循环时，可以直接[记录运行过程并在断线后恢复](docs/external-runs.md)，无需开通沙箱或更换模型服务。需要在自己的机器上执行时，可以[配对工作站并授权指定任务](docs/connected-runner.md)。[可运行示例](examples/external-runs/paired_job.py)演示关闭观察端后执行任务、恢复结果和撤销设备。工作站配对示例需要同一版本的预览源码和 SDK。
 
 [安装 Python 或 TypeScript SDK](docs/agent-sdk.md#install-the-sdk) · [接入 DevPilot](examples/devpilot/README.md)
 
