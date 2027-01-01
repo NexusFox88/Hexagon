@@ -107,7 +107,9 @@ jobs:
           if [[ "$decision" == skip ]]; then exit 0; fi
           test "$decision" = publish
           npm publish "./$file" --ignore-scripts --access public --provenance --registry=https://registry.npmjs.org/
-          for delay in 1 2 4 8 16; do
+          # npm can accept a publish before the public registry serves the version.
+          # Poll only the registry. Never repeat the upload in this loop.
+          for delay in 1 2 4 8 16 30 30 30 30 30 30 30 30 30; do
             sleep "$delay"
             decision=$(node tooling/npm-sync.mjs)
             if [[ "$decision" == skip ]]; then exit 0; fi
