@@ -89,7 +89,7 @@ The catalog distinguishes published images, build recipes and linked verificatio
 
 ## Keep your own worker
 
-What happens if your shop saves an order and the worker never gets the reply? [Run the order example](https://github.com/NexusFox88/hexagon-recovery-examples/tree/main/recovery050#run-one-case) in a GitHub fork. Choose `order` and compare the two orders from a plain retry with the original receipt recovered by [`job.effect`](docs/effect-recipes/README.md). The shop runs on the test machine. You don't need a model key.
+What happens if your shop saves an order and the worker never gets the reply? [Run the order test locally](https://github.com/NexusFox88/hexagon-recovery-examples/tree/c3a9fc794bf233790859780753bccfe58ce6e6bf/recovery050#run-on-your-machine) or [try it in a fork](https://github.com/NexusFox88/hexagon-recovery-examples/tree/main/recovery050#run-one-case). Choose `order` and compare the two orders from a plain retry with the original receipt recovered by [`job.effect`](docs/effect-recipes/README.md). You don't need a model key.
 
 Already have a job queue or agent loop? [Record a run and resume its timeline](docs/external-runs.md) without provisioning a sandbox or changing model providers. For work on a machine you control, [pair a runner](docs/connected-runner.md) and grant a named task. The [self-contained example](examples/external-runs/paired_job.py) closes the viewer, runs a validation job and restores the results. These interfaces ship in the source preview and require the matching SDK.
 

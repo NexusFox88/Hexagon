@@ -13,6 +13,18 @@ A card processor recorded the charge. Your worker stopped before the agent got t
 
 ## Try a failure before connecting your app
 
+On Apple silicon or Linux x86-64, start with [the local trial](https://github.com/NexusFox88/hexagon-recovery-examples/tree/c3a9fc794bf233790859780753bccfe58ce6e6bf/recovery050#run-on-your-machine). You'll need Git, Node 24 with npm, Python 3.10+ and uv. Run as a regular user.
+
+```sh
+git clone --depth 1 https://github.com/NexusFox88/hexagon-recovery-examples.git
+cd hexagon-recovery-examples
+python3 recovery050/trial.py
+```
+
+A worker crashes just after a $25 refund. Look at the reply after restart. A second insert fails. Checking the order tells the agent the shop already refunded it. Reading the saved reply gives the agent the original `done`. Each path leaves one refund.
+
+The script downloads the test projects, starts a private API and PostgreSQL instance and removes the workspace after shutdown. It uses the published Python SDK with synthetic data. To test a different failure, pass the case name, for example `python3 recovery050/trial.py agno`. Harbour also needs Go 1.27.5 with race support and a C compiler. For JavaScript examples or a hosted machine, use the fork instructions below.
+
 [Fork the examples](https://github.com/NexusFox88/hexagon-recovery-examples/fork). Open **Actions**, choose **Receipt and cursor recovery**, then **Run workflow** on `main`. Select a case below. The runner starts a temporary control plane and uses test data. You can leave your provider keys out of it.
 
 | If your user asks… | Select | Check the result |
