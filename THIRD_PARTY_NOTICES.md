@@ -9,6 +9,7 @@ This inventory records existing provenance; it does not grant a project license 
 | Simple Icons | `apps/console/brands/SIMPLE-ICONS-LICENSE.md`, `README.md` | Preserve attribution/source record; trademarks remain upstream |
 | Geist font | `apps/console/fonts/OFL.txt` | Preserve bundled license |
 | Official product favicons/artwork | `apps/console/brands/README.md` | Source recorded; redistribution review still required, not inferred from download availability |
+| Source workspace PostgreSQL | [PostgreSQL license](https://www.postgresql.org/about/licence/) and MIT package wrappers in [the workspace lockfile](tooling/workspace-db/package-lock.json) | Downloaded by npm on first workspace start. No database binary in either SDK. |
 | npm dependencies | `package-lock.json` | Installed separately; inventory includes exact versions, integrity and recorded license metadata; metadata is not a legal audit |
 | Harness recipes | `examples/harnesses/oci/*/Dockerfile` | Build recipes, not a blanket license to redistribute every upstream binary/image; review exact upstream artifact before publishing |
 

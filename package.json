@@ -8,6 +8,7 @@
     "test": "vitest run",
     "db:migrate": "tsx tooling/migrate.ts",
     "local": "tsx tooling/local.ts",
+    "workspace": "node --import tsx tooling/boxlite.mjs workspace",
     "verify": "tsx tooling/verify.ts",
     "verify:packages": "tsx tooling/verify-sdk-packages.ts",
     "verify:startup": "tsx tooling/smoke-startup.ts",

@@ -113,19 +113,24 @@ Ask Pi 1.5.2 to write `hello.txt`. The client disconnects for three seconds, rej
 
 **Before you start** · This example uses E2B and an Anthropic Messages-compatible model. Both providers may charge you. Code in the sandbox can read the model key. Use a limited key and run the task only if you accept that access. For provider-native credentials, follow the [Vercel walkthrough](https://docs.hexagon.autos/en/start/first-session#optional-standalone-vercel-example).
 
-**1. Start Hexagon.** Use Node.js 22.19+ and a fresh, dedicated PostgreSQL database. Replace the database URL below. [Installation details](https://docs.hexagon.autos/en/start/install)
+**1. Start Hexagon.** On Apple silicon or x64 Linux, use Node.js 22.19+ and a regular user account. The first launch downloads a pinned PostgreSQL build and creates a private database. You can skip Docker, KVM and VM images for this cloud example. Local usage telemetry defaults on. [How to opt out](docs/telemetry.md)
 
 ```sh
-git clone --depth 1 --branch sdk-v0.5.0 https://github.com/NexusFox88/Hexagon.git
+git clone --depth 1 https://github.com/NexusFox88/Hexagon.git
 cd Hexagon
 npm ci
-export DATABASE_URL='postgres://YOUR_USER@127.0.0.1:5432/hexagon'
-npm run local -- doctor
+npm run workspace
 ```
 
-Check that the database is reachable, then run `npm run local -- start`. Open the printed Console URL. Validate and enable your E2B and model connections.
+Open the printed Console URL. Validate and enable your E2B and Messages connections. Starting Hexagon alone creates no cloud resources. [Workspace details and setup with your own PostgreSQL](docs/local-installation.md)
 
-**2. Pick one client.** Open a second terminal in an empty, private directory outside the checkout. The first block lists ready connections without creating a Session. The task saves a private recovery journal here.
+**2. Pick one client.** Open a second terminal in an empty, private directory outside the checkout. Select the workspace you just started, especially if you already run Hexagon elsewhere. Skip this export for a different installation.
+
+```sh
+export HEXAGON_DATA_DIR="$HOME/.hexagon/sdk-workspace"
+```
+
+The first block below lists ready connections without creating a Session. The task saves a private recovery journal in the current directory.
 
 <details>
 <summary>Python 3.10+</summary>
@@ -181,6 +186,8 @@ node --experimental-strip-types first.mts --resume
 **3. Check the result.** Look for `hello.txt | 19 bytes | SHA-256 matched after close`. The file in `.first-python` or `.first-typescript` should contain `Hello from Hexagon` and a newline.
 
 You can also run `--resume` after success. It checks the deletion record and downloads the file again. It never submits work or closes a Session. If the Session is still open, close it in Console once the Run finishes. If the journal has no Run ID, [check the original request](https://docs.hexagon.autos/en/operate/reconciliation) before trying again.
+
+After confirming sandbox deletion, return to the checkout and run `npm run workspace -- stop`. Start it again with `npm run workspace` to use the same connections and read past Runs. In the client terminal, `unset HEXAGON_DATA_DIR` restores normal SDK discovery.
 
 [Check who can read the file](https://docs.hexagon.autos/en/start/embed#check-access-to-hello-txt) · [Full walkthrough](https://docs.hexagon.autos/en/start/first-session) · [Vercel Python](examples/documentation/first-session.py) · [Vercel TypeScript](examples/documentation/first-session.ts)
 

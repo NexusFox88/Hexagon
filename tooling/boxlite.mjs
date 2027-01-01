@@ -13,8 +13,10 @@ import { exists, load, store, privateDatabase, privateDirectory, freePort } from
 const root = fileURLToPath(new URL('../', import.meta.url));
 const packaged = await exists(join(root, 'tooling/local.js'));
 const { usageCommand, blocked } = await import(packaged ? '../modules/telemetry/local.js' : '../modules/telemetry/local.ts');
-const data = resolve(process.env.HEXAGON_DATA_DIR || join(homedir(), '.hexagon', 'boxlite'));
-const args = process.argv.slice(2);
+const workspace = !packaged && process.argv[2] === 'workspace';
+const data = workspace ? join(homedir(), '.hexagon', 'sdk-workspace')
+  : resolve(process.env.HEXAGON_DATA_DIR || join(homedir(), '.hexagon', 'boxlite'));
+const args = process.argv.slice(workspace ? 3 : 2);
 const action = args[0] || 'start';
 const resume = args.includes('--resume');
 const tick = performance.now();
@@ -23,7 +25,7 @@ const start = Date.now();
 const image = packaged
   ? join(root, 'guest')
   : resolve(process.env.HEXAGON_BOXLITE_IMAGE ?? join(root, '.local/boxlite-image'));
-const pgBin = packaged ? join(root, 'postgres/bin') : process.env.HEXAGON_PG_BIN;
+let pgBin = packaged ? join(root, 'postgres/bin') : process.env.HEXAGON_PG_BIN;
 const journal = join(data, 'first-task.json');
 const portsFile = join(data, 'local-ports.json');
 const controller = join(root, 'tooling', packaged ? 'local.js' : 'local.ts');
@@ -34,7 +36,7 @@ const childEnv = {
   HOST: '127.0.0.1',
   PREVIEW_HOST: '127.0.0.1',
   HEXAGON_DATA_DIR: data,
-  HEXAGON_BOXLITE_IMAGE: image,
+  ...(workspace ? {} : { HEXAGON_BOXLITE_IMAGE: image }),
   HEXAGON_DEPLOYMENT_MODE: 'local',
   HEXAGON_LOCAL_DISCOVERY_FILE: join(data, 'discovery.json'),
 };
@@ -133,13 +135,15 @@ async function lock() {
 }
 async function prepare() {
   if (!pgBin || !(await exists(join(pgBin, 'initdb')))) throw Error('postgres_bundle_missing');
-  const module = await import('../integrations/sandboxes/boxlite.' + (packaged ? 'js' : 'ts'));
+
   // macOS may spend several seconds validating a freshly extracted executable.
   try {
     await call(join(pgBin, 'postgres'), ['--version'], { timeout: 45000 });
   } catch (error) {
     throw Error(error.killed ? 'postgres_probe_timeout' : 'postgres_binary_unavailable');
   }
+  if (workspace) return;
+  const module = await import('../integrations/sandboxes/boxlite.' + (packaged ? 'js' : 'ts'));
   if (packaged) {
     const components = await load(join(root, 'components.json'));
     childEnv.HEXAGON_BOXLITE_DIGEST = process.env.HEXAGON_BOXLITE_DIGEST = components.guest.manifests[0].digest;
@@ -162,12 +166,16 @@ async function prepare() {
   stage('BoxLite and guest image ready');
 }
 async function startWorkspace() {
-  let ports = (await exists(portsFile)) ? await load(portsFile) : null;
+  const ports = (await exists(portsFile)) ? await load(portsFile) : null;
   await workspaceIdentity();
-  if (ports && (await liveController())) {
+  const live = await liveController();
+  if (workspace && live && !ports) throw Error('workspace_unreachable');
+  if (ports && live) {
     childEnv.PORT = String(ports.api);
     childEnv.PREVIEW_PORT = String(ports.preview);
     const state = JSON.parse(await control('status'));
+    if (workspace && state.process_id !== Number(await readFile(join(data, 'service.pid'), 'utf8')))
+      throw Error('workspace_unreachable');
     if (state.process_id) {
       stage('Reusing the local control plane');
       return;
@@ -371,6 +379,18 @@ async function firstTask(api) {
 }
 
 async function main() {
+  if (workspace) {
+    if (['--help', 'help', '-h'].includes(action)) {
+      console.log('npm run workspace [-- start|status|stop]\nStarts a local API and Console with a private database. No sandbox is created.');
+      return;
+    }
+    if (args.length > 1 || !['start', 'status', 'stop'].includes(action)) throw Error('workspace_command');
+    if (process.env.HEXAGON_DATA_DIR && resolve(process.env.HEXAGON_DATA_DIR) !== data)
+      throw Error('workspace_override');
+    if (process.getuid?.() === 0) throw Error('workspace_root');
+    if (!['darwin-arm64', 'linux-x64'].includes(process.platform + '-' + process.arch))
+      throw Error('workspace_platform');
+  }
   if (action === 'telemetry') return usageCommand(args.slice(1));
   if (['help', '--help', '-h'].includes(action)) {
     console.log(help);
@@ -390,6 +410,16 @@ async function main() {
   await privateDirectory(data);
   const release = await lock();
   try {
+    if (workspace && !(await liveController()) && await exists(join(data, 'postgres/postmaster.pid'))) {
+      // A missing service PID is not proof that the running database is unused.
+      if (!(await exists(portsFile))) throw Error('workspace_unreachable');
+      const { api } = await load(portsFile);
+      if ((await freePort(api)) !== api) throw Error('workspace_unreachable');
+    }
+    if (workspace && (action === 'start' || (action === 'stop' && await exists(join(data, 'postgres/postmaster.pid'))))) {
+      const { databaseTools } = await import('./workspace-db/bootstrap.mjs');
+      pgBin = await databaseTools(data, stage);
+    }
     if (action === 'stop' || action === 'status') {
       if (!(await exists(portsFile))) {
         console.log('Local service is stopped.');
@@ -399,10 +429,10 @@ async function main() {
       childEnv.PORT = String(ports.api);
       if (await liveController()) console.log(await control(action));
       else console.log('Local service is stopped.');
-      if (action === 'stop' && (await exists(join(data, 'postgres')))) await privateDatabase(data, pgBin, 'stop');
+      if (action === 'stop' && (await exists(join(data, workspace ? 'postgres/postmaster.pid' : 'postgres')))) await privateDatabase(data, pgBin, 'stop');
       return;
     }
-    process.env.HEXAGON_BOXLITE_IMAGE = image;
+    if (!workspace) process.env.HEXAGON_BOXLITE_IMAGE = image;
     process.env.HEXAGON_DATA_DIR = data;
     console.log('Local workspace: ' + data);
     await prepare();
@@ -414,11 +444,19 @@ async function main() {
     const existing = await load(defaultDiscovery).catch(() => null);
     if (!(await exists(defaultDiscovery)) || existing?.data_directory === data)
       childEnv.HEXAGON_LOCAL_DISCOVERY_FILE = defaultDiscovery;
-    else
+    else if (!workspace)
       console.log('Another workspace is the SDK default. Set HEXAGON_DATA_DIR to ' + data + ' to select this one.');
     await startWorkspace();
     const consoleUrl = 'http://127.0.0.1:' + childEnv.PORT + '/console/';
     console.log('Console: ' + consoleUrl);
+    if (workspace) {
+      console.log('For the cloud example, validate an E2B sandbox and a Messages model in Console.');
+      console.log('In the terminal where you run your SDK example:');
+      console.log('export HEXAGON_DATA_DIR="$HOME/.hexagon/sdk-workspace"');
+      console.log('Next: https://docs.hexagon.autos/en/start/first-session#e2b');
+      console.log('Before stopping, close cloud Sessions and confirm deletion. Stop with npm run workspace -- stop.');
+      return;
+    }
     if (!args.length && process.stdout.isTTY && process.env.HEXAGON_NO_OPEN !== '1' &&
         (process.platform === 'darwin' || process.env.DISPLAY || process.env.WAYLAND_DISPLAY)) {
       try {
@@ -438,6 +476,12 @@ async function main() {
 }
 
 const fixes = {
+  workspace_unreachable: 'Cannot verify the service identity. Check the private service.log before restarting.',
+  workspace_platform: 'Use an Apple silicon Mac or x64 Linux, or use npm run local with your own PostgreSQL.',
+  workspace_install_failed: 'Check disk space and access to registry.npmjs.org, then run npm run workspace again.',
+  workspace_command: 'Use npm run workspace [-- start|status|stop].',
+  workspace_override: 'Unset HEXAGON_DATA_DIR to use the separate SDK workspace.',
+  workspace_root: 'Run npm run workspace as a regular user.',
   invalid_command: help,
   workspace_identity_incomplete:
     'Restore the original database and owner files together. No replacement identity was generated.',
