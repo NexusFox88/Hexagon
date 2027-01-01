@@ -13,7 +13,16 @@ A card processor recorded the charge. Your worker stopped before the agent got t
 
 ## Try a failure before connecting your app
 
-[Run a single scenario in your fork](https://github.com/NexusFox88/hexagon-recovery-examples/tree/2f162fd39f7553a05875701c74f6d7b9ff61a2b2/recovery050#run-one-case). The workflow starts a temporary control plane. It needs no API keys. Choose `order` to kill a Python worker with a request still queued, `payment` to withdraw approval or `agno` to cancel a caller after the bank commits.
+[Fork the examples](https://github.com/NexusFox88/hexagon-recovery-examples/fork). Open **Actions**, choose **Receipt and cursor recovery**, then **Run workflow** on `main`. Select a case below. The runner starts a temporary control plane and uses test data. You can leave your provider keys out of it.
+
+| If your user asks… | Select | Check the result |
+| --- | --- | --- |
+| Did the shop get my order before the connection dropped? | `order` | A queued request can still commit after a lookup returns empty. Keep the original order ID. |
+| Why did my agent report an error after a [successful refund](langgraph.md#recover-the-refund-reply)? | `payment` | Compare the three replies for a single refund. Then check for a payment request after permission was withdrawn. |
+| Will an agent retry charge me again? | `agno` | Count the bank writes when the caller leaves or the next model request fails. |
+| Will I miss build output after reconnecting? | `harbour` | Both logs start at line one. Each reader should get its own remaining lines. |
+| Which remote record belongs to my job? | `readback` | Two plausible matches leave the outcome open. |
+| What if a worker exits just after [approval](https://github.com/NexusFox88/hexagon-recovery-examples/tree/ebd8b22ce6657824562fa20ad8f9a91757ea5195/dsh-approvals)? | `approval` | A saved ticket can restore the reply. A claim alone cannot. |
 
 For TypeScript, choose [`eve`](https://github.com/NexusFox88/hexagon-recovery-examples/tree/2f162fd39f7553a05875701c74f6d7b9ff61a2b2/eve-orders). Two $5 orders can belong to the same turn. A retry can get a new call ID. The [order handler](https://github.com/NexusFox88/hexagon-recovery-examples/tree/2f162fd39f7553a05875701c74f6d7b9ff61a2b2/eve-orders/order.ts) checks for one matching host approval and uses its ID for recovery. If the host cannot tell the orders apart, it refuses to write. This exercise uses Eve's argument resolver with a scripted sequence of calls.
 

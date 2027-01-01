@@ -130,22 +130,22 @@ Check that the database is reachable, then run `npm run local -- start`. Open th
 <details>
 <summary>Python 3.10+</summary>
 
-[Review first.py](https://github.com/NexusFox88/hexagon-docs/blob/dfdacf079eefab29b0fe3d8de2d5e504682aed64/resources/examples/registry/first.py)
+[Review first.py](https://github.com/NexusFox88/hexagon-docs/blob/4746813db9d352a0f6fdd25445c962628f98eb92/resources/examples/registry/first.py)
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install hexagon-agent-sdk==0.5.0
-curl -fsSLo first.py https://raw.githubusercontent.com/NexusFox88/hexagon-docs/dfdacf079eefab29b0fe3d8de2d5e504682aed64/resources/examples/registry/first.py
+curl -fsSLo first.py https://raw.githubusercontent.com/NexusFox88/hexagon-docs/4746813db9d352a0f6fdd25445c962628f98eb92/resources/examples/registry/first.py
 .venv/bin/python first.py --check
 ```
 
-Replace the placeholders with the two **connection IDs** in the order shown. Keep API keys out of the command.
+With one ready pair, `--check` prints the full command. Verify the workspace and both connections before you run it. With several choices, fill in the template below using **connection IDs**. Keep API keys out of the command.
 
 ```sh
 .venv/bin/python first.py --allow-guest-model-key SANDBOX_ID MODEL_ID
 ```
 
-If the terminal closes, return to this directory and read the original Run.
+If the terminal closes or `--check` finds a previous attempt, read the original Run from this directory.
 
 ```sh
 .venv/bin/python first.py --resume
@@ -156,21 +156,21 @@ If the terminal closes, return to this directory and read the original Run.
 <details>
 <summary>TypeScript · Node.js 22.19+</summary>
 
-[Review first.mts](https://github.com/NexusFox88/hexagon-docs/blob/dfdacf079eefab29b0fe3d8de2d5e504682aed64/resources/examples/registry/first.mts)
+[Review first.mts](https://github.com/NexusFox88/hexagon-docs/blob/4746813db9d352a0f6fdd25445c962628f98eb92/resources/examples/registry/first.mts)
 
 ```sh
 npm install --prefix . @hexagon_ai/sdk@0.5.0
-curl -fsSLo first.mts https://raw.githubusercontent.com/NexusFox88/hexagon-docs/dfdacf079eefab29b0fe3d8de2d5e504682aed64/resources/examples/registry/first.mts
+curl -fsSLo first.mts https://raw.githubusercontent.com/NexusFox88/hexagon-docs/4746813db9d352a0f6fdd25445c962628f98eb92/resources/examples/registry/first.mts
 node --experimental-strip-types first.mts --check
 ```
 
-Replace the placeholders with the two **connection IDs** in the order shown. Keep API keys out of the command.
+With one ready pair, `--check` prints the full command. Verify the workspace and both connections before you run it. With several choices, fill in the template below using **connection IDs**. Keep API keys out of the command.
 
 ```sh
 node --experimental-strip-types first.mts --allow-guest-model-key SANDBOX_ID MODEL_ID
 ```
 
-If the terminal closes, return to this directory and read the original Run.
+If the terminal closes or `--check` finds a previous attempt, read the original Run from this directory.
 
 ```sh
 node --experimental-strip-types first.mts --resume
