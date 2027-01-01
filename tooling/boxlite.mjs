@@ -450,11 +450,15 @@ async function main() {
     const consoleUrl = 'http://127.0.0.1:' + childEnv.PORT + '/console/';
     console.log('Console: ' + consoleUrl);
     if (workspace) {
-      console.log('For the cloud example, validate an E2B sandbox and a Messages model in Console.');
       console.log('In the terminal where you run your SDK example:');
       console.log('export HEXAGON_DATA_DIR="$HOME/.hexagon/sdk-workspace"');
-      console.log('Next: https://docs.hexagon.autos/en/start/first-session#e2b');
-      console.log('Before stopping, close cloud Sessions and confirm deletion. Stop with npm run workspace -- stop.');
+      console.log('Choose one example with Python or TypeScript:');
+      console.log('  Reopen a worker job. No sandbox or model key needed.');
+      console.log('  https://docs.hexagon.autos/en/build/existing-worker');
+      console.log('  Run a cloud agent. Connect E2B and a Messages model in Console. Both may charge for usage.');
+      console.log('  https://docs.hexagon.autos/en/start/first-session#e2b');
+      console.log('If you used a cloud sandbox, close the Session and confirm deletion first.');
+      console.log('Stop the workspace with npm run workspace -- stop.');
       return;
     }
     if (!args.length && process.stdout.isTTY && process.env.HEXAGON_NO_OPEN !== '1' &&

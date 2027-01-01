@@ -23,6 +23,16 @@ async function cli(args = [], extra = {}) {
   });
   return stdout.trim();
 }
+function checkExamples(output) {
+  assert.match(output, /export HEXAGON_DATA_DIR="\$HOME\/\.hexagon\/sdk-workspace"/);
+  assert.deepEqual(output.split('\n').map(line => line.trim()).filter(line => line.startsWith('https://')), [
+    'https://docs.hexagon.autos/en/build/existing-worker',
+    'https://docs.hexagon.autos/en/start/first-session#e2b',
+  ]);
+  assert.match(output, /No sandbox or model key needed/);
+  assert.match(output, /E2B.*Messages.*may charge/);
+  assert.match(output, /confirm deletion.*\n.*npm run workspace -- stop/);
+}
 async function status() {
   const state = JSON.parse(await cli(['status']));
   assert.equal(state.api, 'ready');
@@ -39,7 +49,7 @@ try {
   assert.match(await cli(['status']), /stopped/);
   assert.equal(await exists(pg), false);
   const first = await cli();
-  assert.match(first, /export HEXAGON_DATA_DIR=/);
+  checkExamples(first);
   const pid = await status();
   const descriptor = await load(discovery);
   assert.equal(descriptor.data_directory, data);
@@ -48,7 +58,9 @@ try {
   for (const path of [data, discovery, join(data, 'owner.json'), join(data, 'postgres.json')])
     assert.equal((await stat(path)).mode & 0o077, 0);
   const owner = await readFile(join(data, 'owner.json'));
-  assert.match(await cli(), /Reusing/);
+  const reused = await cli();
+  assert.match(reused, /Reusing/);
+  checkExamples(reused);
   assert.equal(await status(), pid);
 
   await rename(service, service + '.saved');
@@ -69,6 +81,7 @@ try {
   const other = JSON.stringify({ ...descriptor, data_directory: join(home, 'other') });
   await writeFile(discovery, other);
   const again = await cli([], { HEXAGON_DATA_DIR: data, HTTPS_PROXY: 'http://127.0.0.1:1' });
+  checkExamples(again);
   assert.doesNotMatch(again, /Installing PostgreSQL/);
   await status();
   assert.notEqual((await load(join(data, 'connection.json'))).base_url, descriptor.base_url);

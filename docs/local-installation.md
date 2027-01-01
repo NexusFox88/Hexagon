@@ -6,13 +6,15 @@ Main source repository: [NexusFox88/Hexagon](https://github.com/NexusFox88/Hexag
 
 Local and hosted describe the control plane. A local control plane can run BoxLite on this computer or manage cloud sandboxes. Hosted deployments use cloud providers.
 
-## Start a workspace for a cloud sandbox
+## Start a private SDK workspace
 
 On Apple silicon or x64 Linux, use a regular account with Node.js 22.19+ and npm. From the current main checkout, run `npm ci` and then `npm run workspace`. The first launch downloads the PostgreSQL package pinned in [the workspace lockfile](../tooling/workspace-db/package-lock.json) from npm. The database uses a private Unix socket. The API and Console listen on loopback. Follow the printed URL even if you normally use port 8787.
 
 This command creates a separate workspace in `~/.hexagon/sdk-workspace`. It ignores `DATABASE_URL` and refuses to start if `HEXAGON_DATA_DIR` selects a different directory. Use a fresh terminal for the launcher. In your client terminal set `export HEXAGON_DATA_DIR="$HOME/.hexagon/sdk-workspace"` to select it explicitly. Otherwise a parent checkout or another default workspace may take precedence. Run `unset HEXAGON_DATA_DIR` when you switch back.
 
-Open Console to connect a cloud sandbox and a model. [Run the file recovery example](../README.md#launch-your-first-session) with a dedicated, limited model key if you accept guest access and provider charges. Starting the workspace alone makes no model or sandbox request.
+For an existing worker, [check a small import](https://docs.hexagon.autos/en/build/existing-worker) with Python or TypeScript. Open a second terminal in the same directory and read back the job. You can skip provider setup.
+
+For a cloud agent, open Console to connect a cloud sandbox and a model. [Run the file recovery example](../README.md#launch-your-first-session) with a dedicated, limited model key if you accept guest access and provider charges. Starting the workspace alone makes no model or sandbox request.
 
 - Check readiness with `npm run workspace -- status`. Starting again reuses the running service.
 - Close cloud Sessions and verify deletion before running `npm run workspace -- stop`. Stopping your computer or control plane does not delete provider resources.
