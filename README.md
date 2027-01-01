@@ -135,12 +135,12 @@ The first block below lists ready connections without creating a Session. The ta
 <details>
 <summary>Python 3.10+</summary>
 
-[Review first.py](https://github.com/NexusFox88/hexagon-docs/blob/4b467a6e1ad4b2c503bb436bbdac026ac350adfe/resources/examples/registry/first.py)
+[Review first.py](https://github.com/NexusFox88/hexagon-docs/blob/7e5fdbb057dc6b9c1ebc226c0292b3eec9321afe/resources/examples/registry/first.py)
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install hexagon-agent-sdk==0.5.0
-curl -fsSLo first.py https://raw.githubusercontent.com/NexusFox88/hexagon-docs/4b467a6e1ad4b2c503bb436bbdac026ac350adfe/resources/examples/registry/first.py
+curl -fsSLo first.py https://raw.githubusercontent.com/NexusFox88/hexagon-docs/7e5fdbb057dc6b9c1ebc226c0292b3eec9321afe/resources/examples/registry/first.py
 .venv/bin/python first.py --check
 ```
 
@@ -161,11 +161,11 @@ If the terminal closes or `--check` finds a previous attempt, read the original 
 <details>
 <summary>TypeScript · Node.js 22.19+</summary>
 
-[Review first.mts](https://github.com/NexusFox88/hexagon-docs/blob/4b467a6e1ad4b2c503bb436bbdac026ac350adfe/resources/examples/registry/first.mts)
+[Review first.mts](https://github.com/NexusFox88/hexagon-docs/blob/7e5fdbb057dc6b9c1ebc226c0292b3eec9321afe/resources/examples/registry/first.mts)
 
 ```sh
 npm install --prefix . @hexagon_ai/sdk@0.5.0
-curl -fsSLo first.mts https://raw.githubusercontent.com/NexusFox88/hexagon-docs/4b467a6e1ad4b2c503bb436bbdac026ac350adfe/resources/examples/registry/first.mts
+curl -fsSLo first.mts https://raw.githubusercontent.com/NexusFox88/hexagon-docs/7e5fdbb057dc6b9c1ebc226c0292b3eec9321afe/resources/examples/registry/first.mts
 node --experimental-strip-types first.mts --check
 ```
 
@@ -183,7 +183,9 @@ node --experimental-strip-types first.mts --resume
 
 </details>
 
-**3. Check the result.** Look for `hello.txt | 19 bytes | SHA-256 matched after close`. The file in `.first-python` or `.first-typescript` should contain `Hello from Hexagon` and a newline.
+**3. Check the result.** The last line should end in `sandbox deleted | hello.txt verified after close`. The example checks that E2B created and deleted the same sandbox and that the file still contains `Hello from Hexagon` followed by a newline. Open it in `.first-python` or `.first-typescript`.
+
+If the file is saved but cleanup is unconfirmed, check the original Session in Console and use `--resume` in the same directory. Avoid starting another task.
 
 You can also run `--resume` after success. It checks the deletion record and downloads the file again. It never submits work or closes a Session. If the Session is still open, close it in Console once the Run finishes. If the submit response never arrived, the current source server can [find the original Run](sdk/README.md#lost-the-reply-to-a-run-submission) using the saved Session and request key. If the lookup fails or there is no Session ID, [inspect the original request](https://docs.hexagon.autos/en/operate/reconciliation) in Console. Keep the journal and avoid submitting another task.
 
