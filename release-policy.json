@@ -11,8 +11,8 @@
   "scope": "distribution-and-package-publication",
   "github_sdk_archives": {
     "repository": "NexusFox88/Hexagon",
-    "tag": "sdk-v0.4.0",
-    "manifest": "sdk/release/0.4.0.sha256",
+    "tag": "sdk-v0.5.0",
+    "manifest": "sdk/release/0.5.0.sha256",
     "scope": "GitHub SDK archives only, excluding registry and installer publication",
     "project_license": "Apache-2.0",
     "private_security_contact": "https://github.com/NexusFox88/Hexagon/security/advisories/new",

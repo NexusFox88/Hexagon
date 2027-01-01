@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hexagon-agent-sdk"
-version = "0.4.0"
+version = "0.5.0"
 authors = [{name = "Mikhail"}]
 readme = "README.md"
 keywords = ["agent", "control-plane", "event-stream", "hexagon"]

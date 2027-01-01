@@ -107,6 +107,69 @@ def lose_receipt(base):
         assert len(proxy.receipts) == 1 and 200 <= proxy.receipts[0] < 300
 
 
+def effect_contract(api, node):
+    job = api.track("approval", str(uuid.uuid4()))
+    rows = []
+
+    def never(*args):
+        raise AssertionError("unexpected authorization or write")
+
+    def write(grant):
+        rows.append(dict(grant, stop_id=str(uuid.uuid4()), receipt_id=str(uuid.uuid4()),
+                         outcome="applied", reply="private-order"))
+        raise TimeoutError("lost response")
+
+    def call(**overrides):
+        args = dict(intent="v1", authorize=never, execute=never, lookup=lambda _: rows[0])
+        return job.effect("order", **{**args, **overrides})
+
+    for invalid in (dict(max_reads=0), dict(delay_ms=-1), dict(intent={}), dict(lookup=None)):
+        try:
+            call(**invalid)
+        except (ValueError, TypeError):
+            pass
+        else:
+            raise AssertionError("invalid options accepted")
+    assert call(authorize=lambda: False) == {"outcome": "blocked", "reads": 0}
+    assert job.operation("order").read() is None
+    try:
+        call(authorize=lambda: True, execute=write)
+    except TimeoutError:
+        pass
+    else:
+        raise AssertionError("lost write was silently consumed")
+    assert call(lookup=lambda _: None, max_reads=3, delay_ms=0)["outcome"] == "unknown"
+    assert job.operation("order").read()["state"] == "active"
+    other = node("effect", job=job, receipt=rows[0])
+    assert call()["reply"] == call()["reply"] == "private-order"
+    assert len(rows) == 1
+    try:
+        call(intent="changed")
+    except ValueError as exc:
+        assert str(exc) == "operation_intent_conflict"
+    else:
+        raise AssertionError("mismatched payment")
+    assert job.effect_metrics.snapshot() == dict(
+        execution_attempts=1, confirmed_effects=1, blocked_attempts=1,
+        recovered_receipts=2, unknown_outcomes=2, reconciliation_reads=5, unauthorized_attempts=0)
+    assert job.effect("other", intent="v2", authorize=never, execute=never,
+                      lookup=lambda _: other)["reply"] == "private-second"
+    reviewed = job.operation("review")
+    waiting = reviewed.request("v3")
+    approved = reviewed.decide(waiting, True)
+    for state in ("approved", "denied"):
+        assert job.effect("review", intent="v3", authorize=never, execute=never,
+                          lookup=never)["outcome"] == "blocked"
+        assert reviewed.read()["state"] == state
+        if state == "approved":
+            reviewed.decide(approved, False)
+    job.finish()
+    history = list(job.replay())
+    assert "private-" not in json.dumps(history)
+    assert sum(e["type"] == "operation.applied" for e in history) == 2
+    print("PASS permission, timeout, bounded lookups, immutable approval and cross-SDK effect replies")
+
+
 def recovery_contract(api, node, first, root, restart, restart_db):
     """Force a real uncommitted write and lose the tool result after commit."""
     job = api.track("receipts", str(uuid.uuid4()))
@@ -170,7 +233,8 @@ if input() == "commit":
     assert operation.read()["state"] == "active"
 
     def python():
-        return operation.recover(intent, lookup)
+        return job.effect("write", intent=intent, authorize=lambda: False,
+                          execute=lambda _: 1 / 0, lookup=lookup)
 
     def typescript():
         return node("recover", job=job, receipt=row)
@@ -261,6 +325,7 @@ def exercise(base, token, root, restart, restart_db):
 
         recovery_contract(api, node, first, root, restart, restart_db)
         if first == "python":
+            effect_contract(api, node)
             isolated_readers(api, node)
         assert node("detach") == [["1", "run.started"]]
         if first == "python":

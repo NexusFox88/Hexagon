@@ -1,5 +1,7 @@
 # Connect an existing agent
 
+For a tool that writes to an external system, [guard the first attempt and recover its receipt](effect-recipes/README.md) with SDK 0.5.0. The guide includes six runnable failure cases.
+
 Your worker still starts the agent. Hexagon keeps the job history when the browser closes. Use one stable job ID from your queue. Give the worker a function that opens the stream only when called.
 
 **Python**
@@ -26,20 +28,20 @@ If a worker can die after a write, [recover one operation](../examples/integrati
 
 ## Install the SDK
 
-Choose the SDK 0.4.0 package for your backend. Install Python in a fresh virtual environment or run npm from your application's directory. The [release](https://github.com/NexusFox88/Hexagon/releases/tag/sdk-v0.4.0) includes the [SHA-256 checksums](../sdk/release/0.4.0.sha256).
+Choose the SDK 0.5.0 package for your backend. Install Python in a fresh virtual environment or run npm from your application's directory. The [release](https://github.com/NexusFox88/Hexagon/releases/tag/sdk-v0.5.0) includes the [SHA-256 checksums](../sdk/release/0.5.0.sha256).
 
 ```sh
-python -m pip install hexagon-agent-sdk==0.4.0
+python -m pip install hexagon-agent-sdk==0.5.0
 ```
 
 For a checksum-pinned GitHub wheel, use this alternative.
 
 ```sh
-python -m pip install 'https://github.com/NexusFox88/Hexagon/releases/download/sdk-v0.4.0/hexagon_agent_sdk-0.4.0-py3-none-any.whl#sha256=07353855aa2fde71e940124d92a4dc0f8ef578d4bb4d80629b349bc88548aa12'
+python -m pip install 'https://github.com/NexusFox88/Hexagon/releases/download/sdk-v0.5.0/hexagon_agent_sdk-0.5.0-py3-none-any.whl#sha256=4ba48cdec42b4e6dd4242b19500406aad3407a674eb7e087dbb4373aab5a5220'
 ```
 
 ```sh
-npm install @hexagon_ai/sdk@0.4.0
+npm install @hexagon_ai/sdk@0.5.0
 ```
 
 Import `hexagon` in Python or `@hexagon_ai/sdk` in Node. Use `@hexagon_ai/sdk/mobile` with React Native. The [DevPilot adapter](../examples/devpilot/README.md) shows how an existing backend can keep a task running after a phone disconnects. For External Runs, start the server from the same release tag.
@@ -62,7 +64,7 @@ The Python job reports the line count once. Both TypeScript reads reopen the sam
 
 ## Install the original GitHub archive
 
-If your build uses [the GitHub tarball](https://github.com/NexusFox88/Hexagon/releases/download/sdk-v0.4.0/hexagon-agent-sdk-0.4.0.tgz) or a source build, use `hexagon-agent-sdk` and `hexagon-agent-sdk/mobile` for the two imports. The examples for npm use the scoped name. Both distributions contain the same compiled SDK.
+If your build uses [the GitHub tarball](https://github.com/NexusFox88/Hexagon/releases/download/sdk-v0.5.0/hexagon-agent-sdk-0.5.0.tgz) or a source build, use `hexagon-agent-sdk` and `hexagon-agent-sdk/mobile` for the two imports. The examples for npm use the scoped name. Both distributions contain the same compiled SDK.
 
 ## Build a package from source
 
@@ -75,7 +77,7 @@ python -m pip install ./sdk/python
 # Node
 npm pack ./sdk/typescript
 # From your application's directory
-npm install /path/to/hexagon-agent-sdk-0.4.0.tgz
+npm install /path/to/hexagon-agent-sdk-0.5.0.tgz
 ```
 
 A reconnecting viewer needs only the saved ID and its own private cache. The following worker reads an existing run using the installed package. Save it as `observe.mjs` in your Node project. On your trusted backend, run `node observe.mjs RUN_ID PRIVATE_CACHE_FILE` with the saved ID and an absolute path to a private SQLite file. Reopening a cached view returns the saved rows again, so replace the view or deduplicate by ID.

@@ -1,4 +1,4 @@
-import { Operation, type OperationSnapshot } from './operation.js';
+import { EffectMetrics, type EffectOptions, Operation, type OperationSnapshot } from './operation.js';
 import { provision, draft, type Change, type DraftOptions } from './workspace.js';
 import type { Hexagon } from './index.js';
 import {
@@ -53,6 +53,10 @@ export class AgentRun {
   ) {
     this.id = record.id;
     this.workspace = record.workspace_ref;
+  }
+  readonly effectMetrics = new EffectMetrics();
+  effect<T>(id: string, options: EffectOptions<T>) {
+    return this.operation(id).effect(this.effectMetrics, options);
   }
   operation(id: string) { return new Operation(this.client, this.id, id); }
   receive(childId: string) {

@@ -1,4 +1,4 @@
-export { Operation, type OperationSnapshot, type OperationReceipt, type RecoveredReply, type RecoveryOptions } from './operation.js';
+export { EffectMetrics, type EffectOptions, type EffectResult, Operation, type OperationSnapshot, type OperationReceipt, type RecoveredReply, type RecoveryOptions } from './operation.js';
 import { AgentRun } from './agent.js';
 export { tickRunner, repairWith, type RepairFeedback, type Change, type DraftOptions, type DraftReceipt } from './workspace.js';
 export { AgentRun, type RecoveryCheckpoint, type EffectEvidence, type CaptureOptions, type Projection } from './agent.js';

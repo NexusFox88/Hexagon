@@ -1,5 +1,7 @@
 # Recover the answer to an interrupted tool call
 
+For a tool that writes to an external system, [guard the first attempt and recover its receipt](effect-recipes/README.md) with SDK 0.5.0. The guide includes six runnable failure cases.
+
 A worker commits a refund, then exits before it can return the result. A second insert hits a unique constraint. The customer was paid once, but the next step in the agent sees an error. A row count alone misses that failure.
 
 With SDK 0.4.0, use a stable operation key and load the reply from the same immutable receipt as the effect. Keep your current queue and tool implementation. Hexagon stores references. Only your backend sees the reply.

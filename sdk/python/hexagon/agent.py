@@ -1,6 +1,9 @@
 """Small, provider-independent adapters for existing application workers."""
 
 import asyncio
+from inspect import (isasyncgen, isasyncgenfunction, isawaitable, iscoroutinefunction,
+                     isgenerator, isgeneratorfunction)
+from threading import Lock
 import re
 from uuid import UUID, uuid4
 
@@ -29,15 +32,109 @@ def project(event):
     return {"type": "agent." + kind, "data": {}}
 
 
+class EffectMetrics:
+    """Local observations for one job handle. No business values leave the host."""
+
+    def __init__(self):
+        self._lock = Lock()
+        self._confirmed = set()
+        self._counts = dict(execution_attempts=0, confirmed_effects=0, blocked_attempts=0,
+                            unauthorized_attempts=0, recovered_receipts=0,
+                            unknown_outcomes=0, reconciliation_reads=0)
+
+    def _add(self, key):
+        with self._lock:
+            self._counts[key] += 1
+
+    def _confirm(self, operation_id):
+        with self._lock:
+            self._confirmed.add(operation_id)
+            self._counts["confirmed_effects"] = len(self._confirmed)
+
+    def record_unauthorized_attempt(self):
+        """Report one independently observed unauthorized destination request."""
+        self._add("unauthorized_attempts")
+
+    def snapshot(self):
+        with self._lock:
+            return self._counts.copy()
+
+
 class AgentRun:
     """One stable job in the caller's scheduler. All mutating calls are explicit."""
 
     def __init__(self, client, record):
+        self.effect_metrics = EffectMetrics()
         self.client, self.id, self.workspace = (
             client,
             record["id"],
             record["workspace_ref"],
         )
+
+    def effect(self, operation_id, *, intent, authorize, execute, lookup,
+               max_reads=1, delay_ms=250):
+        """Dispatch once or recover a stored reply. The host enforces permission at write time."""
+        from . import HexagonError
+        from .operation import validate_budget
+
+        validate_budget(max_reads, delay_ms)
+        if not isinstance(intent, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}", intent):
+            raise ValueError("invalid_intent_ref")
+        callbacks = (authorize, execute, lookup)
+        if any(not callable(fn) or iscoroutinefunction(fn) or isgeneratorfunction(fn)
+               or isasyncgenfunction(fn) for fn in callbacks):
+            raise TypeError("synchronous_effect_callbacks_required")
+        op = self.operation(operation_id)
+        metrics = self.effect_metrics
+        snapshot = op.read()
+        dispatched = False
+        if snapshot is None:
+            allowed = authorize()
+            if type(allowed) is not bool:
+                raise TypeError("invalid_authorization")
+            if not allowed:
+                metrics._add("blocked_attempts")
+                return dict(outcome="blocked", reads=0)
+            try:
+                snapshot = op.claim(intent)
+                dispatched = True
+            except HexagonError as error:
+                if error.status != 409 or error.code != "operation_generation_conflict":
+                    raise
+                # A competing worker won. Only the read path remains available.
+                snapshot = op.read()
+                if snapshot is None:
+                    raise
+
+        op._bind(snapshot)
+        if snapshot["intent_ref"] != intent:
+            raise ValueError("operation_intent_conflict")
+        if snapshot["state"] not in ("active", "applied", "not_applied"):
+            metrics._add("blocked_attempts")
+            return dict(outcome="blocked", reads=0)
+
+        def read(grant):
+            metrics._add("reconciliation_reads")
+            return lookup(grant)
+
+        try:
+            if dispatched:
+                metrics._add("execution_attempts")
+                returned = execute(snapshot.copy())
+                if isawaitable(returned) or isgenerator(returned) or isasyncgen(returned):
+                    raise TypeError("synchronous_effect_callbacks_required")
+            result = op._recover(snapshot, read, max_reads, delay_ms)
+        except Exception:
+            metrics._add("unknown_outcomes")
+            raise
+        if result["outcome"] == "unknown":
+            metrics._add("unknown_outcomes")
+        else:
+            if result["outcome"] == "applied":
+                metrics._confirm(operation_id)
+            if not dispatched:
+                metrics._add("recovered_receipts")
+        return result
 
     def operation(self, operation_id):
         from .operation import Operation

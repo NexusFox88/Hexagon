@@ -32,4 +32,19 @@ The trusted workstation helper for Git delivery needs the matching Python SDK. O
 Call `job.operation(id).recover(intent, lookup)` with a read-only receipt lookup.
 An empty lookup returns an unknown outcome. Keep the original operation ID.
 Use `job.replay(after)` for a finite catch-up from the last event saved by this reader.
-See the [recovery guide](https://github.com/NexusFox88/Hexagon/blob/sdk-v0.4.0/docs/operation-recovery.md).
+See the [recovery guide](https://github.com/NexusFox88/Hexagon/blob/sdk-v0.5.0/docs/operation-recovery.md).
+
+
+### Guard a write
+
+Use a stable authorization ID for each action. Let the host check permission at the destination and store the original reply with the grant. On reentry only the receipt lookup runs.
+
+```ts
+const result = await job.effect("order_42", {
+  intent: "revision_1", authorize: canSubmit, execute: placeOrder, lookup: readReceipt
+});
+if (result.outcome === "applied") console.log(result.reply);
+```
+
+
+Keep the same IDs after a timeout. Hold unknown outcomes for reconciliation. See [the callback contract and six examples](https://github.com/NexusFox88/Hexagon/blob/sdk-v0.5.0/docs/effect-recipes/README.md).

@@ -34,6 +34,56 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('host operation receipts', () =>
     await app?.close();
     await pool?.end();
   });
+  it('keeps retries read-only when permission is withdrawn and audits attempts separately', async () => {
+    const job = await client.track('order', randomUUID());
+    let row: import('../sdk/typescript/index.js').OperationReceipt<string> | null = null;
+    let allowed = true, reads = 0;
+    const attempt = () => job.effect('charge', {
+      intent: 'invoice_v1',
+      authorize: () => allowed,
+      execute: grant => {
+        if (!allowed || row) throw new Error('unexpected_write');
+        row = { ...grant, outcome: 'applied', receipt_id: randomUUID(), stop_id: randomUUID(), reply: 'first' };
+        throw new Error('response_lost');
+      },
+      lookup: () => ++reads <= 3 ? null : row,
+      maxReads: 3, delayMs: 0,
+    });
+    await expect(attempt()).rejects.toThrow('response_lost');
+    allowed = false;
+    expect(await attempt()).toEqual({ outcome: 'unknown', reads: 3 });
+    await expect(job.finish()).rejects.toThrow(/operation_pending/);
+    expect(await attempt()).toMatchObject({ outcome: 'applied', reply: 'first' });
+    expect(await attempt()).toMatchObject({ outcome: 'applied', reply: 'first' });
+    const ledger = job.effectMetrics.snapshot();
+    expect(ledger).toEqual({ execution_attempts: 1, confirmed_effects: 1, recovered_receipts: 2,
+      unauthorized_attempts: 0, blocked_attempts: 0, unknown_outcomes: 2, reconciliation_reads: 5 });
+    job.effectMetrics.recordUnauthorizedAttempt();
+    expect(job.effectMetrics.snapshot().unauthorized_attempts).toBe(1);
+    expect(ledger.unauthorized_attempts).toBe(0);
+    await job.finish();
+  });
+
+  it('keeps rejected effects terminal and never consumes a pending owner review', async () => {
+    const job = await client.track('shop', randomUUID());
+    const forbidden = () => { throw new Error('unexpected_callback'); };
+    await job.operation('review').request('purchase');
+    const options = { intent: 'purchase', authorize: forbidden, execute: forbidden, lookup: forbidden };
+    expect((await job.effect('review', options)).outcome).toBe('blocked');
+    expect((await job.effect('declined', { ...options, authorize: () => false })).outcome).toBe('blocked');
+    expect(await job.operation('declined').read()).toBeNull();
+    let denied: import('../sdk/typescript/index.js').OperationReceipt<string> | null = null;
+    const result = await job.effect('order', {
+      intent: 'purchase', authorize: () => true,
+      execute: grant => {
+        denied = { ...grant, outcome: 'not_applied', stop_id: randomUUID(), receipt_id: randomUUID(), reply: 'declined' };
+      }, lookup: () => denied,
+    });
+    expect(result).toMatchObject({ outcome: 'not_applied', reply: 'declined' });
+    expect(await job.effect('order', { ...options, lookup: () => denied })).toEqual(result);
+    expect(job.effectMetrics.snapshot()).toMatchObject({ execution_attempts: 1, confirmed_effects: 0, blocked_attempts: 2 });
+  });
+
   it('grants once, checks evidence, allows distinct writes, and fences legacy finishes', async () => {
     const job = await client.track('worker', randomUUID());
     const op = job.operation('first');

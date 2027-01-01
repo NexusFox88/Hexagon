@@ -75,15 +75,16 @@ class Operation:
 
     def recover(self, intent_ref, lookup, *, max_reads=1, delay_ms=250):
         """Read the host's durable receipt. Return unknown if it is not available."""
-        if not (type(max_reads) is int and 1 <= max_reads <= 100
-                and type(delay_ms) is int and 0 <= delay_ms <= 60000):
-            raise ValueError("invalid_recovery_budget")
+        validate_budget(max_reads, delay_ms)
         snapshot = self.read()
         if snapshot is None:
             raise ValueError("operation_missing")
         self._bind(snapshot)
         if snapshot["intent_ref"] != intent_ref:
             raise ValueError("operation_intent_conflict")
+        return self._recover(snapshot, lookup, max_reads, delay_ms)
+
+    def _recover(self, snapshot, lookup, max_reads, delay_ms):
         if snapshot["state"] not in ("active", "applied", "not_applied"):
             raise ValueError("operation_not_dispatched")
 
@@ -109,3 +110,9 @@ class Operation:
             return dict(outcome=row["outcome"], reply=row["reply"],
                         receipt_id=row["receipt_id"], reads=reads)
         return dict(outcome="unknown", reads=max_reads)
+
+
+def validate_budget(max_reads, delay_ms):
+    if not (type(max_reads) is int and 1 <= max_reads <= 100
+            and type(delay_ms) is int and 0 <= delay_ms <= 60000):
+        raise ValueError("invalid_recovery_budget")
