@@ -35,6 +35,8 @@ it('pins every registry lock entry including foreign-platform optional packages'
 it('does not apply SDK archive approval to the distribution or a different repository', async () => {
   const root = await mkdtemp(join(tmpdir(), 'hexagon-sdk-policy-'));
   try {
+    await mkdir(join(root, 'sdk/typescript'), { recursive: true });
+    await writeFile(join(root, 'sdk/typescript/package.json'), JSON.stringify({version: '0.3.0'}));
     const proof = 'testing/evidence/report.md';
     const policy = {
       repository: 'NexusFox88/Hexagon', tag: 'sdk-v0.3.0', manifest: 'sdk/release/0.3.0.sha256',
@@ -49,6 +51,15 @@ it('does not apply SDK archive approval to the distribution or a different repos
     await save();
     expect(await publicBlockers(root, 'github_sdk_archives')).toEqual([]);
     expect(await publicBlockers(root)).toContain('publication_approved');
+    expect(await publicBlockers(root, 'npm_sdk')).toContain('npm_scope');
+    await writeFile(join(root, 'release-policy.json'), JSON.stringify({
+      github_sdk_archives: policy, npm_sdk: {...policy, package: '@hexagon_ai/sdk'},
+    }));
+    expect(await publicBlockers(root, 'npm_sdk')).toEqual([]);
+    expect(await publicBlockers(root)).toContain('publication_approved');
+    await writeFile(join(root, 'sdk/typescript/package.json'), JSON.stringify({version: '0.4.0'}));
+    expect(await publicBlockers(root, 'npm_sdk')).toContain('sdk_scope');
+    await writeFile(join(root, 'sdk/typescript/package.json'), JSON.stringify({version: '0.3.0'}));
     policy.repository = 'other/project';
     await save();
     expect(await publicBlockers(root, 'github_sdk_archives')).toContain('sdk_scope');

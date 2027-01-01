@@ -1,0 +1,116 @@
+name: Sync npm SDK
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Sync the reviewed SDK to npm (leave off for a preview)
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-sdk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: >-
+      github.repository == 'NexusFox88/Hexagon' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'release' && !github.event.release.prerelease &&
+        (startsWith(github.ref, 'refs/tags/sdk-v') || startsWith(github.ref, 'refs/tags/v'))))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.sdk.outputs.version }}
+      digest: ${{ steps.sdk.outputs.digest }}
+      decision: ${{ steps.sdk.outputs.decision }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.8.0
+      - name: Check release ancestry and SDK archive approval
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          node --test testing/npm-sync.test.mjs
+          node tooling/npm-sync.mjs version
+          npm ci --ignore-scripts
+          node --import tsx --input-type=module <<'JS'
+          import { publicBlockers } from './tooling/release-audit.ts';
+          const blockers = await publicBlockers('.', 'github_sdk_archives');
+          if (blockers.length) throw Error(blockers.join(', '));
+          JS
+      - name: Verify, install and compare the scoped SDK
+        id: sdk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(node tooling/npm-sync.mjs version)
+          gh release download "sdk-v$version" --dir files --pattern "hexagon-agent-sdk-$version.tgz"
+          unset GH_TOKEN
+          bash tooling/prepare-npm-sdk.sh files
+          digest=$(sha256sum "files/hexagon_ai-sdk-$version.tgz" | cut -d' ' -f1)
+          decision=$(node tooling/npm-sync.mjs)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "decision=$decision" >> "$GITHUB_OUTPUT"
+          echo "@hexagon_ai/sdk@$version • $decision • SHA256 $digest" >> "$GITHUB_STEP_SUMMARY"
+      - name: Enforce registry distribution approval before requesting OIDC
+        if: steps.sdk.outputs.decision == 'publish' && (github.event_name == 'release' || inputs.publish)
+        run: npm run release:check -- --npm-sdk
+
+  publish:
+    needs: prepare
+    if: needs.prepare.outputs.decision == 'publish' && (github.event_name == 'release' || inputs.publish)
+    concurrency:
+      group: hexagon-npm-publish
+      cancel-in-progress: false
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      DIGEST: ${{ needs.prepare.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.8.0
+      - name: Download verified release input
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "sdk-v$VERSION" --dir files --pattern "hexagon-agent-sdk-$VERSION.tgz"
+      - name: Recheck integrity and publish with provenance
+        run: |
+          set -euo pipefail
+          bash tooling/prepare-npm-sdk.sh files
+          file="files/hexagon_ai-sdk-$VERSION.tgz"
+          echo "$DIGEST  $file" | sha256sum -c -
+          decision=$(node tooling/npm-sync.mjs)
+          if [[ "$decision" == skip ]]; then exit 0; fi
+          test "$decision" = publish
+          npm publish "./$file" --ignore-scripts --access public --provenance --registry=https://registry.npmjs.org/
+          for delay in 1 2 4 8 16; do
+            sleep "$delay"
+            decision=$(node tooling/npm-sync.mjs)
+            if [[ "$decision" == skip ]]; then exit 0; fi
+          done
+          echo "Registry integrity could not be confirmed" >&2
+          exit 1

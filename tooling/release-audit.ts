@@ -38,11 +38,18 @@ export async function verifyProvenance(root:string){
  }
  return findings;
 }
-export async function publicBlockers(root:string, scope: 'distribution' | 'github_sdk_archives' = 'distribution'){
+export async function publicBlockers(root:string, scope: 'distribution' | 'github_sdk_archives' | 'npm_sdk' = 'distribution'){
  const full=JSON.parse(await readFile(join(root,'release-policy.json'),'utf8'));
- const policy=scope==='distribution'?full:(full.github_sdk_archives??{});
+ const policy=scope==='distribution'?full:(full[scope]??{});
  const blockers:string[]=[];
- if(scope==='github_sdk_archives' && (policy.repository!=='NexusFox88/Hexagon' || policy.tag!=='sdk-v0.3.0' || policy.manifest!=='sdk/release/0.3.0.sha256'))blockers.push('sdk_scope');
+ if(scope==='npm_sdk'){
+  blockers.push(...await publicBlockers(root, 'github_sdk_archives'));
+  if(policy.package!=='@hexagon_ai/sdk' || policy.repository!=='NexusFox88/Hexagon')blockers.push('npm_scope');
+ }
+ if(scope==='github_sdk_archives'){
+  const {version}=JSON.parse(await readFile(join(root,'sdk/typescript/package.json'),'utf8'));
+  if(!/^\d+\.\d+\.\d+$/.test(version) || policy.repository!=='NexusFox88/Hexagon' || policy.tag!=='sdk-v'+version || policy.manifest!=='sdk/release/'+version+'.sha256')blockers.push('sdk_scope');
+ }
  if(policy.project_license!=='Apache-2.0')blockers.push('project_license');
  try{if(!(await readFile(join(root,'LICENSE'),'utf8')).includes('Version 2.0, January 2004'))blockers.push('license_text');}catch{blockers.push('license_text');}
  if(typeof policy.private_security_contact!=='string'||! /^(https:\/\/|mailto:)/.test(policy.private_security_contact))blockers.push('private_security_contact');

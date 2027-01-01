@@ -22,5 +22,18 @@
     "repository_and_package_ownership_confirmed": true,
     "clean_install_evidence": "testing/evidence/2026-12-31-host-recovery.md",
     "cloud_journey_evidence": "testing/evidence/2026-12-31-host-recovery.md"
+  },
+  "npm_sdk": {
+    "scope": "Only @hexagon_ai/sdk repacked from the approved GitHub SDK archive on stable releases",
+    "package": "@hexagon_ai/sdk",
+    "repository": "NexusFox88/Hexagon",
+    "project_license": "Apache-2.0",
+    "private_security_contact": "https://github.com/NexusFox88/Hexagon/security/advisories/new",
+    "third_party_review_complete": true,
+    "artifact_review_complete": true,
+    "repository_and_package_ownership_confirmed": true,
+    "publication_approved": true,
+    "clean_install_evidence": "testing/evidence/2027-01-01-npm-sdk.md",
+    "cloud_journey_evidence": "testing/evidence/2026-12-31-host-recovery.md"
   }
 }
