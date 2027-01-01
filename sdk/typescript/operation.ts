@@ -13,6 +13,21 @@ export interface OperationSnapshot {
   stop_id: string | null;
   receipt_id: string | null;
 }
+export type OperationReceipt<T> = Pick<
+  OperationSnapshot,
+  'run_id' | 'operation_id' | 'generation' | 'intent_ref'
+> &
+  EffectEvidence & { reply: T };
+
+export type RecoveredReply<T> =
+  | { outcome: 'unknown'; reads: number }
+  | { outcome: EffectEvidence['outcome']; reads: number; reply: T; receipt_id: string };
+
+export interface RecoveryOptions {
+  maxReads?: number;
+  delayMs?: number;
+}
+
 type Result = { operation: OperationSnapshot; granted: boolean };
 
 /** A handle is read-only until explicitly claimed. Never execute on a replay or an HTTP error. */
@@ -92,6 +107,68 @@ export class Operation {
     }
     const grant = await this.claim(previous ?? intent);
     return this.resolve(grant, await execute(grant));
+  }
+
+  /** Only read the host's durable receipt. Never call the original tool here. */
+  async recover<T>(
+    intent: string,
+    lookup: (
+      operation: Readonly<OperationSnapshot>,
+    ) => OperationReceipt<T> | null | Promise<OperationReceipt<T> | null>,
+    { maxReads = 1, delayMs = 250 }: RecoveryOptions = {},
+  ): Promise<RecoveredReply<T>> {
+    if (
+      !Number.isInteger(maxReads) ||
+      maxReads < 1 ||
+      maxReads > 100 ||
+      !Number.isInteger(delayMs) ||
+      delayMs < 0 ||
+      delayMs > 60_000
+    )
+      throw new Error('invalid_recovery_budget');
+    const snapshot = await this.read();
+    if (!snapshot) throw new Error('operation_missing');
+    this.bind(snapshot);
+    if (snapshot.intent_ref !== intent) throw new Error('operation_intent_conflict');
+    if (!['active', 'applied', 'not_applied'].includes(snapshot.state))
+      throw new Error('operation_not_dispatched');
+
+    for (let reads = 1; reads <= maxReads; reads++) {
+      if (reads > 1 && delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
+      const row = await lookup({ ...snapshot });
+      if (row === null) continue;
+      if (
+        !row ||
+        row.run_id !== snapshot.run_id ||
+        row.operation_id !== this.id ||
+        row.generation !== snapshot.generation ||
+        row.intent_ref !== intent ||
+        !['applied', 'not_applied'].includes(row.outcome) ||
+        !Object.hasOwn(row, 'reply') ||
+        row.reply === undefined
+      )
+        throw new Error('operation_receipt_mismatch');
+      const { outcome, stop_id, receipt_id, reply } = row;
+      if (![stop_id, receipt_id].every((id) => typeof id === 'string' && id === id.toLowerCase()))
+        throw new Error('operation_receipt_mismatch');
+      // Never serialize the business reply into the operation ledger or SSE.
+      const settled =
+        snapshot.state === 'active'
+          ? await this.resolve(snapshot, { outcome, stop_id, receipt_id })
+          : snapshot;
+      if (
+        settled.state !== outcome ||
+        settled.stop_id !== stop_id ||
+        settled.receipt_id !== receipt_id ||
+        settled.generation !== snapshot.generation ||
+        settled.run_id !== this.run ||
+        settled.operation_id !== this.id ||
+        settled.intent_ref !== intent
+      )
+        throw new Error('operation_receipt_mismatch');
+      return { outcome, reply, receipt_id, reads };
+    }
+    return { outcome: 'unknown', reads: maxReads };
   }
 
   /** Supply the host's verified evidence, never infer an effect from a timeout. */

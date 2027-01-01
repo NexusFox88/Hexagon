@@ -44,6 +44,26 @@ class AgentRun:
 
         return Operation(self.client, self.id, operation_id)
 
+    def replay(self, after="0"):
+        """Read through the head seen at the first read, without following new writes."""
+        if not isinstance(after, str) or not re.fullmatch(r"0|[1-9][0-9]{0,18}", after):
+            raise ValueError("invalid_cursor")
+        end = int(self.client.external_run(self.id)["last_id"])
+        cursor = int(after)
+        if cursor > end:
+            raise ValueError("cursor_ahead")
+        while cursor < end:
+            events = self.client.external_events(self.id, str(cursor))["events"]
+            if not events:
+                raise ValueError("incomplete_history")
+            for event in events:
+                if event["id"] != str(cursor + 1):
+                    raise ValueError("incomplete_history")
+                cursor += 1
+                yield event
+                if cursor == end:
+                    return
+
     def receive(self, child_id):
         return self.client.request(
             "POST", f"/external-runs/{self.id}/deliveries", {"child_id": child_id}

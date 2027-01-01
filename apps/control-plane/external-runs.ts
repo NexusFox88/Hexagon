@@ -29,7 +29,11 @@ export function externalRunRoutes(api: FastifyInstance, pool: pg.Pool) {
     return { events: await runs.events(req.tenant, id(req), after) };
   });
   api.post('/external-runs/:id/events', async (req) => runs.append(req.tenant, id(req), req.body));
-  api.get('/external-runs/:id/stream', async (req, reply) => runStream(runs, req, reply));
+  api.get('/external-runs/:id/stream', async (req, reply) => runStream({
+    get: (tenant, run) => runs.get(tenant, run),
+    // Release the DB connection before yielding. Bound each slow socket's retained page.
+    events: (tenant, run, after) => runs.events(tenant, run, after, 32),
+  }, req, reply));
   api.post('/external-runs/:id/cancel', async (req) => runs.cancel(req.tenant, id(req)));
   api.post('/external-runs/:id/finish', async (req) => runs.finish(req.tenant, id(req), req.body));
 }

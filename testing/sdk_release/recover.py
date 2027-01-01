@@ -7,6 +7,8 @@ import json
 import os
 import secrets
 import socket
+import sqlite3
+import select
 import subprocess
 import sys
 import tempfile
@@ -105,17 +107,149 @@ def lose_receipt(base):
         assert len(proxy.receipts) == 1 and 200 <= proxy.receipts[0] < 300
 
 
+def recovery_contract(api, node, first, root, restart, restart_db):
+    """Force a real uncommitted write and lose the tool result after commit."""
+    job = api.track("receipts", str(uuid.uuid4()))
+    operation = job.operation("write")
+    intent = "invoice_v1"
+    grant = operation.claim(intent) if first == "python" else node("claim", job=job)
+    binding = {k: grant[k] for k in ("run_id", "operation_id", "generation", "intent_ref")}
+    ledger = root / (job.id + ".sqlite")
+    with sqlite3.connect(ledger) as db:
+        db.execute("CREATE TABLE writes(receipt TEXT)")
+    payload = dict(binding, outcome="applied", receipt_id=str(uuid.uuid4()),
+                   reply={"status": "ok", "ticket": "private-ticket", "amount": 2500})
+    # The test owns the only writer. No constraint can hide a second insertion.
+    worker = """
+import sqlite3, os, sys
+db = sqlite3.connect(sys.argv[1])
+db.execute("INSERT INTO writes VALUES (?)", (input(),))
+print("in-flight", flush=True)
+if input() == "commit":
+    db.commit()
+    os._exit(71)
+"""
+    with subprocess.Popen([sys.executable, "-c", worker, ledger], text=True,
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE) as child:
+        try:
+            child.stdin.write(json.dumps(payload) + "\n")
+            child.stdin.flush()
+            if not select.select([child.stdout], [], [], 10)[0]:
+                raise TimeoutError("writer did not start")
+            assert child.stdout.readline().strip() == "in-flight"
+
+            def lookup(snapshot):
+                with sqlite3.connect(ledger) as db:
+                    rows = db.execute("SELECT receipt FROM writes").fetchall()
+                if not rows:
+                    return None
+                assert len(rows) == 1 and child.returncode == 71
+                return dict(json.loads(rows[0][0]), stop_id=stop_id)
+
+            assert operation.recover(intent, lookup) == {"outcome": "unknown", "reads": 1}
+            node("pending", job=job)
+            assert child.poll() is None and operation.read()["state"] == "active"
+            child.communicate("commit\n", timeout=10)
+            assert child.returncode == 71
+        finally:
+            if child.poll() is None:
+                child.kill()
+    stop_id = str(uuid.uuid4())
+    restart_db()
+    restart()
+    row = lookup(grant)
+    for bad in (dict(row, intent_ref="other"), dict(row, run_id=str(uuid.uuid4())),
+                dict(row, generation=str(uuid.uuid4())), dict(row, operation_id="other"),
+                {k: v for k, v in row.items() if k != "reply"}):
+        try:
+            operation.recover(intent, lambda _: bad)
+        except ValueError as exc:
+            assert str(exc) == "operation_receipt_mismatch"
+        else:
+            raise AssertionError("unbound reply")
+    assert operation.read()["state"] == "active"
+
+    def python():
+        return operation.recover(intent, lookup)
+
+    def typescript():
+        return node("recover", job=job, receipt=row)
+
+    settle, replay = (typescript, python) if first == "python" else (python, typescript)
+    result = settle()
+    restart()
+    assert result == replay() == {"outcome": "applied", "reads": 1,
+                                  "receipt_id": row["receipt_id"], "reply": row["reply"]}
+    assert operation.recover(intent, lambda _: None)["outcome"] == "unknown"
+    try:
+        operation.recover(intent, lambda _: dict(row, receipt_id=str(uuid.uuid4())))
+    except ValueError as exc:
+        assert str(exc) == "operation_receipt_mismatch"
+    else:
+        raise AssertionError("conflicting receipt accepted")
+    rejection = job.operation("deny")
+    denied = rejection.claim("invoice_v2")
+    rejection_row = dict(denied, outcome="not_applied", receipt_id=str(uuid.uuid4()),
+                         stop_id=str(uuid.uuid4()), reply={"status": "rejected"})
+    delayed = iter([None, None, rejection_row])
+    negative = rejection.recover("invoice_v2", lambda _: next(delayed), max_reads=3, delay_ms=0)
+    assert negative["reads"] == 3 and negative["outcome"] == "not_applied"
+    assert negative["reply"] == {"status": "rejected"}
+    job.finish()
+    history = list(job.replay())
+    assert "private-ticket" not in json.dumps(history)
+    assert sum(e["type"] == "operation.applied" for e in history) == 1
+    assert lookup(grant) == row
+    print("PASS", first, "uncommitted lookup, worker death, API/DB restart, original reply, explicit rejection")
+
+
+def isolated_readers(api, node):
+    job = api.track("subscribers", str(uuid.uuid4()))
+    # A stops consuming the live socket. B must finish before A is released.
+    with contextlib.closing(api.stream_external_run(job.id)) as slow:
+        assert next(slow)["id"] == "1"
+
+        def publish(i):
+            api.append_external_event(job.id, {
+                "source_id": f"row-{i}", "type": "test.progress",
+                "data": {"payload": "x" * 32768 if i <= 160 else "x"},
+            })
+
+        publish(2)
+        frozen = job.replay()
+        assert next(frozen)["id"] == "1"
+        for i in range(3, 504):
+            publish(i)
+        assert [e["id"] for e in frozen] == ["2"]
+        expected = [str(i) for i in range(2, 504)]
+        assert node("catchup", job=job) == expected
+        assert [e["id"] for e in job.replay("1")] == expected
+        try:
+            list(job.replay("504"))
+        except ValueError as exc:
+            assert str(exc) == "cursor_ahead"
+        else:
+            raise AssertionError("cursor ahead")
+        job.finish()
+        with contextlib.closing(api.stream_external_run(job.id, after="1")) as other:
+            ids = [event["id"] for event in other if event["type"] != "stream.end"]
+        assert ids == expected + ["504"]
+    assert [e["id"] for e in job.replay()] == ["1"] + ids
+    print("PASS independent readers, 504 events, blocked live client, paged replay and terminal SSE")
+
+
 def exercise(base, token, root, restart, restart_db):
     api = Hexagon(base, token, timeout=10)
     for first in ("python", "node"):
         key = str(uuid.uuid4())
         job = api.track("shop", key)
 
-        def node(op, key=key, job=job):
+        def node(op, key=key, job=job, receipt=None):
             args = {
                 "base": base,
                 "token": token,
                 "op": op,
+                "receipt": receipt,
                 "cache": str(root / (key + ".db")),
                 "key": key,
                 "run": job.id,
@@ -125,6 +259,9 @@ def exercise(base, token, root, restart, restart_db):
             )
             return json.loads(result) if result else None
 
+        recovery_contract(api, node, first, root, restart, restart_db)
+        if first == "python":
+            isolated_readers(api, node)
         assert node("detach") == [["1", "run.started"]]
         if first == "python":
             job.capture(

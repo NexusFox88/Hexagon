@@ -1,6 +1,7 @@
 """Operation handles for host-owned actions with independently verified effects."""
 
 import re
+import time
 from urllib.parse import quote
 from uuid import uuid4
 
@@ -71,3 +72,40 @@ class Operation:
             return self.request(intent_ref, review.get("ttl_seconds", 300), review["generation"])
         grant = self.claim(previous or intent_ref)
         return self.resolve(grant, **execute(grant))
+
+    def recover(self, intent_ref, lookup, *, max_reads=1, delay_ms=250):
+        """Read the host's durable receipt. Return unknown if it is not available."""
+        if not (type(max_reads) is int and 1 <= max_reads <= 100
+                and type(delay_ms) is int and 0 <= delay_ms <= 60000):
+            raise ValueError("invalid_recovery_budget")
+        snapshot = self.read()
+        if snapshot is None:
+            raise ValueError("operation_missing")
+        self._bind(snapshot)
+        if snapshot["intent_ref"] != intent_ref:
+            raise ValueError("operation_intent_conflict")
+        if snapshot["state"] not in ("active", "applied", "not_applied"):
+            raise ValueError("operation_not_dispatched")
+
+        identity = ("run_id", "operation_id", "generation", "intent_ref")
+        for reads in range(1, max_reads + 1):
+            if reads > 1 and delay_ms:
+                time.sleep(delay_ms / 1000)
+            row = lookup(snapshot.copy())
+            if row is None:
+                continue
+            if (not isinstance(row, dict) or "reply" not in row
+                    or row.get("outcome") not in ("applied", "not_applied")
+                    or not all(isinstance(row.get(k), str) and row[k] == row[k].lower() for k in ("stop_id", "receipt_id"))
+                    or any(row.get(k) != snapshot[k] for k in identity)):
+                raise ValueError("operation_receipt_mismatch")
+            evidence = {k: row[k] for k in ("outcome", "stop_id", "receipt_id")}
+            settled = snapshot
+            if snapshot["state"] == "active":
+                settled = self.resolve(snapshot, **evidence)
+            if (settled["state"] != row["outcome"]
+                    or any(row[k] != settled[k] for k in (*identity, "stop_id", "receipt_id"))):
+                raise ValueError("operation_receipt_mismatch")
+            return dict(outcome=row["outcome"], reply=row["reply"],
+                        receipt_id=row["receipt_id"], reads=reads)
+        return dict(outcome="unknown", reads=max_reads)

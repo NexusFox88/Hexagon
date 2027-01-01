@@ -188,4 +188,40 @@ assert op.claim("delivery1")["state"]=="active"`;
     expect((await op.perform('v1', execute, review)).state).toBe('applied');
     expect(calls).toBe(1);
   });
+  it('settles concurrent receipt reads once and keeps business replies private', async () => {
+    const job = await client.track('worker', randomUUID());
+    const op = job.operation('reserve');
+    const grant = await op.claim('v1');
+    const receipt = {
+      ...grant, outcome: 'applied' as const, receipt_id: randomUUID(), stop_id: randomUUID(),
+      reply: { id: 'private-booking' },
+    };
+    const unexpected = () => { throw new Error('unexpected_lookup'); };
+    await expect(op.recover('other', unexpected)).rejects.toThrow(/intent_conflict/);
+    await expect(op.recover('v1', unexpected, { maxReads: 0 })).rejects.toThrow(/budget/);
+    await expect(op.recover('v1', () => ({ ...receipt, operation_id: 'else' }))).rejects.toThrow(/mismatch/);
+    await expect(op.recover('v1', () => { throw new Error('offline'); })).rejects.toThrow('offline');
+    expect((await op.read())?.state).toBe('active');
+    const waiting = job.operation('review');
+    await waiting.request('v2');
+    await expect(waiting.recover('v2', unexpected)).rejects.toThrow(/not_dispatched/);
+    await expect(other.externalRun(job.id)).rejects.toThrow(/not_found/);
+    let ready!: () => void;
+    const barrier = new Promise<void>(resolve => { ready = resolve; });
+    let count = 0;
+    const load = async () => {
+      if (++count === 2) ready();
+      await barrier;
+      return receipt;
+    };
+    const [a, b] = await Promise.all([op.recover('v1', load), op.recover('v1', load)]);
+    expect(a).toEqual(b);
+    expect(a).toMatchObject({ outcome: 'applied', reply: receipt.reply });
+    await expect(op.recover('v1', () => ({ ...receipt, stop_id: randomUUID() }))).rejects.toThrow(/mismatch/);
+    const rows = [];
+    for await (const row of job.replay()) rows.push(row);
+    expect(rows.filter(e => e.type === 'operation.applied')).toHaveLength(1);
+    expect(JSON.stringify(rows)).not.toContain('private-booking');
+    expect(await op.recover('v1', () => null)).toEqual({ outcome: 'unknown', reads: 1 });
+  });
 });

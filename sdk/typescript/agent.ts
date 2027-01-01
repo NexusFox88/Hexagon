@@ -126,6 +126,25 @@ export class AgentRun {
     });
   }
 
+  /** Catch up to the head seen at the first read, independently of other readers. */
+  async *replay(after = '0'): AsyncGenerator<import('./external.js').ExternalEvent> {
+    if (typeof after !== 'string' || !/^(0|[1-9][0-9]{0,18})$/.test(after))
+      throw new Error('invalid_cursor');
+    const end = BigInt((await this.client.externalRun(this.id)).last_id);
+    let cursor = BigInt(after);
+    if (cursor > end) throw new Error('cursor_ahead');
+    while (cursor < end) {
+      const { events } = await this.client.externalEvents(this.id, String(cursor));
+      if (!events.length) throw new Error('incomplete_history');
+      for (const event of events) {
+        if (event.id !== String(cursor + 1n)) throw new Error('incomplete_history');
+        cursor++;
+        yield event;
+        if (cursor === end) return;
+      }
+    }
+  }
+
   async *watch(path: string, options?: FollowOptions) {
     const store = await openSQLiteTimeline(path);
     try {

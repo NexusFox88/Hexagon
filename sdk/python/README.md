@@ -29,3 +29,10 @@ To resume, call `client.tracked(run_id)` and iterate over `job.watch(private_cac
 For a remote control plane, construct `Hexagon(base_url, token)` on the backend. Keep the token off the phone and out of browser bundles.
 
 [Integration guide](https://github.com/NexusFox88/Hexagon/blob/main/docs/agent-sdk.md) · [Source](https://github.com/NexusFox88/Hexagon) · [Security](https://github.com/NexusFox88/Hexagon/security/policy)
+
+### Interrupted tools and slow readers
+
+Call `job.operation(id).recover(intent, lookup)` with a read-only receipt lookup.
+An empty lookup returns an unknown outcome. Keep the original operation ID.
+Use `job.replay(after)` for a finite catch-up from the last event saved by this reader.
+See the [recovery guide](https://github.com/NexusFox88/Hexagon/blob/sdk-v0.4.0/docs/operation-recovery.md).

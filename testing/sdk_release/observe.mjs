@@ -4,10 +4,33 @@ import { readFileSync } from 'node:fs';
 import { Hexagon } from 'hexagon-agent-sdk';
 import { mobileTimeline } from 'hexagon-agent-sdk/mobile';
 
-const { base, token, run, op, cache, key } = JSON.parse(readFileSync(0, 'utf8'));
+const { base, token, run, op, cache, key, receipt } = JSON.parse(readFileSync(0, 'utf8'));
 const api = new Hexagon(base, token);
 const job = await api.tracked(run);
-if (op === 'start') {
+if (op === 'claim') {
+  console.log(JSON.stringify(await job.operation('write').claim('invoice_v1')));
+} else if (op === 'recover') {
+  const handle = job.operation('write');
+  const result = await handle.recover('invoice_v1', () => receipt);
+  assert.deepEqual(result.reply, receipt.reply);
+  assert.equal(result.outcome, receipt.outcome);
+  await assert.rejects(handle.recover('invoice_v1', () => ({
+    ...receipt, generation: run,
+  })), /operation_receipt_mismatch/);
+  console.log(JSON.stringify(result));
+} else if (op === 'pending') {
+  let count = 0;
+  const result = await job.operation('write').recover('invoice_v1', () => {
+    count++;
+    return null;
+  }, { maxReads: 2, delayMs: 0 });
+  assert.deepEqual(result, { outcome: 'unknown', reads: 2 });
+  assert.equal(count, 2);
+} else if (op === 'catchup') {
+  const ids = [];
+  for await (const event of job.replay('1')) ids.push(event.id);
+  console.log(JSON.stringify(ids));
+} else if (op === 'start') {
   await job.capture(() => [{ type: 'tool_call', arguments: 'should-stay-private' }]);
 } else if (op === 'finish') {
   assert.equal((await api.track('shop', key)).id, run);

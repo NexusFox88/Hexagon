@@ -167,14 +167,14 @@ export class ExternalRuns {
     return { runs: rows.slice(0, q.limit), next_offset: rows.length > q.limit ? q.offset + q.limit : null };
   }
 
-  async events(tenant: string, id: string, after = '0') {
+  async events(tenant: string, id: string, after = '0', limit: 32 | 500 = 500) {
     const run = await this.get(tenant, id);
     if (BigInt(cursor.parse(after)) > BigInt(run.last_id)) throw new ExecutionError('cursor_ahead', 409);
     return (
       await this.pool.query<Event>(
         `SELECT ${eventColumns} FROM external_run_events
-       WHERE tenant_id=$1 AND run_id=$2 AND sequence>$3 ORDER BY sequence LIMIT 500`,
-        [tenant, id, after],
+       WHERE tenant_id=$1 AND run_id=$2 AND sequence>$3 ORDER BY sequence LIMIT $4`,
+        [tenant, id, after, limit],
       )
     ).rows;
   }

@@ -1,0 +1,19 @@
+# Recovery delivery plan · SDK 0.4.0
+
+A host should be able to restore the answer to an interrupted tool call without submitting the write again. Each reader should be able to catch up while another reader is blocked. Keep the host's existing execution engine, receipt store and authorization policy.
+
+| Priority | User journey and contract | Exit test |
+|---|---|---|
+| P0.1 | Recover a tool reply. Add Operation.recover to Python and TypeScript. The host loads an immutable receipt containing the original reply, scoped by tenant, run, logical operation, intent and generation. Retain only existing opaque references on the server. | Terminate a worker after committing the effect, kill the API, restart PostgreSQL, recover in the other language and read back again in the first. Verify identical replies and one effect. Reject a different intent, mismatched reference, missing reply or duplicate receipt. |
+| P0.2 | Reconcile uncertainty. Poll only a read-only callback. Default to one lookup. Expose a bounded read count and delay. Return unknown for missing or pending evidence. Require both a stopped writer and authoritative destination evidence for a negative conclusion. Never implicitly claim, resume the model, authorize or resubmit. | Hold a write uncommitted. Confirm an empty read leaves the operation active. Exercise stale reads, a final successful read, exhaustion, explicit rejection, conflicting results, and concurrent recovery. |
+| P0.3 | Isolate subscribers. Commit events before fanout. Bound each external SSE fetch and let each consumer replay to its own captured end using a durable local cursor. | Pause A before delivery to the application, publish more events and recover B from disk across pages. B must reach its target before releasing A. Check every ID, including restart from zero and out-of-range rejection. |
+| P1.1 | Reproduce [Harbour #39](https://github.com/mughr4m/harbour/issues/39) in an isolated test of the proposed saved stream. Reconnect a reader while a live subscriber is stalled. | Verify visibility before unblock with the race detector. Keep Harbour's existing log unchanged. Share the result once if it adds evidence. |
+| P1.2 | Extend [ARB #80](https://github.com/ankitgoelcmu/agent-recovery-bench/issues/80) with paired limits and an executable CI assertion. Separate completion, unnecessary escalation and duplicate writes. | Demonstrate the two-read failure and three-read recovery, an unresolved final read and the negative racing writer control. Use synthetic data and publish reproducible CI results. |
+| P1.3 | Release both SDKs through the reviewed GitHub release pipeline. Keep the changes additive. | Check package digests, source language, CI, clean public installs and cross-language fault recovery. Separate real hosted infrastructure from local fixtures in evidence. |
+
+## Rollout and ownership
+
+- The SDK owns read bounds, identity validation, atomic resolution through the existing API, and replay continuity. The executor owns receipt integrity, payload equivalence, worker fencing, deadlines, and the mapping from business key to call. Never derive that authority from model output.
+- A callback must finish within the host's own I/O deadline. A read limit is not a wall-clock guarantee. Do not turn arbitrary errors into negative evidence. Unknown remains recoverable across process restarts.
+- No schema migration, new agent runtime, model dependency or compulsory telemetry. Existing claim, perform, resolve, page and watch calls keep their contracts. Existing servers already expose operation and event endpoints. Roll back clients by pinning 0.3.1 and preserving the host ledger.
+- Ship only after both directions pass from built packages. Treat conflicting receipts, extra writes, missing IDs or a cross-tenant disclosure as release blockers. Never claim a production integration from an example run.
