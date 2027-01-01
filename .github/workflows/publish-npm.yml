@@ -43,9 +43,9 @@ jobs:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           git merge-base --is-ancestor HEAD origin/main
-          node --test testing/npm-sync.test.mjs
           node tooling/npm-sync.mjs version
           npm ci --ignore-scripts
+          node_modules/.bin/vitest run testing/npm-sync.test.mjs
           node --import tsx --input-type=module <<'JS'
           import { publicBlockers } from './tooling/release-audit.ts';
           const blockers = await publicBlockers('.', 'github_sdk_archives');
