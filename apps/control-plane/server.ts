@@ -71,6 +71,7 @@ export function createServer(pool: pg.Pool, services?: { usage?:Pick<LocalUsage,
     if(services?.usage)usageHooks(api,services.usage);
     externalRunRoutes(api, pool);
     runnerRoutes(api,pool);
+    const idOf = (params: unknown) => z.object({ id: z.string().uuid() }).parse(params).id;
     const tokens=new ApplicationTokens(pool);
     api.get('/tokens',async req=>tokens.list(req.tenant));
     api.post('/tokens',async(req,reply)=>reply.header('cache-control','no-store').code(201).send(await tokens.create(req.tenant,req.body)));
@@ -91,7 +92,6 @@ export function createServer(pool: pg.Pool, services?: { usage?:Pick<LocalUsage,
         api.put('/deployment',async req=>{localOwner(req.tenant);return services.deployment!.update(req.body);});
       }
 
-      const idOf = (params: unknown) => z.object({ id: z.string().uuid() }).parse(params).id;
       const managedSecrets=connections.managedSecrets();
       api.addHook('onSend',async(_req,reply,payload)=>{reply.header('cache-control','no-store');return payload;});
       api.get('/secrets',async req=>({secrets:await managedSecrets.list(req.tenant)}));
@@ -174,6 +174,12 @@ export function createServer(pool: pg.Pool, services?: { usage?:Pick<LocalUsage,
       const key = z.string().min(1).max(256).parse(request.headers['idempotency-key']);
       const run = await runs.submit(request.tenant, id, key, input,origin,(request as any).executionPrincipal);
       return reply.code(202).send(publicRun(run));
+    });
+    api.get('/sessions/:id/submission', async (request, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      const id = idOf(request.params);
+      const key = z.string().min(1).max(256).refine(value => !!value.trim()).parse(request.headers['idempotency-key']);
+      return runs.submission(request.tenant, id, key);
     });
     api.get('/sessions/:id/runs', async request => {
       const { id } = z.object({ id: z.string().uuid() }).parse(request.params);

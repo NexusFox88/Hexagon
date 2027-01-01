@@ -135,12 +135,12 @@ The first block below lists ready connections without creating a Session. The ta
 <details>
 <summary>Python 3.10+</summary>
 
-[Review first.py](https://github.com/NexusFox88/hexagon-docs/blob/4746813db9d352a0f6fdd25445c962628f98eb92/resources/examples/registry/first.py)
+[Review first.py](https://github.com/NexusFox88/hexagon-docs/blob/4b467a6e1ad4b2c503bb436bbdac026ac350adfe/resources/examples/registry/first.py)
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install hexagon-agent-sdk==0.5.0
-curl -fsSLo first.py https://raw.githubusercontent.com/NexusFox88/hexagon-docs/4746813db9d352a0f6fdd25445c962628f98eb92/resources/examples/registry/first.py
+curl -fsSLo first.py https://raw.githubusercontent.com/NexusFox88/hexagon-docs/4b467a6e1ad4b2c503bb436bbdac026ac350adfe/resources/examples/registry/first.py
 .venv/bin/python first.py --check
 ```
 
@@ -161,11 +161,11 @@ If the terminal closes or `--check` finds a previous attempt, read the original 
 <details>
 <summary>TypeScript · Node.js 22.19+</summary>
 
-[Review first.mts](https://github.com/NexusFox88/hexagon-docs/blob/4746813db9d352a0f6fdd25445c962628f98eb92/resources/examples/registry/first.mts)
+[Review first.mts](https://github.com/NexusFox88/hexagon-docs/blob/4b467a6e1ad4b2c503bb436bbdac026ac350adfe/resources/examples/registry/first.mts)
 
 ```sh
 npm install --prefix . @hexagon_ai/sdk@0.5.0
-curl -fsSLo first.mts https://raw.githubusercontent.com/NexusFox88/hexagon-docs/4746813db9d352a0f6fdd25445c962628f98eb92/resources/examples/registry/first.mts
+curl -fsSLo first.mts https://raw.githubusercontent.com/NexusFox88/hexagon-docs/4b467a6e1ad4b2c503bb436bbdac026ac350adfe/resources/examples/registry/first.mts
 node --experimental-strip-types first.mts --check
 ```
 
@@ -185,7 +185,7 @@ node --experimental-strip-types first.mts --resume
 
 **3. Check the result.** Look for `hello.txt | 19 bytes | SHA-256 matched after close`. The file in `.first-python` or `.first-typescript` should contain `Hello from Hexagon` and a newline.
 
-You can also run `--resume` after success. It checks the deletion record and downloads the file again. It never submits work or closes a Session. If the Session is still open, close it in Console once the Run finishes. If the journal has no Run ID, [check the original request](https://docs.hexagon.autos/en/operate/reconciliation) before trying again.
+You can also run `--resume` after success. It checks the deletion record and downloads the file again. It never submits work or closes a Session. If the Session is still open, close it in Console once the Run finishes. If the submit response never arrived, the current source server can [find the original Run](sdk/README.md#lost-the-reply-to-a-run-submission) using the saved Session and request key. If the lookup fails or there is no Session ID, [inspect the original request](https://docs.hexagon.autos/en/operate/reconciliation) in Console. Keep the journal and avoid submitting another task.
 
 After confirming sandbox deletion, return to the checkout and run `npm run workspace -- stop`. Start it again with `npm run workspace` to use the same connections and read past Runs. In the client terminal, `unset HEXAGON_DATA_DIR` restores normal SDK discovery.
 

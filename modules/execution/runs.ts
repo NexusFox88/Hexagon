@@ -64,6 +64,18 @@ export class Runs {
     });
   }
 
+  /** An absent receipt never authorizes a second submission. */
+  async submission(tenant: string, session: string, key: string) {
+    const result = await this.pool.query<{ id: string; session_id: string }>(
+      `SELECT r.id, r.session_id FROM runs r
+       JOIN sessions s ON s.tenant_id=r.tenant_id AND s.id=r.session_id
+       WHERE r.tenant_id=$1 AND r.session_id=$2 AND r.idempotency_key=$3`,
+      [tenant, session, key],
+    );
+    if (result.rowCount !== 1) throw new ExecutionError('submission_not_found', 404);
+    return result.rows[0]!;
+  }
+
   async get(tenant: string, id: string) {
     const result = await this.pool.query('SELECT * FROM runs WHERE tenant_id=$1 AND id=$2', [tenant, id]);
     if (!result.rowCount) throw new ExecutionError('run_not_found', 404);

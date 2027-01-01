@@ -60,6 +60,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Tenant boundaries over actual H
 
       await a.upload(owned.session.id, [{ path: 'private.txt', content_base64: Buffer.from(privateText).toString('base64') }]);
       const run = await a.submit(owned.session.id, 'Owner task', 'owner-task');
+      const receipt = `/sessions/${owned.session.id}/submission`;
+      const lookup = (client: typeof a) => client.request('GET', receipt, undefined, { 'Idempotency-Key': 'owner-task' });
+      await expect(lookup(a)).resolves.toEqual({ id: run.id, session_id: owned.session.id });
+      await expect(lookup(b)).rejects.toMatchObject({ status: 404, code: 'submission_not_found' });
       const runs = new Runs(pool);
       const lease = await runs.claim('boundary-fixture');
       expect(lease.id).toBe(run.id);
@@ -75,7 +79,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Tenant boundaries over actual H
         ['POST', `/connections/${owned.ids.sandbox}/validate`], ['DELETE', `/connections/${owned.ids.sandbox}`],
         ['GET', `/sessions/${owned.session.id}`], ['GET', `/sessions/${owned.session.id}/files`],
         ['POST', `/sessions/${owned.session.id}/files`, { files: [{ path: 'attack.txt', content_base64: '' }] }],
-        ['GET', `/sessions/${owned.session.id}/runs`], ['POST', `/sessions/${owned.session.id}/runs`, { input: 'Foreign task' }],
+        ['GET', receipt], ['GET', `/sessions/${owned.session.id}/runs`], ['POST', `/sessions/${owned.session.id}/runs`, { input: 'Foreign task' }],
         ['POST', `/sessions/${owned.session.id}/close`], ['POST', `/sessions/${owned.session.id}/previews`, { port: 3000 }],
         ['DELETE', `/previews/${preview.id}`], ['GET', `/runs/${run.id}`], ['POST', `/runs/${run.id}/cancel`],
         ['GET', `/runs/${run.id}/events`], ['GET', `/runs/${run.id}/stream`], ['GET', `/runs/${run.id}/artifacts`],

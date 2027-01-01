@@ -18,6 +18,28 @@ invalid answer format. Preserve the same idempotency key after a lost response.
 See [execution contracts](../docs/execution-result-contract.md) for bounded schemas,
 identity separation, extraction provenance, scoped preflight evidence and recovery.
 
+## Lost the reply to a Run submission?
+
+Persist the Session ID, input, origin and a fresh idempotency key before calling `submit`. If the connection drops before the Run ID arrives, ask the control plane whether it has a receipt. The current source server supports this read with the published 0.5.0 clients.
+
+```python
+from urllib.parse import quote
+
+receipt = client.request("GET", f"/sessions/{quote(session_id, safe='')}/submission",
+                         headers={"Idempotency-Key": key})
+run = client.run(receipt["id"])
+```
+
+```typescript
+const receipt = await client.request("GET", "/sessions/" + encodeURIComponent(sessionId) + "/submission",
+  undefined, { "Idempotency-Key": key });
+const run = await client.run(receipt.id);
+```
+
+Only use this result after checking the caller owns the business task and the returned Session, Run, input and origin match the original request. Enforce those checks on your backend. The key identifies one submission within one tenant and Session. The receipt contains only `id` and `session_id`. Check Run state separately.
+
+A missing receipt, an unavailable server or an older control plane without this route leaves the outcome unknown. Keep the original intent and inspect the Session. Do not create a replacement task on that evidence. Without a Session ID, investigate Session creation first.
+
 ## Local identity
 
 Open the local Console to connect automatically. No owner-file copying, application-token creation or token environment variable is required. The browser receives a process-local session credential, never the owner token on disk. Only a same-origin page on an explicitly loopback-bound local server can bootstrap; hosted and network-bound deployments retain explicit authentication.

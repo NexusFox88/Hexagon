@@ -31,6 +31,8 @@ apps/control-plane assembles HTTP routes, persistence and workers. modules/execu
 
 PostgreSQL transactions atomically change state and append events. Run submission uses tenant/session-scoped idempotency keys. One writable Run per Session; workers use leases and fencing. Remote create/delete operations persist intent and track uncertain outcomes. Secret encryption uses a local key outside the database. Artifacts survive sandbox cleanup in control-plane storage. Preview access requires current authorization and expiry checks.
 
+[Read the original submission receipt](../sdk/README.md#lost-the-reply-to-a-run-submission) with `GET /v1/sessions/:id/submission` and the original `Idempotency-Key` header. The lookup uses the authenticated tenant and Session, including after closure. It never creates a Run or emits an event. A 404 is inconclusive because an in-flight submission may still commit.
+
 Disabling a Sandbox or model connection blocks new Sessions and new Runs on existing Sessions. Run submission locks and checks both connections; a retry of an already accepted idempotency key still returns its original Run. The worker checks again before creating a new Harness invocation, covering disablement after queueing. An already persisted invocation remains recoverable, and resource cleanup still uses the stored connection credentials while disabled. Configuration/credential changes invalidate validation and disable the connection until revalidated and explicitly enabled. Existing Sessions keep their pinned configuration. Deleting a connection requires all dependent Sessions to be closed and does not revoke the provider credential or delete the provider account.
 
 ## Implementation order

@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { SecretCipher, SecretStore } from '../credentials/secret-store.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openDatabase } from '../storage/database.js';
+import { ApplicationTokens } from '../credentials/application-tokens.js';
 import { Runs } from './runs.js';
 import { createServer } from '../../apps/control-plane/server.js';
 import { tokenDigest } from '../credentials/api-auth.js';
@@ -45,6 +46,60 @@ describe.skipIf(!url)('Run transactions against PostgreSQL', () => {
     expect((await runs.submit(tenant,sid,'valid','Task',origin)).id).toBe(run.id);
     await expect(runs.submit(tenant,sid,'valid','Task',{message_id:'changed'})).rejects.toMatchObject({code:'idempotency_conflict'});
     await runs.cancel(tenant,run.id);
+  });
+
+  it('leaves an in-flight submission unknown until its transaction commits', async () => {
+    const sid = randomUUID(), id = randomUUID(), key = randomUUID();
+    await pool.query(`INSERT INTO sessions(tenant_id,id,agent_id,sandbox_connection_id,model_connection_id,definition)
+      VALUES($1,$2,'agent','sandbox','model','{}')`, [tenant,sid]);
+    const db = await pool.connect();
+    try {
+      await db.query('BEGIN');
+      await db.query(`INSERT INTO runs(tenant_id,id,session_id,idempotency_key,request_hash,input,state)
+        VALUES($1,$2,$3,$4,$5,'private prompt','cancelled')`, [tenant,id,sid,key,'a'.repeat(64)]);
+      await expect(runs.submission(tenant, sid, key)).rejects.toMatchObject({ code: 'submission_not_found' });
+      await db.query('COMMIT');
+    } catch (error) {
+      await db.query('ROLLBACK');
+      throw error;
+    } finally {
+      db.release();
+    }
+    expect(await runs.submission(tenant, sid, key)).toEqual({ id, session_id: sid });
+  });
+
+  it('recovers only the committed submission in the selected Session without repeating work', async () => {
+    const app = createServer(pool);
+    const appKey = await new ApplicationTokens(pool).create(tenant,{ label: 'lookup', expires_in_days: 1 });
+    const headers = { authorization: 'Bearer ' + appKey.token };
+    const key = randomUUID();
+    const ids = [randomUUID(), randomUUID()];
+    try {
+      for (const sid of ids) {
+        await pool.query(`INSERT INTO sessions(tenant_id,id,agent_id,sandbox_connection_id,model_connection_id,definition)
+          VALUES($1,$2,'agent','sandbox','model','{}')`, [tenant,sid]);
+        const url = '/v1/sessions/' + sid + '/submission';
+        const lookup = (value: string) => app.inject({ method: 'GET', url, headers: { ...headers, 'idempotency-key': value } });
+        expect((await app.inject({ method: 'GET', url, headers })).statusCode).toBe(400);
+        expect((await lookup(' '.repeat(4))).statusCode).toBe(400);
+        expect((await lookup('a'.repeat(257))).statusCode).toBe(400);
+        expect((await lookup(key)).statusCode).toBe(404);
+        const run = await runs.submit(tenant, sid, key, 'private prompt');
+        const response = await lookup(key);
+        expect(response.headers['cache-control']).toContain('no-store');
+        expect(response.json()).toEqual({ id: run.id, session_id: sid });
+        expect((await lookup('other')).statusCode).toBe(404);
+        await runs.cancel(tenant, run.id);
+        await pool.query("UPDATE sessions SET state='closed' WHERE tenant_id=$1 AND id=$2", [tenant, sid]);
+        const before = await runs.events(tenant, run.id);
+        expect((await lookup(key)).json()).toEqual(response.json());
+        expect(await runs.events(tenant, run.id)).toEqual(before);
+        expect((await pool.query('SELECT id FROM runs WHERE tenant_id=$1 AND session_id=$2',[tenant, sid])).rows)
+          .toEqual([{ id: run.id }]);
+      }
+    } finally {
+      await app.close();
+    }
   });
 
   it('serializes concurrent submissions, fences workers, and expires stale approval', async () => {

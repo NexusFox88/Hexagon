@@ -109,7 +109,9 @@ Neither persona nor origin grants access to Tool accounts.
 
 ## Delivery and offline retention
 
-Use the same Session, input, origin and idempotency key after a lost submit response.
+Keep the same Session, input, origin and idempotency key after a lost submit response.
+[Look up the original receipt](../sdk/README.md#lost-the-reply-to-a-run-submission) before considering another write.
+An empty result can race a pending commit. Never infer that the task was rejected from that result.
 Changed request content with the same key is a conflict. Fetch the known Run id to
 recover results. Persist the last event cursor and resume after it; a client disconnect
 does not cancel execution. Importing Runtime events deduplicates their sequence.
