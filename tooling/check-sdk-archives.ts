@@ -10,7 +10,8 @@ if (blockers.length) throw new Error(blockers.join(', '));
 const {version} = JSON.parse(await readFile('sdk/typescript/package.json', 'utf8'));
 const tag = 'sdk-v' + version;
 const expected = await readFile(`sdk/release/${version}.sha256`, 'utf8');
-const commit = execFileSync('git', ['rev-parse', '--verify', `refs/tags/${tag}^{commit}`], {
+const candidate = process.argv[3] === '--candidate';
+const commit = execFileSync('git', ['rev-parse', '--verify', candidate ? 'HEAD' : `refs/tags/${tag}^{commit}`], {
   encoding: 'utf8',
 }).trim();
 execFileSync('git', ['merge-base', '--is-ancestor', commit, 'HEAD']);
@@ -30,6 +31,8 @@ try {
   await rm(source, {recursive: true, force: true});
 }
 const installGuide = await readFile('docs/agent-sdk.md', 'utf8');
+if (!installGuide.includes(`python -m pip install hexagon-agent-sdk==${version}`))
+  throw new Error('stale_python_install_guide');
 if (!installGuide.includes(`npm install @hexagon_ai/sdk@${version}`))
   throw new Error('stale_npm_install_guide');
 for (const line of expected.trim().split('\n')) {

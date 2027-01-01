@@ -20,24 +20,23 @@ The command reads the current SDK version, downloads the three GitHub assets, ve
 
 To require both public registries, run `bash tooling/verify-release-consumer.sh registries`. This mode fails if either registry is incomplete. Use `npm` to pair the npm package with the GitHub wheel, `pypi` to pair PyPI with the GitHub Node archive or `github` for the original archives.
 
-## Prepare a stable SDK release
+## Ship a stable SDK version
 
-1. Set the matching Python and TypeScript SDK versions. Update the installation guide, the approved GitHub SDK tag and the corresponding manifest path in release-policy.json. Product versions and SDK versions are independent.
-2. Review the wheel, source archive and Node archive together. Save the three file checksums in `sdk/release/X.Y.Z.sha256`. The reviewed SDK must match the source at `sdk-vX.Y.Z`. The checker compiles that source using the checked-out TypeScript toolchain. Keep the tag on main and fetch tags in CI.
-3. Run `bash tooling/prepare-npm-sdk.sh DIRECTORY --review` against the reviewed Node archive. Inspect the scoped transformation before recording its printed tar digest in `sdk/release/npm-X.Y.Z.tar.sha256`. The command prints a candidate only. Run the same command without `--review` to enforce the digest and compare the installed modules and license. Keep the original compressed checksums for reference. The tar digest covers all entries and file modes across packers with different gzip headers.
-4. Attach the three approved files to the draft SDK release. Publish the stable GitHub release only when approved. Never replace an existing public version to fix different bytes.
+The approval point is one stable GitHub release tagged `sdk-vX.Y.Z`. A main push builds a candidate when version metadata or checksums change. It has no upload credentials for either registry. Product tags still use their own version sequence.
 
-## npm
+1. Set matching versions in the Python and TypeScript SDKs, the install guide and the GitHub SDK section of release-policy.json. Include a short user-facing change description in `sdk/release/X.Y.Z.md`. Fetch tags before building the notes.
+2. Run `npm run release:sdk:build` with the lockfile dependencies installed. The [candidate workflow](../../.github/workflows/sdk-candidate.yml) can also build the files from main. Use an empty output directory for each build. Inspect the package payloads and scoped transformation. Keep the exact reviewed files. A build on another OS may have different compressed bytes.
+3. Copy the two reviewed checksum manifests from the candidate directory to `sdk/release/`. Update the wheel hash in the install guide. Merge these changes into main and check CI. The build command cannot change an approval.
+4. From the clean main commit run `npm run release:sdk` with an authenticated maintainer's GitHub CLI. It defaults to `.local/sdk-X.Y.Z`, building if absent. Pass a downloaded candidate directory with `npm run release:sdk -- DIRECTORY`. It audits the three files against HEAD, checks both registries, generates install commands, SDK change history, a compare link and checksums, then publishes one release without replacing the latest product installer. The GitHub Actions repository token cannot trigger the downstream release workflows. For a UI release use the same three files under `files/` and the generated notes.
+5. Open [SDK release and registry health](../../.github/workflows/sdk-health.yml). The release run waits for both publisher runs on that exact tag and SHA. It checks the latest stable GitHub SDK, npm latest and PyPI defaults, downloads and verifies all files, then runs the two public clients against a disposable PostgreSQL cluster. Only a successful joint job completes the release.
 
-[Sync npm SDK](../../.github/workflows/publish-npm.yml) handles stable GitHub releases tagged `sdk-vX.Y.Z` or `vX.Y.Z`. The GitHub archive keeps its original package name. The npm package is `@hexagon_ai/sdk`. Configure npm Trusted Publishing for NexusFox88/Hexagon, workflow `publish-npm.yml`, environment `npm`. Only the publishing job requests OIDC. Manual runs on main default to preview. Set `publish` to retry a missed event, including releases created using the workflow repository token.
+## Monitoring and recovery
 
-A failed upload enters read-only reconciliation. A mismatch, deprecated version or stale latest tag cannot pass silently. The public consumer job also runs on a matching retry. If only this job fails, rerun it without starting another upload.
+The same read-only check runs daily at 06:27 UTC and on manual dispatch from main. A version bump awaiting release will report a mismatch until published. Run `npm run release:sdk:status` locally to compare channels. The health workflow records individual channel results, links to publisher runs and failing steps in its job summary. It never uploads or repairs a release.
 
-## PyPI
-
-[Publish reviewed SDK files](../../.github/workflows/publish-sdk.yml) verifies stable SDK releases. PyPI upload remains a separate manual decision on main. Configure a PyPI trusted publisher for NexusFox88/Hexagon, workflow `publish-sdk.yml`, environment `pypi` and project `hexagon-agent-sdk`. Select `publish_python` only for an approved upload. The GitHub and npm approvals cover their own channels.
-
-Run `python3 testing/sdk_release/pypi_sync.py` to inspect the version without staging anything. A partial release stages only missing files and rechecks both digests after the upload. Conflicting, unexpected and yanked files stop the workflow. After an uncertain response, check the inventory before retrying. The public consumer job must pass before treating a PyPI release as verified.
+- [npm](../../.github/workflows/publish-npm.yml) trusts NexusFox88/Hexagon, workflow `publish-npm.yml`, environment `npm`. The public name is `@hexagon_ai/sdk`. Product releases also check the matching previously released SDK. An unscoped GitHub tarball is repacked under the scope and its decompressed tar must match the scoped manifest.
+- [PyPI](../../.github/workflows/publish-sdk.yml) trusts the same repository, workflow `publish-sdk.yml`, environment `pypi`. Allow main and SDK tags in the environment. Only missing reviewed files go to `hexagon-agent-sdk`. Existing conflicts and yanked files stop publication.
+- After an interrupted upload read the registry first. Correct the cause and rerun the failed jobs in the original workflow. Each publisher checks again before writing. Then rerun the joint check. For a missing release event use manual dispatch on main with `publish` for npm or `publish_python` for PyPI. Both default to preview. If the consumer alone fails, rerun that job. Never replace an existing tag or uploaded file to resolve mismatched bytes.
 
 ## Linux
 

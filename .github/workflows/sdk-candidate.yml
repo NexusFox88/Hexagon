@@ -1,0 +1,44 @@
+name: Build SDK release candidate
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - sdk/typescript/package.json
+      - sdk/python/pyproject.toml
+      - sdk/release/*.sha256
+      - tooling/build-sdk.sh
+      - .github/workflows/sdk-candidate.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'NexusFox88/Hexagon' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.8.0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.11'
+      - run: npm ci --ignore-scripts
+      - run: npm run release:sdk:build -- candidate
+      - name: Generate release notes and review digests
+        run: |
+          bash tooling/sdk-notes.sh > candidate/notes.md
+          cat candidate/notes.md >> "$GITHUB_STEP_SUMMARY"
+          cat candidate/*.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-candidate-${{ github.sha }}
+          path: candidate
+          if-no-files-found: error
+          retention-days: 14

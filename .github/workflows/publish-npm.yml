@@ -58,6 +58,7 @@ jobs:
         run: |
           set -euo pipefail
           version=$(node tooling/npm-sync.mjs version)
+          bash tooling/verify-sdk-tag.sh "$version"
           gh release download "sdk-v$version" --dir files --pattern 'hexagon*'
           unset GH_TOKEN
           node --import tsx tooling/check-sdk-archives.ts files

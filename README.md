@@ -124,7 +124,7 @@ If you already have a source checkout, run from its root instead of cloning agai
 
 **2. Connect your infrastructure.** Open [Console](http://127.0.0.1:8787/console/), validate and explicitly enable one Sandbox and one model connection, then choose a compatible Harness in API Playground. Local Console and `Hexagon.local()` discover workspace access automatically—no manual API token. Hosted clients use explicit credentials.
 
-**3. Submit from your application.** Install the [TypeScript SDK](docs/agent-sdk.md#install-the-sdk) in your application directory.
+**3. Submit from your application.** Install the [TypeScript SDK](https://www.npmjs.com/package/@hexagon_ai/sdk) in your application directory. For [Python](https://pypi.org/project/hexagon-agent-sdk/), run `python -m pip install hexagon-agent-sdk` and follow the [SDK guide](docs/agent-sdk.md#install-the-sdk).
 
 ```sh
 npm install @hexagon_ai/sdk
