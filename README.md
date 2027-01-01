@@ -132,17 +132,17 @@ Open the printed Console URL. Validate and enable your E2B and Messages connecti
 export HEXAGON_DATA_DIR="$HOME/.hexagon/sdk-workspace"
 ```
 
-The first block below lists ready connections without creating a Session. The task saves a private recovery journal in the current directory.
+The first block below lists ready connections without creating a Session. The task saves a private recovery journal in the current directory. With the export above, `--resume` remembers the workspace even in a new terminal. For an older journal or a custom directory, set `HEXAGON_DATA_DIR` again first.
 
 <details>
 <summary>Python 3.10+</summary>
 
-[Review first.py](https://github.com/NexusFox88/hexagon-docs/blob/7e5fdbb057dc6b9c1ebc226c0292b3eec9321afe/resources/examples/registry/first.py)
+[Review first.py](https://github.com/NexusFox88/hexagon-docs/blob/cf561e1ff2d01a4cbf44201ca3a99a4b3cac44f2/resources/examples/registry/first.py)
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install hexagon-agent-sdk==0.5.0
-curl -fsSLo first.py https://raw.githubusercontent.com/NexusFox88/hexagon-docs/7e5fdbb057dc6b9c1ebc226c0292b3eec9321afe/resources/examples/registry/first.py
+curl -fsSLo first.py https://raw.githubusercontent.com/NexusFox88/hexagon-docs/cf561e1ff2d01a4cbf44201ca3a99a4b3cac44f2/resources/examples/registry/first.py
 .venv/bin/python first.py --check
 ```
 
@@ -163,11 +163,11 @@ If the terminal closes or `--check` finds a previous attempt, read the original 
 <details>
 <summary>TypeScript · Node.js 22.19+</summary>
 
-[Review first.mts](https://github.com/NexusFox88/hexagon-docs/blob/7e5fdbb057dc6b9c1ebc226c0292b3eec9321afe/resources/examples/registry/first.mts)
+[Review first.mts](https://github.com/NexusFox88/hexagon-docs/blob/cf561e1ff2d01a4cbf44201ca3a99a4b3cac44f2/resources/examples/registry/first.mts)
 
 ```sh
 npm install --prefix . @hexagon_ai/sdk@0.5.0
-curl -fsSLo first.mts https://raw.githubusercontent.com/NexusFox88/hexagon-docs/7e5fdbb057dc6b9c1ebc226c0292b3eec9321afe/resources/examples/registry/first.mts
+curl -fsSLo first.mts https://raw.githubusercontent.com/NexusFox88/hexagon-docs/cf561e1ff2d01a4cbf44201ca3a99a4b3cac44f2/resources/examples/registry/first.mts
 node --experimental-strip-types first.mts --check
 ```
 
