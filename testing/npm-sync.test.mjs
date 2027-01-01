@@ -2,7 +2,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { decide, sdkVersion, sameArchive } from '../tooling/npm-sync.mjs';
+import { confirmPublished, decide, sdkVersion, sameArchive } from '../tooling/npm-sync.mjs';
 
 const metadata = {
   name: '@hexagon_ai/sdk',
@@ -36,4 +36,34 @@ test('gzip differences are allowed only for authenticated, identical tar streams
   assert.equal(sameArchive(local, remote, integrity), true);
   assert.equal(sameArchive(gzipSync('changed'), remote, integrity), false);
   assert.throws(() => sameArchive(local, remote, 'sha512-invalid'));
+});
+
+test('stale latest and deprecated releases cannot pass as verified uploads', () => {
+  const stale = structuredClone(metadata);
+  stale.versions['0.4.0'] = {dist: {integrity: 'sha512-new'}};
+  assert.throws(() => decide(stale, '0.4.0', 'sha512-new'), /latest tag/);
+  stale['dist-tags'].latest = '0.4.0';
+  assert.equal(decide(stale, '0.3.0', 'sha512-ok'), 'skip');
+  stale.versions['0.3.0'].deprecated = 'obsolete';
+  assert.throws(() => decide(stale, '0.3.0', 'sha512-ok'), /deprecated/);
+  stale['dist-tags'].latest = '0.5.0';
+  assert.throws(() => decide(stale, '0.4.0', 'sha512-new'), /determine latest/);
+});
+
+test('lost acknowledgment and stale registry reads only retry verification', async () => {
+  const delays = [];
+  const results = [Error('npm HTTP 503'), 'publish', Error('Published version is missing the latest tag'), 'skip'];
+  await confirmPublished(async () => {
+    const item = results.shift();
+    if (item instanceof Error) throw item;
+    return item;
+  }, ms => delays.push(ms));
+  assert.deepEqual(delays, [0, 1000, 2000, 4000]);
+  await assert.rejects(confirmPublished(() => 'publish', () => {}), /could not be confirmed/);
+  let reads = 0;
+  await assert.rejects(confirmPublished(() => {
+    reads++;
+    throw Error('Published SDK bytes differ');
+  }, () => {}), /bytes differ/);
+  assert.equal(reads, 1);
 });

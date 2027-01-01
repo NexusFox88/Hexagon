@@ -9,7 +9,7 @@ import zipfile
 from email.parser import BytesParser
 from pathlib import Path
 
-root = Path(__file__).resolve().parents[2]
+root = Path(sys.argv[2]) if __name__ == "__main__" and len(sys.argv) == 3 else Path(__file__).resolve().parents[2]
 node = root / "sdk/typescript"
 python = root / "sdk/python"
 package = json.loads((node / "package.json").read_bytes())

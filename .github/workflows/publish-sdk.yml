@@ -1,10 +1,12 @@
 name: Publish reviewed SDK files
 on:
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       publish_python:
         type: boolean
-        description: Upload the verified wheel and sdist to PyPI
+        description: Upload missing verified files to PyPI
         required: true
         default: false
 
@@ -17,9 +19,80 @@ concurrency:
 
 jobs:
   verify:
-    if: github.repository == 'NexusFox88/Hexagon' && github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'NexusFox88/Hexagon' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'release' && !github.event.release.prerelease &&
+        startsWith(github.ref, 'refs/tags/sdk-v')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      missing: ${{ steps.inventory.outputs.missing }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.8.0
+      - run: npm ci --ignore-scripts
+      - name: Verify the reviewed archives against the SDK tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor HEAD origin/main
+          version=$(node tooling/npm-sync.mjs version)
+          gh release download "sdk-v$version" --dir files --pattern 'hexagon*'
+          unset GH_TOKEN
+          node --import tsx tooling/check-sdk-archives.ts files
+      - name: Check a clean install and cross-SDK recovery from GitHub
+        run: |
+          python3 -m unittest discover -s testing/sdk_release
+          bash tooling/verify-release-consumer.sh github
+      - name: Compare the PyPI inventory with the approved SHA-256 manifest
+        id: inventory
+        run: |
+          set -euo pipefail
+          python3 testing/sdk_release/pypi_sync.py | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+
+  python:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_python && needs.verify.outputs.missing != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Recheck PyPI and stage only missing verified files
+        id: stage
+        run: python3 testing/sdk_release/pypi_sync.py --stage dist >> "$GITHUB_OUTPUT"
+      - name: Publish through the repository's PyPI Trusted Publisher
+        id: upload
+        if: steps.stage.outputs.missing != ''
+        continue-on-error: true
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
+      - name: Reconcile both digests after the upload, including a lost response
+        run: |
+          if [[ "${{ steps.upload.outcome }}" == failure ]]; then
+            echo "::warning::Upload failed or lost its response. Checking PyPI without retrying the upload."
+          fi
+          python3 testing/sdk_release/pypi_sync.py --verify
+
+  consumer:
+    needs: [verify, python]
+    if: >-
+      !cancelled() && needs.verify.result == 'success' &&
+      (needs.verify.outputs.missing == '' || needs.python.result == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -28,39 +101,4 @@ jobs:
         with:
           node-version: 24.8.0
       - run: npm ci --ignore-scripts
-      - run: npm --prefix sdk/typescript run build
-      - name: Verify the exact reviewed archives against source
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh release download sdk-v0.3.0 --dir files --pattern 'hexagon*'
-          node --import tsx tooling/check-sdk-archives.ts files
-          (cd files && sha256sum --check ../sdk/release/0.3.0.sha256)
-      - name: Check a clean install from the public release
-        run: |
-          python3 -m unittest discover -s testing/sdk_release
-          python3 testing/sdk_release/consumer.py github
-  python:
-    needs: verify
-    if: inputs.publish_python
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    environment: pypi
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - name: Download the two verified artifacts from this repository
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/contents/sdk/release/0.3.0.sha256?ref=$GITHUB_SHA" --jq .content | base64 --decode > manifest
-          gh release download sdk-v0.3.0 --repo "$GITHUB_REPOSITORY" --dir dist \
-            --pattern hexagon_agent_sdk-0.3.0-py3-none-any.whl --pattern hexagon_agent_sdk-0.3.0.tar.gz
-          grep '  hexagon_agent_sdk-' manifest > python-sha
-          test "$(wc -l < python-sha)" = 2
-          (cd dist && sha256sum --strict --check ../python-sha)
-      - name: Publish through the repository's PyPI Trusted Publisher
-        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
+      - run: bash tooling/verify-release-consumer.sh pypi

@@ -5,8 +5,11 @@ out=$(cd "${1:?Provide an archive directory}" && pwd)
 version=$(node tooling/npm-sync.mjs version)
 archive="hexagon-agent-sdk-$version.tgz"
 grep -F "  $archive" "sdk/release/$version.sha256" | (cd "$out" && shasum -a 256 -c -)
+review="$PWD/sdk/release/npm-$version.tar.sha256"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+# Restore the reviewed file modes consistently inside the private work directory.
+umask 022
 tar -xzf "$out/$archive" -C "$work"
 cd "$work/package"
 SDK_VERSION="$version" node --input-type=module <<'JS'
@@ -33,6 +36,13 @@ file="hexagon_ai-sdk-$version.tgz"
 mkdir ../consumer
 mv "$file" ../consumer/
 cd ../consumer
+gzip -dc "$file" > "${file%.tgz}.tar"
+if [[ ${2:-} == --review ]]; then
+  # Print a candidate for review without changing any checked-in approval.
+  shasum -a 256 "${file%.tgz}.tar"
+  exit 0
+fi
+shasum -a 256 -c "$review"
 echo '{"private":true}' > package.json
 npm install --offline --no-audit --no-fund --ignore-scripts "./$file"
 diff -r ../package/dist node_modules/@hexagon_ai/sdk/dist
@@ -45,5 +55,4 @@ assert.equal(typeof Hexagon, 'function');
 assert.equal(typeof mobileTimeline, 'function');
 JS
 shasum -a 256 "$file"
-gzip -dc "$file" | shasum -a 256
 mv "$file" "$out/"

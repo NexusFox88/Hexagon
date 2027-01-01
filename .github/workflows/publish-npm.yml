@@ -58,8 +58,9 @@ jobs:
         run: |
           set -euo pipefail
           version=$(node tooling/npm-sync.mjs version)
-          gh release download "sdk-v$version" --dir files --pattern "hexagon-agent-sdk-$version.tgz"
+          gh release download "sdk-v$version" --dir files --pattern 'hexagon*'
           unset GH_TOKEN
+          node --import tsx tooling/check-sdk-archives.ts files
           bash tooling/prepare-npm-sdk.sh files
           digest=$(sha256sum "files/hexagon_ai-sdk-$version.tgz" | cut -d' ' -f1)
           decision=$(node tooling/npm-sync.mjs)
@@ -110,13 +111,24 @@ jobs:
           decision=$(node tooling/npm-sync.mjs)
           if [[ "$decision" == skip ]]; then exit 0; fi
           test "$decision" = publish
-          npm publish "./$file" --ignore-scripts --access public --provenance --registry=https://registry.npmjs.org/
-          # npm can accept a publish before the public registry serves the version.
-          # Poll only the registry. Never repeat the upload in this loop.
-          for delay in 1 2 4 8 16 30 30 30 30 30 30 30 30 30; do
-            sleep "$delay"
-            decision=$(node tooling/npm-sync.mjs)
-            if [[ "$decision" == skip ]]; then exit 0; fi
-          done
-          echo "Registry integrity could not be confirmed" >&2
-          exit 1
+          if ! npm publish "./$file" --ignore-scripts --access public --provenance --registry=https://registry.npmjs.org/; then
+            echo "::warning::Upload failed or lost its response. Checking npm without retrying the upload."
+          fi
+          node tooling/npm-sync.mjs verify
+
+  consumer:
+    needs: [prepare, publish]
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' &&
+      (needs.prepare.outputs.decision == 'skip' || needs.publish.result == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.8.0
+      - run: npm ci --ignore-scripts
+      - run: bash tooling/verify-release-consumer.sh npm

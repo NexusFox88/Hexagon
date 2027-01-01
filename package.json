@@ -16,6 +16,7 @@
     "verify:cloud": "tsx tooling/cloud-matrix.ts",
     "verify:compatibility": "tsx tooling/cloud-compatibility.ts",
     "verify:serverless": "tsx tooling/cloud-serverless.ts",
+    "release:sdk:check": "bash tooling/check-sdk-release.sh",
     "release:check": "tsx tooling/release-check.ts",
     "release:public-check": "tsx tooling/release-check.ts --public",
     "console:tokens": "node tooling/generate-console-tokens.mjs",

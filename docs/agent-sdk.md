@@ -31,10 +31,10 @@ python -m pip install 'https://github.com/NexusFox88/Hexagon/releases/download/s
 ```
 
 ```sh
-npm install https://github.com/NexusFox88/Hexagon/releases/download/sdk-v0.3.0/hexagon-agent-sdk-0.3.0.tgz
+npm install @hexagon_ai/sdk@0.3.0
 ```
 
-Import `hexagon` in Python or `hexagon-agent-sdk` in Node. Use `hexagon-agent-sdk/mobile` with React Native. The [DevPilot adapter](../examples/devpilot/README.md) shows how an existing backend can keep a task running after a phone disconnects. For External Runs, start the server from the same release tag.
+Import `hexagon` in Python or `@hexagon_ai/sdk` in Node. Use `@hexagon_ai/sdk/mobile` with React Native. The [DevPilot adapter](../examples/devpilot/README.md) shows how an existing backend can keep a task running after a phone disconnects. For External Runs, start the server from the same release tag.
 
 ## Try it with one file
 
@@ -51,6 +51,10 @@ node examples/external-runs/watch.mjs "$run" "$work"
 ```
 
 The Python job reports the line count once. Both TypeScript reads reopen the same saved view. No provider or runner setup is needed to observe a job. In a hosted application, construct the SDK on your backend using the server's application token. Keep one job-to-user binding in your database and check it on every request.
+
+## Install the original GitHub archive
+
+If your build uses [the GitHub tarball](https://github.com/NexusFox88/Hexagon/releases/download/sdk-v0.3.0/hexagon-agent-sdk-0.3.0.tgz) or a source build, use `hexagon-agent-sdk` and `hexagon-agent-sdk/mobile` for the two imports. The examples for npm use the scoped name. Both distributions contain the same compiled SDK.
 
 ## Build a package from source
 
@@ -69,7 +73,7 @@ npm install /path/to/hexagon-agent-sdk-0.3.0.tgz
 A reconnecting viewer needs only the saved ID and its own private cache. The following worker reads an existing run using the installed package. Save it as `observe.mjs` in your Node project. On your trusted backend, run `node observe.mjs RUN_ID PRIVATE_CACHE_FILE` with the saved ID and an absolute path to a private SQLite file. Reopening a cached view returns the saved rows again, so replace the view or deduplicate by ID.
 
 ```js
-import { Hexagon } from 'hexagon-agent-sdk';
+import { Hexagon } from '@hexagon_ai/sdk';
 
 const [runId, cachePath] = process.argv.slice(2);
 if (!runId || !cachePath) throw new Error('Provide a run ID and a private cache file');
@@ -128,7 +132,7 @@ Draft creation is an explicit SDK action. It checks the device, pushed revision,
 Expose a read endpoint in your application. Authenticate the user, resolve their authorized run ID on the server, then return `job.page(after)`. The page contains the run ID and up to 500 event IDs and types. Your backend may add a short, approved summary. Never send the Hexagon token to the client.
 
 ```ts
-import { mobileTimeline } from 'hexagon-agent-sdk/mobile';
+import { mobileTimeline } from '@hexagon_ai/sdk/mobile';
 
 const view = mobileTimeline({
   scope: JSON.stringify([server, tenant, user.id, 'v1']),
