@@ -44,7 +44,6 @@ import { mobileTimeline } from '@hexagon_ai/sdk/mobile';
 assert.equal(typeof Hexagon, 'function');
 assert.equal(typeof mobileTimeline, 'function');
 JS
-npm publish "./$file" --ignore-scripts --dry-run --access public --registry=https://registry.npmjs.org/
 shasum -a 256 "$file"
 gzip -dc "$file" | shasum -a 256
 mv "$file" "$out/"

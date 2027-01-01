@@ -63,6 +63,10 @@ jobs:
           bash tooling/prepare-npm-sdk.sh files
           digest=$(sha256sum "files/hexagon_ai-sdk-$version.tgz" | cut -d' ' -f1)
           decision=$(node tooling/npm-sync.mjs)
+          echo "Registry decision for @hexagon_ai/sdk@$version: $decision"
+          if [[ "$decision" == publish ]]; then
+            npm publish "./files/hexagon_ai-sdk-$version.tgz" --ignore-scripts --dry-run --access public --registry=https://registry.npmjs.org/
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "decision=$decision" >> "$GITHUB_OUTPUT"
