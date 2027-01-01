@@ -10,7 +10,8 @@ test "$(gh repo view --json nameWithOwner --jq .nameWithOwner)" = "$repo"
 sha=$(git rev-parse HEAD)
 test "$(gh api "repos/$repo/branches/main" --jq .commit.sha)" = "$sha"
 git diff --exit-code HEAD --
-if [[ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]]; then
+existing=$(git ls-remote --tags origin "refs/tags/$tag")
+if [[ -n "$existing" ]]; then
   echo "Tag $tag exists. Inspect the existing release instead of recreating it." >&2
   exit 1
 fi

@@ -61,6 +61,22 @@ def download(source, folder):
     return (NPM, SCOPED) if scoped else (NAME, NODE)
 
 
+def verify_installs(root):
+    installed = json.loads((root / "installed.json").read_bytes())["install"]
+    lock = json.loads((root / "package-lock.json").read_bytes())["packages"]
+    if len(installed) != 1 or installed[0]["metadata"]["version"] != VERSION:
+        raise ValueError("unexpected Python installation")
+    download = installed[0]["download_info"]
+    if download["archive_info"]["hashes"]["sha256"] != github_manifest()[WHEEL]:
+        raise ValueError("pip resolved a different wheel")
+    key = "node_modules/" + NPM
+    if set(lock) != {"", key} or lock[key]["version"] != VERSION:
+        raise ValueError("unexpected npm installation")
+    sri = base64.b64encode(hashlib.sha512((root / SCOPED).read_bytes()).digest()).decode()
+    if lock[key]["integrity"] != "sha512-" + sri:
+        raise ValueError("npm resolved a different archive")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", choices=["github", "npm", "pypi", "registries"])
@@ -84,30 +100,22 @@ def main():
         python = (
             root / "env" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
         )
-        run(
-            python,
-            "-I",
-            "-m",
-            "pip",
-            "install",
-            "--no-index",
-            "--no-deps",
-            root / WHEEL,
-        )
         (root / "package.json").write_text(
             '{"name":"reader","private":true,"type":"module"}'
         )
-        run(
-            shutil.which("npm"),
-            "install",
-            "--offline",
-            "--no-audit",
-            "--no-fund",
-            "--ignore-scripts",
-            "--cache",
-            root / "cache",
-            root / archive,
-        )
+        pip = [python, "-I", "-m", "pip", "--isolated", "install", "--no-deps"]
+        npm = [shutil.which("npm"), "install", "--no-audit", "--no-fund",
+               "--ignore-scripts", "--cache", root / "cache"]
+        if args.source == "registries":
+            # Resolve the defaults like a new user, then check the actual bytes before import.
+            run(*pip, "--no-cache-dir", "--disable-pip-version-check", "--only-binary=:all:",
+                "--index-url", "https://pypi.org/simple", "--report", "installed.json", NAME)
+            run(*npm, "--registry=https://registry.npmjs.org/", NPM)
+            verify_installs(root)
+            print(f"Verified both default registry installs at {VERSION}", flush=True)
+        else:
+            run(*pip, "--no-index", root / WHEEL)
+            run(*npm, "--offline", root / archive)
         run(
             python,
             "-I",

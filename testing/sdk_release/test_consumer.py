@@ -32,6 +32,30 @@ class ConsumerTests(unittest.TestCase):
             "dist": {"tarball": "https://registry.npmjs.org/example.tgz"},
         }
 
+    def test_default_installs_match_the_verified_archives(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / files.SCOPED).write_bytes(b"reviewed")
+            sri = "sha512-" + base64.b64encode(hashlib.sha512(b"reviewed").digest()).decode()
+            entry = {"version": files.VERSION, "integrity": sri}
+            packages = {"": {}, "node_modules/" + files.NPM: entry}
+            hashes = {"sha256": self.digests[files.WHEEL]}
+            installed = [{"metadata": {"version": files.VERSION},
+                          "download_info": {"archive_info": {"hashes": hashes}}}]
+
+            def check():
+                (root / "installed.json").write_text(json.dumps({"install": installed}))
+                (root / "package-lock.json").write_text(json.dumps({"packages": packages}))
+                consumer.verify_installs(root)
+
+            check()
+            with patch.dict(entry, version="wrong"), self.assertRaisesRegex(ValueError, "npm installation"):
+                check()
+            with patch.dict(entry, integrity="bad"), self.assertRaisesRegex(ValueError, "npm resolved"):
+                check()
+            with patch.dict(hashes, sha256="bad"), self.assertRaisesRegex(ValueError, "pip resolved"):
+                check()
+
     def test_partial_release_stages_only_the_missing_file(self):
         self.pypi["urls"].pop()
         self.digests[files.SOURCE] = hashlib.sha256(b"source").hexdigest()

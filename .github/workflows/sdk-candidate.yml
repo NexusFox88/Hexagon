@@ -8,6 +8,9 @@ on:
       - sdk/python/pyproject.toml
       - sdk/release/*.sha256
       - tooling/build-sdk.sh
+      - tooling/release-sdk.sh
+      - tooling/sdk-notes.sh
+      - tooling/verify-sdk-tag.sh
       - .github/workflows/sdk-candidate.yml
 
 permissions:
