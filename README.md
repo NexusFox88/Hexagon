@@ -30,7 +30,7 @@
 
 Add a coding-agent task to the backend and UI you already operate. A user submits a project, leaves the page, and returns to the same task and its results. Hexagon handles the execution around the agent: Session state, cloud workspaces, scoped tool access, durable events and result delivery. Your application owns the user experience.
 
-**[Try a disconnect in your browser](https://hexagon.autos/try/event-replay/)** · The viewer has eight events. Four more arrive while you're away. Can you get all twelve on one timeline? This simulation needs no account or model.
+**[Try a disconnect without hints](https://hexagon.autos/try/event-replay/#first-look)** · Your code review has eight updates. Four more arrive while you're offline. Can you get all twelve back? The exercise runs in your browser without an account or model. [Prefer a walkthrough?](https://hexagon.autos/try/event-replay/)
 
 [Test a failed save](https://hexagon.autos/try/event-replay/#saved) · [Check your own reader offline](https://hexagon.autos/try/event-replay/Hexagon-Replay-Kit.zip) · [Compare Stop with closing a tab](https://hexagon.autos/try/stop-or-disconnect/) · [See how a worker recovered](https://hexagon.autos/try/worker-recovery/)
 
