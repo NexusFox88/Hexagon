@@ -21,6 +21,10 @@ from pathlib import Path
 
 from hexagon import Hexagon, HexagonError
 
+# -I keeps the installed SDK ahead of the isolated consumer's test helpers.
+sys.path.append(str(Path(__file__).resolve().parent))
+import t07
+
 
 def port():
     with socket.socket() as sock:
@@ -325,6 +329,7 @@ def exercise(base, token, root, restart, restart_db):
 
         recovery_contract(api, node, first, root, restart, restart_db)
         if first == "python":
+            t07.check(base, token, api, node, root)
             effect_contract(api, node)
             isolated_readers(api, node)
         assert node("detach") == [["1", "run.started"]]

@@ -39,7 +39,7 @@ jobs:
       - name: Install control plane dependencies
         id: install
         run: npm ci --ignore-scripts
-      - name: Run both recovery directions using only PyPI and npm
+      - name: Run ARB T07 and both recovery directions using only PyPI and npm
         id: recovery
         run: bash tooling/verify-release-consumer.sh registries
       - name: Report joint acceptance
@@ -55,7 +55,7 @@ jobs:
             echo
             echo "- Registry checks: $CHANNELS"
             echo "- Control plane build dependencies: $INSTALL"
-            echo "- Public Python and Node recovery, fencing and mobile replay: $RECOVERY"
+            echo "- ARB T07, Python and Node recovery, fencing and mobile replay: $RECOVERY"
             echo
             echo "[Inspect steps and logs]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
           } >> "$GITHUB_STEP_SUMMARY"

@@ -34,6 +34,8 @@ jobs:
           python-version: '3.12.11'
       - run: npm ci --ignore-scripts
       - run: npm run release:sdk:build -- candidate
+      - name: Gate the candidate on ARB T07 and cross-SDK recovery
+        run: bash tooling/verify-release-consumer.sh candidate candidate/files
       - name: Generate release notes and review digests
         run: |
           bash tooling/sdk-notes.sh > candidate/notes.md

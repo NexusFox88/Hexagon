@@ -73,6 +73,8 @@ jobs:
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "decision=$decision" >> "$GITHUB_OUTPUT"
           echo "@hexagon_ai/sdk@$version • $decision • SHA256 $digest" >> "$GITHUB_STEP_SUMMARY"
+      - name: Test the scoped tarball and reviewed wheel against ARB T07 before OIDC
+        run: bash tooling/verify-release-consumer.sh scoped files
       - name: Enforce registry distribution approval before requesting OIDC
         if: steps.sdk.outputs.decision == 'publish' && (github.event_name == 'release' || inputs.publish)
         run: npm run release:check -- --npm-sdk

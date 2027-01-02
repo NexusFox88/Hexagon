@@ -79,15 +79,23 @@ def verify_installs(root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", choices=["github", "npm", "pypi", "registries"])
+    parser.add_argument("source", choices=["github", "npm", "pypi", "registries", "candidate", "scoped"])
     parser.add_argument(
         "--bundle", type=Path, help="Built server with production dependencies"
     )
+    parser.add_argument("--archives", type=Path, help="Local SDK assets built or verified in this job")
     args = parser.parse_args()
+    if (args.source in ("candidate", "scoped")) != bool(args.archives):
+        parser.error("only candidate and scoped require --archives")
     bundle = args.bundle.resolve(strict=True) if args.bundle else None
     with tempfile.TemporaryDirectory(prefix="hexagon-consumer-") as tmp:
         root = Path(tmp)
-        package, archive = download(args.source, root)
+        if args.archives:
+            package, archive = (NPM, SCOPED) if args.source == "scoped" else (NAME, NODE)
+            for name in (WHEEL, archive):
+                shutil.copyfile(args.archives / name, root / name)
+        else:
+            package, archive = download(args.source, root)
         env = {
             k: v for k, v in os.environ.items() if k not in {"PYTHONPATH", "NODE_PATH"}
         }
@@ -132,7 +140,10 @@ def main():
         )
         print("Installed both SDKs in a clean project", flush=True)
         if bundle:
-            shutil.copyfile(HERE / "recover.py", root / "recover.py")
+            for script in ("recover.py", "t07.py"):
+                shutil.copyfile(HERE / script, root / script)
+            shutil.copytree(HERE / "arb_recovery_lab", root / "arb_recovery_lab",
+                            ignore=shutil.ignore_patterns("__pycache__"))
             observer = (HERE / "observe.mjs").read_text()
             (root / "observe.mjs").write_text(observer.replace(NAME, package))
             run(python, "-I", "recover.py", bundle)

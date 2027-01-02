@@ -8,7 +8,11 @@ import { mobileTimeline } from 'hexagon-agent-sdk/mobile';
 const { base, token, run, op, cache, key, receipt } = JSON.parse(readFileSync(0, 'utf8'));
 const api = new Hexagon(base, token);
 const job = await api.tracked(run);
-if (op === 'effect') {
+if (op === 't07-pending' || op === 't07-committed') {
+  const state = await job.operation(key).read();
+  assert.equal(state.intent_ref, 'refund_500');
+  assert.equal(state.state, op === 't07-pending' ? 'active' : 'applied');
+} else if (op === 'effect') {
   const never = () => assert.fail('unexpected authorization or write');
   const recover = {intent: 'v1', authorize: never, execute: never, lookup: async () => receipt};
   await assert.rejects(job.effect('order', {...recover, intent:'changed'}), /intent_conflict/);

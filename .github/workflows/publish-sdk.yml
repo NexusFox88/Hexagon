@@ -49,7 +49,7 @@ jobs:
           gh release download "sdk-v$version" --dir files --pattern 'hexagon*'
           unset GH_TOKEN
           node --import tsx tooling/check-sdk-archives.ts files
-      - name: Check a clean install and cross-SDK recovery from GitHub
+      - name: Check the GitHub wheel and tarball against ARB T07 and cross-SDK recovery before OIDC
         run: |
           python3 -m unittest discover -s testing/sdk_release
           bash tooling/verify-release-consumer.sh github

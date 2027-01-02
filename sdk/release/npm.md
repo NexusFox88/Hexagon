@@ -20,6 +20,32 @@ The command reads the current SDK version, downloads the three GitHub assets, ve
 
 To require both public registries, run `bash tooling/verify-release-consumer.sh registries`. This mode fails if either registry is incomplete. Use `npm` to pair the npm package with the GitHub wheel, `pypi` to pair PyPI with the GitHub Node archive or `github` for the original archives.
 
+## Reproduce a refund that commits after the caller times out
+
+From a clean checkout with the prerequisites above, build both clients and
+run the same consumer as the [Verify job](../../.github/workflows/verify.yml).
+
+```sh
+npm run release:sdk:build -- .local/t07
+bash tooling/verify-release-consumer.sh candidate .local/t07/files
+```
+
+Use a new output directory for each build. No provider account is involved.
+The [T07 test](../../testing/sdk_release/t07.py) runs three synthetic orders
+against the [pinned ARB shop](../../testing/sdk_release/arb_recovery_lab/).
+It starts a 500 ms HTTP read deadline only after SQLite has opened the insert.
+A second Python caller can write, but its same-key retry must stay pending
+until the transaction commits. The next lookup must return `done`. The
+installed TypeScript client independently checks the transition from
+`active` to `applied`. Each row must show one writer call and one refund.
+The timer is an observation, not a latency target.
+
+The candidate workflow and local release command run this before publishing.
+The PyPI and npm workflows repeat the check before granting publish access,
+using the GitHub pair and the scoped npm tarball respectively. The joint
+health check repeats it with the actual registry installs. These checks
+exercise a specific failure mode and do not assign a benchmark score.
+
 ## Ship a stable SDK version
 
 The approval point is one stable GitHub release tagged `sdk-vX.Y.Z`. A main push builds a candidate when version metadata or checksums change. It has no upload credentials for either registry. Product tags still use their own version sequence.

@@ -17,6 +17,7 @@ if [[ -n "$existing" ]]; then
 fi
 if [[ ! -e $dir ]]; then bash tooling/build-sdk.sh "$dir"; fi
 node --import tsx tooling/check-sdk-archives.ts "$dir/files" --candidate
+bash tooling/verify-release-consumer.sh candidate "$dir/files"
 npm run release:check -- --npm-sdk
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
