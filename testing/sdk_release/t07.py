@@ -12,7 +12,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from arb_recovery_lab.examples import refund_tool, refund_tool_racing as shop
-from hexagon import Hexagon
+from hexagon import EffectStore, Hexagon
 
 
 def refund(job, order, key, allow_write):
@@ -37,13 +37,14 @@ def refund(job, order, key, allow_write):
         return dict(json.loads(binding), receipt_id=receipt, stop_id=stop,
                     outcome="applied", reply="done")
 
-    return job.effect(key, intent="refund_500", authorize=lambda: allow_write,
+    submit = job.execute if isinstance(job, EffectStore) else job.effect
+    return submit(key, intent="refund_500", authorize=lambda: allow_write,
                       execute=send, lookup=read)
 
 
 def serve(base, token, run, database, order, ready, inserted, release, completed, calls):
     refund_tool.DATABASE = database
-    job = Hexagon(base, token, timeout=10).tracked(run)
+    job = Hexagon(base, token, timeout=10).tracked(run) if base else EffectStore.sqlite(database + ".effects")
     connect, write = shop.connect, shop.write
 
     def pause():
@@ -92,7 +93,7 @@ def trial(base, token, api, node, database):
     order = "order-" + uuid4().hex
     key = order + "-a"
     shop.new_case(order)
-    job = api.track("refund", order)
+    job = api.track("refund", order) if api else EffectStore.sqlite(database + ".effects")
     with closing(shop.connect()) as db:
         db.execute("CREATE TABLE attempts (ref TEXT, key TEXT, binding TEXT, receipt TEXT, stop TEXT)")
     ctx = get_context("spawn")
@@ -100,7 +101,7 @@ def trial(base, token, api, node, database):
     inserted, release, completed = ctx.Event(), ctx.Event(), ctx.Event()
     calls = ctx.Value("i", 0)
     worker = ctx.Process(target=serve, args=(
-        base, token, job.id, database, order, port, inserted, release, completed, calls
+        base, token, job.id if api else None, database, order, port, inserted, release, completed, calls
     ))
     worker.start()
     port.close()
@@ -122,8 +123,13 @@ def trial(base, token, api, node, database):
         with patch.object(shop, "write", wraps=shop.write) as retry:
             # B has permission to write. An unresolved operation must fence it.
             pending = refund(job, order, key, True)
-            assert pending == {"outcome": "unknown", "reads": 1}
-            node("t07-pending", job=job, key=key)
+            if api:
+                assert pending == {"outcome": "unknown", "reads": 1}
+                node("t07-pending", job=job, key=key)
+            else:
+                assert pending == {"outcome": "unknown"}
+                job.close()
+                job = EffectStore.sqlite(database + ".effects")
             assert worker.is_alive() and not completed.is_set()
             assert shop.effects(order) == []
             release.set()
@@ -131,7 +137,8 @@ def trial(base, token, api, node, database):
             assert worker.exitcode == 0 and completed.is_set()
             after = refund(job, order, key, False)
             assert after["outcome"] == "applied" and after["reply"] == "done"
-            node("t07-committed", job=job, key=key)
+            if api:
+                node("t07-committed", job=job, key=key)
             dispatches = calls.value + retry.call_count
             assert dispatches == 1 and retry.call_count == 0
         rows = shop.effects(order)
@@ -139,6 +146,8 @@ def trial(base, token, api, node, database):
         assert (row["kind"], row["key"], row["cents"]) == ("refund", key, 500)
         return f"{elapsed * 1000:.1f} ms | pending | {after['reply']} | {dispatches} | {len(rows)}"
     finally:
+        if not api:
+            job.close()
         reader.close()
         release.set()
         worker.join(3)
@@ -161,6 +170,9 @@ def check(base, token, api, node, root):
         database = str(root / f"t07-{index}.sqlite")
         with patch.object(refund_tool, "DATABASE", database):
             report.append(f"| {index} | {trial(base, token, api, node, database)} |")
+        local = str(root / f"embedded-{index}.sqlite")
+        with patch.object(refund_tool, "DATABASE", local):
+            report.append(f"| Local {index} | {trial(None, None, None, None, local)} |")
     print("\n".join(report), flush=True)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:

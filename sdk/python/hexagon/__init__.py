@@ -16,6 +16,10 @@ class HexagonError(Exception):
 
 
 class Hexagon:
+    @staticmethod
+    def embedded(path, *, scope='default'):
+        return Embedded(path, scope=scope)
+
     @classmethod
     def local(cls, *, data_directory=None, base_url=None, timeout=90):
         from .local import local_identity
@@ -392,3 +396,6 @@ class Hexagon:
             if data:
                 raise ConnectionError("Truncated event stream; reconnect from last event id")
             raise ConnectionError("Event stream disconnected before terminal event; reconnect from last event id")
+
+from .embedded import Embedded, EffectStore
+from .observer import Observer

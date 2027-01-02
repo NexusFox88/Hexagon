@@ -25,7 +25,7 @@ const kinds = new Set([
   'progress',
   'result',
 ]);
-function project(event: unknown): Projection | null {
+export function project(event: unknown): Projection | null {
   const kind = (event as { type?: unknown } | null)?.type;
   return typeof kind === 'string' && kinds.has(kind) ? { type: 'agent.' + kind } : null;
 }

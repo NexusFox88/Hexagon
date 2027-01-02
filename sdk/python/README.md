@@ -8,6 +8,24 @@ Install the client with Python 3.10 or later.
 python -m pip install hexagon-agent-sdk
 ```
 
+## Keep a history in this process
+
+```python
+from hexagon import Hexagon
+
+hx = Hexagon.embedded("history.db")
+job = hx.track("reports", "july")
+job.emit("first", "report.ready")
+print(job.replay())
+hx.close()
+```
+
+Run it twice. The same source ID produces one event. No account or service is needed.
+See the [embedded guide](https://github.com/NexusFox88/Hexagon/blob/sdk-v0.6.0/docs/embedded.md)
+for passive observation, tool receipts and data ownership.
+
+## Share history with other machines
+
 Start a [Hexagon control plane](https://github.com/NexusFox88/Hexagon/blob/main/docs/local-installation.md) first. This example records a line count without storing the file contents. It needs no model or sandbox account.
 
 ```python
@@ -35,7 +53,7 @@ For a remote control plane, construct `Hexagon(base_url, token)` on the backend.
 Call `job.operation(id).recover(intent, lookup)` with a read-only receipt lookup.
 An empty lookup returns an unknown outcome. Keep the original operation ID.
 Use `job.replay(after)` for a finite catch-up from the last event saved by this reader.
-See the [recovery guide](https://github.com/NexusFox88/Hexagon/blob/sdk-v0.5.0/docs/operation-recovery.md).
+See the [recovery guide](https://github.com/NexusFox88/Hexagon/blob/sdk-v0.6.0/docs/operation-recovery.md).
 
 
 ### Guard a write
@@ -50,4 +68,4 @@ if result["outcome"] == "applied":
 ```
 
 
-Keep the same IDs after a timeout. Hold unknown outcomes for reconciliation. See [the callback contract and six examples](https://github.com/NexusFox88/Hexagon/blob/sdk-v0.5.0/docs/effect-recipes/README.md).
+Keep the same IDs after a timeout. Hold unknown outcomes for reconciliation. See [the callback contract and six examples](https://github.com/NexusFox88/Hexagon/blob/sdk-v0.6.0/docs/effect-recipes/README.md).

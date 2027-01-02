@@ -20,7 +20,7 @@ identity separation, extraction provenance, scoped preflight evidence and recove
 
 ## Lost the reply to a Run submission?
 
-Persist the Session ID, input, origin and a fresh idempotency key before calling `submit`. If the connection drops before the Run ID arrives, ask the control plane whether it has a receipt. The current source server supports this read with the published 0.5.0 clients.
+Persist the Session ID, input, origin and a fresh idempotency key before calling `submit`. If the connection drops before the Run ID arrives, ask the control plane whether it has a receipt. The current source server supports this read with the published 0.6.0 clients.
 
 ```python
 from urllib.parse import quote

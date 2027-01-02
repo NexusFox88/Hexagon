@@ -1,6 +1,6 @@
 # Recover the answer to an interrupted tool call
 
-For a tool that writes to an external system, [guard the first attempt and recover its receipt](effect-recipes/README.md) with SDK 0.5.0. The guide includes six runnable failure cases.
+For a tool that writes to an external system, [guard the first attempt and recover its receipt](effect-recipes/README.md) with SDK 0.6.0. The guide includes six runnable failure cases.
 
 A worker commits a refund, then exits before it can return the result. A second insert hits a unique constraint. The customer was paid once, but the next step in the agent sees an error. A row count alone misses that failure.
 

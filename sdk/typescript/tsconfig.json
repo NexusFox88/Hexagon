@@ -3,5 +3,5 @@
     "target": "ES2022", "module": "NodeNext", "moduleResolution": "NodeNext",
     "strict": true, "declaration": true, "outDir": "dist", "rootDir": ".", "skipLibCheck": true
   },
-  "include": ["index.ts"]
+  "include": ["index.ts", "observer-worker.ts"]
 }

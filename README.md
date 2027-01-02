@@ -47,6 +47,8 @@ An agent needs more than a model call. It needs a workspace, a runtime, permissi
 
 If your existing job queue, agent SDK and sandbox already handle task identity, observation and cleanup, keep that simpler path. Hexagon is an open-source, self-hosted Agent control plane; evaluate its operating cost and the compatibility evidence for your chosen stack.
 
+Already running a worker? [Save a local history or guard one tool call](docs/embedded.md) with the SDK alone. Your application keeps its queue, database and permission checks.
+
 ## See your fleet
 
 **Configure once. Inspect the actual API. Take the code into your application.**
@@ -141,7 +143,7 @@ The first block below lists ready connections without creating a Session. The ta
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install hexagon-agent-sdk==0.5.0
+.venv/bin/python -m pip install hexagon-agent-sdk==0.6.0
 curl -fsSLo first.py https://raw.githubusercontent.com/NexusFox88/hexagon-docs/cf561e1ff2d01a4cbf44201ca3a99a4b3cac44f2/resources/examples/registry/first.py
 .venv/bin/python first.py --check
 ```
@@ -166,7 +168,7 @@ If the terminal closes or `--check` finds a previous attempt, read the original 
 [Review first.mts](https://github.com/NexusFox88/hexagon-docs/blob/cf561e1ff2d01a4cbf44201ca3a99a4b3cac44f2/resources/examples/registry/first.mts)
 
 ```sh
-npm install --prefix . @hexagon_ai/sdk@0.5.0
+npm install --prefix . @hexagon_ai/sdk@0.6.0
 curl -fsSLo first.mts https://raw.githubusercontent.com/NexusFox88/hexagon-docs/cf561e1ff2d01a4cbf44201ca3a99a4b3cac44f2/resources/examples/registry/first.mts
 node --experimental-strip-types first.mts --check
 ```

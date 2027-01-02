@@ -139,6 +139,10 @@ def main():
             "if (!Hexagon.prototype.track || !mobileTimeline) process.exit(1);",
         )
         print("Installed both SDKs in a clean project", flush=True)
+        shutil.copyfile(HERE / "embedded_check.py", root / "embedded_check.py")
+        check = (HERE / "embedded_check.mjs").read_text()
+        (root / "embedded_check.mjs").write_text(check.replace(NAME, package))
+        run(python, "-I", "embedded_check.py")
         if bundle:
             for script in ("recover.py", "t07.py"):
                 shutil.copyfile(HERE / script, root / script)

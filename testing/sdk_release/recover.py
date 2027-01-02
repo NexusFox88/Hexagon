@@ -330,6 +330,35 @@ def exercise(base, token, root, restart, restart_db):
         recovery_contract(api, node, first, root, restart, restart_db)
         if first == "python":
             t07.check(base, token, api, node, root)
+            # Lose the first response after the server committed its event.
+            store = Hexagon.embedded(root / "source.db", scope="tenant")
+            local = store.track("import", key)
+            local.emit("first", "import.checked")
+            with lose_receipt(base) as proxy:
+                try:
+                    from unittest.mock import patch
+                    with patch.object(api, "append_external_event",
+                                      Hexagon(proxy, token, timeout=5).append_external_event):
+                        local.sync(api)
+                except http.client.RemoteDisconnected:
+                    pass
+                else:
+                    raise AssertionError("expected lost migration receipt")
+            local.finish()
+            target = local.sync(api)
+            assert target == local.sync(api)
+            # A new binding must fail before any labels reach the other job.
+            foreign = api.track("other", key)
+            with patch.object(api, "track", return_value=foreign):
+                try:
+                    local.sync(api)
+                except ValueError as exc:
+                    assert str(exc) == "sync_target_mismatch"
+                else:
+                    raise AssertionError("migration switched targets")
+            node("migrated", job=api.tracked(target), key=key)
+            store.close()
+            print("PASS local to remote migration, lost response and duplicate-safe replay")
             effect_contract(api, node)
             isolated_readers(api, node)
         assert node("detach") == [["1", "run.started"]]

@@ -1,3 +1,6 @@
+export { Observer } from "./observer.js";
+import { Embedded } from './embedded.js';
+export { Embedded, Timeline, EffectStore, type LocalGrant, type LocalEvidence } from './embedded.js';
 export { EffectMetrics, type EffectOptions, type EffectResult, Operation, type OperationSnapshot, type OperationReceipt, type RecoveredReply, type RecoveryOptions } from './operation.js';
 import { AgentRun } from './agent.js';
 export { tickRunner, repairWith, type RepairFeedback, type Change, type DraftOptions, type DraftReceipt } from './workspace.js';
@@ -103,6 +106,9 @@ export class HexagonError extends Error {
 }
 
 export class Hexagon {
+  static embedded(path: ConstructorParameters<typeof Embedded>[0], scope = 'default') {
+    return new Embedded(path, scope);
+  }
   /** Trusted local process: discover the workspace without manually supplying a token. */
   static async local(options:import('./local.js').LocalOptions & {quickstart?:boolean}={}) {
     const {localIdentity}=await import('./local.js');

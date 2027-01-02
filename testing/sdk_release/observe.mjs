@@ -8,7 +8,17 @@ import { mobileTimeline } from 'hexagon-agent-sdk/mobile';
 const { base, token, run, op, cache, key, receipt } = JSON.parse(readFileSync(0, 'utf8'));
 const api = new Hexagon(base, token);
 const job = await api.tracked(run);
-if (op === 't07-pending' || op === 't07-committed') {
+if (op === 'migrated') {
+  const store = Hexagon.embedded('remote-copy.db', 'tenant');
+  const local = store.track('import', key);
+  local.emit('first','import.checked');
+  local.finish();
+  assert.equal(await local.sync(api), run);
+  const kinds = [];
+  for await (const event of job.replay()) kinds.push(event.type);
+  assert.deepEqual(kinds, ['run.started', 'import.checked', 'run.completed']);
+  store.close();
+} else if (op === 't07-pending' || op === 't07-committed') {
   const state = await job.operation(key).read();
   assert.equal(state.intent_ref, 'refund_500');
   assert.equal(state.state, op === 't07-pending' ? 'active' : 'applied');
